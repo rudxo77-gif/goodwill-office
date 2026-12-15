@@ -434,7 +434,8 @@ const dl=s=>md(s)+'('+KD[dow(s)]+')';
 
 /* ---------- 예시 데이터 (가상 인물) ---------- */
 const GH=(()=>{try{return (location.protocol.startsWith('http')&&/\.github\.io$/.test(location.hostname))||localStorage.getItem('gw_server')==='1'}catch(e){return false}})();
-if(GH){try{const D=new Set(['김가온','이나래','박다솜','최라온','정마루','한바다','서도윤','오서윤','윤하람','배이현','송하준','노지후','장이든','임소율','류서아','문지안']);const fl=(k,f)=>{const v=localStorage.getItem('gw_'+k);if(v){try{const a=JSON.parse(v);if(Array.isArray(a))localStorage.setItem('gw_'+k,JSON.stringify(a.filter(f)))}catch(e){}}};fl('leave',l=>!D.has(l.n));fl('dledger',l=>!D.has(l.by));localStorage.removeItem('gw_accts');localStorage.removeItem('gw_alog')}catch(e){}}
+const CLEAN=GH||(typeof location!=='undefined'&&String(location.protocol||'').startsWith('http'));
+if(CLEAN){try{const D=new Set(['김가온','이나래','박다솜','최라온','정마루','한바다','서도윤','오서윤','윤하람','배이현','송하준','노지후','장이든','임소율','류서아','문지안']);const fl=(k,f)=>{const v=localStorage.getItem('gw_'+k);if(v){try{const a=JSON.parse(v);if(Array.isArray(a))localStorage.setItem('gw_'+k,JSON.stringify(a.filter(f)))}catch(e){}}};fl('leave',l=>!D.has(l.n));fl('dledger',l=>!D.has(l.by));if(GH){localStorage.removeItem('gw_accts');localStorage.removeItem('gw_alog')}else{fl('accts',a=>!D.has(a.n))}}catch(e){}}
 const RANKS=['직원','선임','담당','매니저','대리','과장','팀장','국장','사무국장','원장'];
 const TEAMS=['총괄','재활행정팀','영업팀','기증전략팀','물류팀'];
 const CAT={jong:'종사자',geun:'비장애근로인',jang:'장애직원'};
@@ -460,7 +461,7 @@ const canSee=f=>!!ME&&(FEAT[f].rule(ME)||(FG[f]||[]).includes(ME.id));
 const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n,'ko');
 const rankLabel=a=>a.rk==='담당'&&CATSHORT[a.cat]?'담당<span class="ctag c-'+a.cat+'">'+CATSHORT[a.cat]+'</span>':esc(a.rk);
 const entitle=y=>{const k=2026-y;return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
-const DEF_LEAVE=GH?[]:[['김가온','2026-02-09',1,'개인'],['김가온','2026-08-03',1,'여름휴가'],['김가온','2026-08-04',1,'여름휴가'],['이나래','2026-05-04',1,'개인'],['박다솜','2026-10-12',0.5,'병원'],['최라온','2026-07-21',1,'개인'],['정마루','2026-12-08',1,'개인'],['한바다','2026-11-20',0.5,'병원'],['윤하람','2026-12-11',1,'개인'],['임소율','2026-09-28',1,'개인'],['문지안','2026-12-14',0.5,'개인'],['오서윤','2026-12-10',1,'개인']].map(([n,d,days,r])=>({n,d,days,r}));
+const DEF_LEAVE=CLEAN?[]:[['김가온','2026-02-09',1,'개인'],['김가온','2026-08-03',1,'여름휴가'],['김가온','2026-08-04',1,'여름휴가'],['이나래','2026-05-04',1,'개인'],['박다솜','2026-10-12',0.5,'병원'],['최라온','2026-07-21',1,'개인'],['정마루','2026-12-08',1,'개인'],['한바다','2026-11-20',0.5,'병원'],['윤하람','2026-12-11',1,'개인'],['임소율','2026-09-28',1,'개인'],['문지안','2026-12-14',0.5,'개인'],['오서윤','2026-12-10',1,'개인']].map(([n,d,days,r])=>({n,d,days,r}));
 const HOLI=[['2027-02-08','설 연휴'],['2027-02-09','설 연휴'],['2027-03-01','삼일절'],['2027-05-03','공휴일'],['2027-05-05','어린이날'],['2027-06-07','공휴일'],['2027-08-16','대체공휴일'],['2027-09-15','추석 연휴'],['2027-09-16','추석 연휴']];
 const SLOTS=['송파 영업담당','송파 당직1','송파 당직2','송파 당직3','송파 당직4','오금 영업담당','오금 당직5','오금 당직6'];
 const holiAssign0=()=>HOLI.map((h,i)=>({d:h[0],name:h[1],who:SLOTS.map((s,j)=>STAFF[(i*8+j)%STAFF.length].n)}));
@@ -475,8 +476,8 @@ const DEF_MAN={
 
 /* ---------- 당직 로테이션 초기값 ---------- */
 function defaultRot(){
-  if(GH){const SEC=['윤주희','송주아','곽미선','전예지','양지형','강현철','허경태','강주원','허익','유철규','남승현'],SAT=['허익','송주아','유철규','남승현','윤주희','송주아','곽미선','전예지','양지형','강현철'];
-    return {sat:{segs:[{from:'2026-12-19',order:SAT,per:1,start:0,comp:1,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]},sec:{segs:[{from:'2026-12-14',order:SEC,per:1,start:0,comp:0,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]}}}
+  if(CLEAN){const SEC=['윤주희','송주아','곽미선','전예지','양지형','강현철','허경태','강주원','허익','유철규','남승현'],SAT=['허익','송주아','유철규','남승현','윤주희','송주아','곽미선','전예지','양지형','강현철'];
+    return {sat:{segs:[{from:'2026-12-19',order:SAT,per:1,start:0,comp:1,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]},sec:{segs:[{from:'2026-12-15',order:SEC,per:1,start:0,comp:0,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]}}}
   return {
    sat:{segs:[{from:'2026-11-07',order:SALES.slice(),per:3,start:0,comp:1,at:'2026-11-01 09:00'}],
         ov:{'2026-12-05#0':[{to:'노지후',reason:'병가 대체 (예시)',at:'2026-12-03 09:10'}]},plan:{},
@@ -484,11 +485,12 @@ function defaultRot(){
    sec:{segs:[{from:'2026-11-02',order:STAFF.slice(0,6).map(s=>s.n),per:1,start:0,comp:0,at:'2026-11-01 09:00'}],ov:{},plan:{},log:[]}};
 }
 const DUTYP=()=>STAFF.filter(s=>s.cat==='jong'&&s.t!=='영업팀').map(s=>s.n);
-const RMETA={sat:{label:'토요당직',unit:'토요일',pool:()=>DUTYP()},sec:{label:'보안당직',unit:'주(월요일 시작)',pool:()=>DUTYP()}};
-const nextCad=(k,s)=>k==='sat'?satOn(s):monOn(s);
+const RMETA={sat:{label:'토요당직',unit:'토요일',pool:()=>DUTYP()},sec:{label:'보안당직',unit:'평일',pool:()=>DUTYP()}};
+const nextWD=s=>{let d=s;while(dow(d)===0||dow(d)===6)d=addD(d,1);return d};
+const nextCad=(k,s)=>k==='sat'?satOn(s):nextWD(s);
 
 /* ---------- 상태 ---------- */
-let leave=store.get('leave',DEF_LEAVE), uses=store.get('uses',[]), rot=(store.get('rotv',0)===(GH?2:0)?store.get('rot',null):null)||defaultRot();if(GH)store.set('rotv',2);
+let leave=store.get('leave',DEF_LEAVE), uses=store.get('uses',[]), rot=(store.get('rotv',0)===(CLEAN?2:0)?store.get('rot',null):null)||defaultRot();if(CLEAN)store.set('rotv',2);
 let man=store.get('man',DEF_MAN), rb=store.get('rbUrl',''), mTab=store.get('mTab','');
 let DUTIES=store.get('duties',null), GRANTS=store.get('grants',[]);
 if(!DUTIES){
@@ -688,8 +690,8 @@ function acctBind(){
 function nextDuty(n){
   const out=[];let d=satOn(TODAY_S);
   for(let i=0;i<12&&out.length<2;i++,d=addD(d,7)){if(slotsOf('sat',d).some(x=>x.cur===n))out.push('토요당직 '+dl(d))}
-  let m=mondayOf(TODAY_S);
-  for(let i=0;i<12;i++,m=addD(m,7)){if(slotsOf('sec',m).some(x=>x.cur===n)){out.push('보안당직 '+md(m)+' 주');break}}
+  let m=TODAY_S;
+  for(let i=0;i<60;i++,m=addD(m,1)){if(slotsOf('sec',m).some(x=>x.cur===n)){out.push('보안당직 '+dl(m));break}}
   return out;
 }
 function mineTab(LG){
@@ -848,10 +850,10 @@ function rotTab(){
   if(!rDraft||rDraft.kind!==kind)rDraft={kind,order:[...cur.order],per:cur.per,from:nc,start:cur.order[0],comp:cur.comp||1};
   const pool=meta.pool();
   const first=nextCad(kind,addD(TODAY_S,-28));
-  const dates=Array.from({length:14},(_,i)=>addD(first,i*7));
+  const dates=kind==='sec'?(()=>{const o=[];let d=nextCad('sec',addD(TODAY_S,-4));while(o.length<14){if(dow(d)>=1&&dow(d)<=5)o.push(d);d=addD(d,1)}return o})():Array.from({length:14},(_,i)=>addD(first,i*7));
   if(!rPick||rPick.kind!==kind)rPick={kind,date:nc,k:0};
   const sched=dates.map(d=>{const sl=slotsOf(kind,d);
-    return `<tr><td><b>${kind==='sat'?dl(d):md(d)+' 주'}</b>${d<TODAY_S?'<div class="small">지남</div>':''}</td><td>${sl.map(s=>`<span class="slot"><span>${s.k+1}. ${chainHTML(s)}</span>${isSat?`<label class="small">대휴 사용일<input class="in pd" type="date" data-key="${s.key}" data-who="${esc(s.cur)}" data-old="${r.plan[s.key+'|'+s.cur]||addD(d,1+(s.seg.comp||1))}" value="${r.plan[s.key+'|'+s.cur]||addD(d,1+(s.seg.comp||1))}"></label>`:''}</span>`).join('')||'<span class="small">순번 없음</span>'}</td>${isSat?cntCell(kind,d):''}<td><button class="btn sm pk" data-d="${d}">교체</button></td></tr>`}).join('');
+    return `<tr><td><b>${dl(d)}</b>${d<TODAY_S?'<div class="small">지남</div>':''}</td><td>${sl.map(s=>`<span class="slot"><span>${s.k+1}. ${chainHTML(s)}</span>${isSat?`<label class="small">대휴 사용일<input class="in pd" type="date" data-key="${s.key}" data-who="${esc(s.cur)}" data-old="${r.plan[s.key+'|'+s.cur]||addD(d,1+(s.seg.comp||1))}" value="${r.plan[s.key+'|'+s.cur]||addD(d,1+(s.seg.comp||1))}"></label>`:''}</span>`).join('')||'<span class="small">순번 없음</span>'}</td>${isSat?cntCell(kind,d):''}<td><button class="btn sm pk" data-d="${d}">교체</button></td></tr>`}).join('');
   const pickSlots=slotsOf(kind,rPick.date);
   const hist=r.segs.map(g=>{const isCur=g===cur,old=g.from<=cur.from&&!isCur,fut=g.from>TODAY_S;
     const t=`${md(g.from)}부터 · ${g.order.join(' → ')} · ${g.per}명씩${isSat?' · 대휴 사용 '+KD[g.comp||1]+'요일':''}`;
@@ -870,7 +872,7 @@ function rotTab(){
     <button class="btn pri" id="rsv">새 순번으로 저장</button>
     <h2 style="margin-top:6px">순번 적용 이력</h2><ul class="hist">${hist}</ul></section>
    <section><section class="card"><h2>${meta.label} 일정</h2><div class="tbl-wrap"><table><thead><tr><th>${isSat?'날짜':'주'}</th><th>담당</th>${isSat?'<th>인원</th>':''}<th></th></tr></thead><tbody>${sched}</tbody></table></div>
-    ${isSat?'<p class="small">토요당직을 서면 대휴가 1일 생기고, 사용일이 아래 날짜로 자동 지정됩니다. 날짜는 직접 바꿀 수 있습니다. 당직은 보통 1명이고, 2~3명이 서는 날은 그 날짜의 인원만 늘립니다. 늘어난 인원은 순번상 다음 사람이 맡고 이후 순번은 그만큼 자동으로 앞당겨집니다.</p>':''}</section>
+    <p class="small" style="margin:0 0 8px"><b>${isSat?'토요당직 · 매주 토요일 10:00~19:00':'보안당직 · 매일 저녁 18:00~19:00'}</b><br>${isSat?'기증센터 또는 매장 업무를 한 뒤, 보안당직과 같은 건물 마무리를 합니다.':'전화 응대, 소등·문단속 등 건물 마무리, 매장 마감, 주차 차단기 작동(폐쇄)'}</p>${isSat?'<p class="small">토요당직을 서면 대휴가 1일 생기고, 사용일이 아래 날짜로 자동 지정됩니다. 날짜는 직접 바꿀 수 있습니다. 당직은 보통 1명이고, 2~3명이 서는 날은 그 날짜의 인원만 늘립니다. 늘어난 인원은 순번상 다음 사람이 맡고 이후 순번은 그만큼 자동으로 앞당겨집니다.</p>':''}</section>
    <section class="card form" style="margin-top:14px"><h2>담당 교체</h2>
     <p class="small">교체해도 기존 담당자는 지워지지 않고 취소선으로 남습니다.</p>
     <div class="row"><label class="f">${isSat?'날짜':'주'}<select class="in" id="pd2">${dates.map(d=>`<option value="${d}" ${d===rPick.date?'selected':''}>${isSat?dl(d):md(d)+' 주'}</option>`).join('')}</select></label>
@@ -1437,7 +1439,7 @@ function volSeed(){
 }
 let VOL=store.get('vol',null);
 if(!VOL||!VOL.people){VOL=volSeed();store.set('vol',VOL)}
-if(GH){const smp=x=>/^0105550/.test((x&&x.phone)||'');const ids=new Set(VOL.people.filter(smp).map(x=>x.pid));VOL.people=VOL.people.filter(x=>!smp(x));VOL.apps=(VOL.apps||[]).filter(a=>!smp(a)&&!ids.has(a.pid));VOL.logs=(VOL.logs||[]).filter(l=>!ids.has(l.pid));VOL.sent=[];store.set('vol',VOL)}
+if(CLEAN){const smp=x=>/^0105550/.test((x&&x.phone)||'');const ids=new Set(VOL.people.filter(smp).map(x=>x.pid));VOL.people=VOL.people.filter(x=>!smp(x));VOL.apps=(VOL.apps||[]).filter(a=>!smp(a)&&!ids.has(a.pid));VOL.logs=(VOL.logs||[]).filter(l=>!ids.has(l.pid));VOL.sent=[];store.set('vol',VOL)}
 const volPut=()=>store.set('vol',VOL);
 const tplName=id=>(VOL.tpls.find(t=>t.id===id)||{name:'-'}).name;
 const personOf=pid=>VOL.people.find(p=>p.pid===pid)||{name:'(삭제됨)',phone:'',birth:'',org:'',site:'',siteId:'',email:''};
@@ -1829,7 +1831,7 @@ if(!FG.salesedit)FG.salesedit=['a05'];
   }
   store.set('fgrants',FG);
   if(!store.get('seed_pend1',0)){
-    if(!GH&&ACCTS.some(a=>a.n==='서도윤')){leave.push({n:'서도윤',d:addD(mondayOf(TODAY_S),9),days:1,r:'',st:'대기',at:NOW()});store.set('leave',leave)}
+    if(!CLEAN&&ACCTS.some(a=>a.n==='서도윤')){leave.push({n:'서도윤',d:addD(mondayOf(TODAY_S),9),days:1,r:'',st:'대기',at:NOW()});store.set('leave',leave)}
     store.set('seed_pend1',1);
   }
 })();
@@ -2102,7 +2104,7 @@ function renderNav(r){
 
 /* ---------- 문서대장 ---------- */
 let DL=store.get('dledger',null);
-if(!DL){DL=GH?[]:[
+if(!DL){DL=CLEAN?[]:[
  {id:'dl1',kind:'내부기안',no:'굿윌송파2026-12-001',title:'12월 비품 구입 지출 기안',party:'내부결재',by:'박다솜',at:'2026-12-03 10:20',st:'시행'},
  {id:'dl2',kind:'발송공문',no:'굿윌송파2026-12-002',title:'송파구청 협조 요청 공문',party:'송파구청 복지정책과',by:'박다솜',at:'2026-12-05 14:05',st:'결재중'},
  {id:'dl3',kind:'업무연락서',no:'굿윌송파2026-12-003',title:'법인 제출서류 요청',party:'사회복지법인 밀알복지재단',by:'이나래',at:'2026-12-08 09:40',st:'시행'}];store.set('dledger',DL)}
@@ -2583,7 +2585,7 @@ function favCard(){
 }
 function homeView(){
   let h=homeView0();
-  {const mon=mondayOf(TODAY_S),sec=slotsOf('sec',mon).map(x=>x.cur).filter(Boolean),sat=satOn(TODAY_S),satN=slotsOf('sat',sat).map(x=>x.cur).filter(Boolean);
+  {const mon=mondayOf(TODAY_S),sec=slotsOf('sec',TODAY_S).map(x=>x.cur).filter(Boolean),sat=satOn(TODAY_S),satN=slotsOf('sat',sat).map(x=>x.cur).filter(Boolean);
    const who=n=>`<span class="v" style="font-size:${n.length>2?'19px':'24px'};line-height:1.25">${esc(n.join(' · ')||'미설정')}</span>`;
    h=h.replace(/<div class="card tile"><span class="k">(?:잔여 연가 3일 이하|내 잔여 연가)<\/span>.*?<\/div>/,`<div class="card tile"><span class="k">오늘 보안당직 ${md(TODAY_S)}(${KD[dow(TODAY_S)]})</span>${who(sec)}<span class="s">눌러서 당직 로테이션 보기</span></div>`);
    h=h.replace(/<div class="card tile"><span class="k">이번 토요당직 [^<]*<\/span>.*?<\/div>/,`<div class="card tile"><span class="k">이번 토요당직 ${md(sat)}</span>${who(satN)}<span class="s">눌러서 당직 로테이션 보기</span></div>`);
@@ -3066,7 +3068,7 @@ function perDay(a,d,m){
   const hs=holiAssign().find(h=>h.d===d),hi=hs?hs.who.indexOf(a.n):-1;
   if(hi>=0)chips.push(`<span class="pchip h">공휴일 근무 · ${esc(SLOTN[hi])}</span>`);
   if(dow(d)===6&&slotsOf('sat',d).some(s=>s.cur===a.n))chips.push('<span class="pchip d">토요당직</span>');
-  if(slotsOf('sec',mondayOf(d)).some(s=>s.cur===a.n))chips.push('<span class="pchip s">보안당직</span>');
+  if(slotsOf('sec',d).some(s=>s.cur===a.n))chips.push('<span class="pchip s">보안당직</span>');
   return{t,c,chips};
 }
 function perCal(a,ym,LG){
@@ -3088,7 +3090,7 @@ function perView(n){
   const hw=holiAssign().filter(h=>h.d.startsWith(Y)&&h.who.includes(n));
   const satD=[],secD=[];
   for(let d=satOn(Y+'-01-01');d<=Y+'-12-31';d=addD(d,7))if(slotsOf('sat',d).some(s=>s.cur===n))satD.push(d);
-  for(let d=mondayOf(Y+'-01-01');d<=Y+'-12-31';d=addD(d,7))if(slotsOf('sec',d).some(s=>s.cur===n))secD.push(d);
+  for(let d=Y+'-01-01';d<=Y+'-12-31';d=addD(d,1))if(slotsOf('sec',d).some(s=>s.cur===n))secD.push(d);
   const prev=addD(pYM+'-01',-1).slice(0,7),next=addD(pYM+'-01',32).slice(0,7);
   let run=tot;
   const leads=lvLeads(n,Y);
@@ -3991,6 +3993,27 @@ function acctBindS(){
   document.querySelectorAll('#atb .on').forEach(b=>b.onclick=async()=>{const j=await srv('admin_save',{account:{id:b.dataset.id,off:0}});if(!j.ok){toast(j.error||'처리하지 못했습니다');return}await re()});
   document.querySelectorAll('#atb .pr').forEach(b=>b.onclick=async()=>{const a=ACCTS.find(x=>x.id===b.dataset.id);if(!confirm(a.n+'님의 임시 비밀번호를 새로 발급합니다. 기존 비밀번호는 쓸 수 없게 됩니다. 계속할까요?'))return;
     const j=await srv('admin_issue_tmp',{ids:[a.id]});if(!j.ok){toast(j.error||'발급하지 못했습니다');return}await srvRoster();route();tmpModal(j.list,a.n+' 임시 비밀번호')});
+}
+
+/* ===== block20: 보안당직은 평일(월~금) 매일 저녁 한 명씩 순번 ===== */
+const isWd=d=>{const w=dow(d);return w>=1&&w<=5};
+function wdBefore(a,b){const days=diffD(b,a);if(days<=0)return 0;const full=Math.floor(days/7);let n=full*5,d=addD(a,full*7);while(d<b){if(isWd(d))n++;d=addD(d,1)}return n}
+function slotsOf(kind,date){
+  const r=rot[kind],seg=effSeg(kind,date);if(!seg||!seg.order.length)return[];
+  const L=seg.order.length,cn=r.cnt||{};
+  if(kind==='sec'){
+    if(!isWd(date))return[];
+    const n=wdBefore(seg.from,date),c=Math.min(L,seg.per||1);
+    return Array.from({length:c},(_,k)=>{
+      const orig=seg.order[(((seg.start+n*(seg.per||1)+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
+      return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
+  }
+  const n=Math.floor(diffD(date,seg.from)/7);
+  let off=0;for(let i=0;i<n;i++)off+=Math.min(L,cn[addD(seg.from,7*i)]||seg.per);
+  const c=Math.min(L,cn[date]||seg.per);
+  return Array.from({length:c},(_,k)=>{
+    const orig=seg.order[(((seg.start+off+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
+    return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
 }
 
 /* ---------- 라우터 ---------- */
