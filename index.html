@@ -3799,7 +3799,7 @@ const syState=()=>store.get('sy_state',{});
 function syMark(id,k,v){const s=syState();s[id]=s[id]||{};s[id][k]=v;store.set('sy_state',s)}
 let syBusy=false,syPrev=null;
 function syLog(t,cls){const e=document.getElementById('sylog');if(!e)return;const d=document.createElement('div');d.textContent=t;if(cls)d.className=cls;e.appendChild(d);e.scrollTop=e.scrollHeight}
-function sheetsView(){
+function sheetsView0(){
   if(!isAdm())return `<div class="page-h"><div><h1>구글 시트 연동</h1><p>앱 관리자만 쓸 수 있습니다.</p></div></div>`;
   const st=syState(),und=store.get('sy_undo',null);
   const card=f=>{const s=st[f.id]||{};
@@ -3825,7 +3825,7 @@ async function syRun(fn){
   try{await fn()}catch(e){syLog(syErr(e),'syerr');toast('시트 연동에 실패했습니다')}
   finally{syBusy=false;document.querySelectorAll('[data-sy]').forEach(b=>b.disabled=false)}
 }
-function sheetsBind(){
+function sheetsBind0(){
   if(!isAdm())return;
   const find=id=>SY_FILES.find(f=>f.id===id);
   const doExp=async f=>{syLog('▶ '+f.title+' 저장 시작');const n=await syExportFile(f,syLog);syMark(f.id,'exp',NOW());syLog('✔ '+f.title+' 저장 완료 ('+n+'줄)')};
@@ -4019,6 +4019,75 @@ function slotsOf(kind,date){
   return Array.from({length:c},(_,k)=>{
     const orig=seg.order[(((seg.start+off+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
     return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
+}
+
+/* ===== block21: 공유 데이터 서버 동기화 (GitHub 배포본) — 연가·대휴·당직·공휴일 등을 서버(Supabase)에 보관 ===== */
+const KVK=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','rbtrips'];
+const KVNAME={leave:'연가 기록',dledger:'대휴 대장',rot:'당직 로테이션',holov:'공휴일 근무 변경',hollog:'공휴일 변경 이력',duties:'당직 기록',uses:'대휴 사용',earns:'대휴 발생',grants:'권한',fgrants:'기능 권한',vol:'자원봉사',doc:'문서대장',docx:'문서 설정',bposts:'게시글',bcmts:'댓글',man:'매뉴얼',sch:'일정',otm:'초과근무',ote:'초과근무 월결재',rbtrips:'로드북 기록'};
+const KVL={ver:(()=>{try{return JSON.parse(localStorage.getItem('gw_kvmeta')||'{}')}catch(e){return{}}})(),last:{},t:{},pend:null,uid:null,busy:false,at:''};
+const kvSave=()=>{try{localStorage.setItem('gw_kvmeta',JSON.stringify(KVL.ver))}catch(e){}};
+if(SRV){
+  const st0=store.set.bind(store);
+  store.set=function(k,v){st0(k,v);if(ME&&KVK.includes(k)){clearTimeout(KVL.t[k]);KVL.t[k]=setTimeout(()=>kvPush(k),700)}};
+}
+async function kvPush(k){
+  const s=localStorage.getItem('gw_'+k);if(s==null||s===KVL.last[k])return;
+  let v;try{v=JSON.parse(s)}catch(e){return}
+  const j=await srv('kv_put',{key:k,value:v,base:KVL.ver[k]||0});
+  if(j.ok){KVL.ver[k]=j.ver;KVL.last[k]=s;kvSave();KVL.at=NOW();return}
+  if(j.conflict){KVL.pend=KVL.pend||{};KVL.pend[k]={v:j.cur.v,ver:j.cur.ver};toast('다른 분이 먼저 수정했습니다. 최신 내용으로 다시 불러옵니다');setTimeout(kvApply,1200);return}
+  toast(j.error||'서버에 저장하지 못했습니다')
+}
+async function kvFetch(all){
+  const j=await srv('kv_pull',{have:all?{}:KVL.ver});if(!j.ok)return null;
+  const kv={};for(const k in j.kv)kv[k]=j.kv[k];return kv;
+}
+function kvSafe(){const a=document.activeElement;return !document.querySelector('.mdl')&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
+function kvApply(force){
+  if(!KVL.pend||!Object.keys(KVL.pend).length)return false;
+  if(!force&&!kvSafe()){setTimeout(()=>kvApply(),4000);return true}
+  for(const k in KVL.pend){const x=KVL.pend[k];if(x.v==null)continue;const s=JSON.stringify(x.v);try{localStorage.setItem('gw_'+k,s)}catch(e){}KVL.ver[k]=x.ver;KVL.last[k]=s}
+  kvSave();KVL.pend=null;location.reload();return true
+}
+async function kvSync(first){
+  if(!SRV||!ME||KVL.busy)return;KVL.busy=true;
+  try{const kv=await kvFetch(false);if(!kv)return;
+    if(Object.keys(kv).length){KVL.pend={...(KVL.pend||{}),...kv};if(first)kvApply(true);else{toast('다른 분이 바꾼 내용이 있어 새로 고칩니다');kvApply()}}
+    KVL.at=NOW()}finally{KVL.busy=false}
+}
+if(SRV){
+  setInterval(()=>{if(ME&&KVL.uid!==ME.id){KVL.uid=ME.id;kvSync(true)}},1200);
+  setInterval(()=>{if(ME)kvSync(false)},90*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ME)kvSync(false)});
+}
+/* 구글 시트 연동 화면 (GitHub 배포본) */
+function sheetsView(){
+  if(!SRV)return sheetsView0();
+  if(!isAdm())return `<div class="page-h"><div><h1>구글 시트 연동</h1><p>앱 관리자만 쓸 수 있습니다.</p></div></div>`;
+  const rows=KVK.map(k=>`<tr><td>${esc(KVNAME[k]||k)}</td><td class="small">${KVL.ver[k]?('서버 저장 '+KVL.ver[k]+'회'):'서버에 아직 없음'}</td></tr>`).join('');
+  return `<div class="page-h"><div><h1>구글 시트 연동</h1><p>이 앱의 연가·대휴·당직·공휴일 등 공유 데이터는 서버에 저장되어 모든 직원이 같은 내용을 봅니다. 구글 시트와는 시트 메뉴 「굿윌 사무실」로 주고받습니다.</p></div></div>
+  <section class="card"><h2>서버 저장 현황</h2><table class="tbl"><tbody>${rows}</tbody></table>
+  <p class="small">마지막 확인 ${esc(KVL.at||'없음')}</p>
+  <div class="row" style="flex-wrap:wrap"><button class="btn pri" data-kv="up">이 기기의 내용을 서버에 올리기</button><button class="btn" data-kv="down">서버의 최신 내용 다시 받기</button><button class="btn" data-kv="bak">백업 파일(JSON) 받기</button></div>
+  <p class="small" style="margin-top:8px">처음 한 번, 지금 쓰는 기기에서 설정해 둔 내용을 「서버에 올리기」로 올리면 다른 직원도 같은 내용을 봅니다. 이미 서버에 있는 항목은 이 기기의 내용으로 덮어씁니다.</p></section>
+  <section class="card"><h2>구글 시트와 주고받기</h2><p class="small" style="margin-top:0">직원 명단은 시트 메뉴 「굿윌 사무실」의 ① 서버로 올리기 / ② 서버에서 내려받기로 주고받습니다. 연가·대휴·당직 기록의 시트 연결은 이어서 추가됩니다.</p></section>`;
+}
+function sheetsBind(){
+  if(!SRV)return sheetsBind0();
+  document.querySelectorAll('[data-kv]').forEach(b=>b.onclick=async()=>{
+    const a=b.dataset.kv;
+    if(a==='bak'){const o={};KVK.forEach(k=>{const s=localStorage.getItem('gw_'+k);if(s!=null)o[k]=JSON.parse(s)});
+      const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})),el=document.createElement('a');el.href=u;el.download='굿윌사무실_백업_'+TODAY_S+'.json';el.click();URL.revokeObjectURL(u);return}
+    if(a==='down'){const kv=await kvFetch(true);if(!kv){toast('서버에서 받지 못했습니다');return}KVL.pend=kv;if(!Object.keys(kv).length){toast('서버에 저장된 내용이 아직 없습니다');return}kvApply(true);return}
+    if(a==='up'){
+      if(!confirm('이 기기의 내용을 서버에 올립니다. 서버에 이미 있는 항목은 덮어씁니다. 계속할까요?'))return;
+      const cur=await kvFetch(true);if(!cur){toast('서버에 연결하지 못했습니다');return}
+      let n=0;
+      for(const k of KVK){const s=localStorage.getItem('gw_'+k);if(s==null)continue;
+        const j=await srv('kv_put',{key:k,value:JSON.parse(s),base:(cur[k]&&cur[k].ver)||0});
+        if(j.ok){KVL.ver[k]=j.ver;KVL.last[k]=s;n++}}
+      kvSave();toast(n+'개 항목을 서버에 올렸습니다');route();return}
+  });
 }
 
 /* ---------- 라우터 ---------- */
