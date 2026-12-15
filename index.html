@@ -433,7 +433,9 @@ const KD=['일','월','화','수','목','금','토'];
 const dl=s=>md(s)+'('+KD[dow(s)]+')';
 
 /* ---------- 예시 데이터 (가상 인물) ---------- */
-const RANKS=['직원','선임','담당','매니저','대리','과장','팀장','사무국장','원장'];
+const GH=(()=>{try{return (location.protocol.startsWith('http')&&/\.github\.io$/.test(location.hostname))||localStorage.getItem('gw_server')==='1'}catch(e){return false}})();
+if(GH){try{const D=new Set(['김가온','이나래','박다솜','최라온','정마루','한바다','서도윤','오서윤','윤하람','배이현','송하준','노지후','장이든','임소율','류서아','문지안']);const fl=(k,f)=>{const v=localStorage.getItem('gw_'+k);if(v){try{const a=JSON.parse(v);if(Array.isArray(a))localStorage.setItem('gw_'+k,JSON.stringify(a.filter(f)))}catch(e){}}};fl('leave',l=>!D.has(l.n));fl('dledger',l=>!D.has(l.by));localStorage.removeItem('gw_accts');localStorage.removeItem('gw_alog')}catch(e){}}
+const RANKS=['직원','선임','담당','매니저','대리','과장','팀장','국장','사무국장','원장'];
 const TEAMS=['총괄','재활행정팀','영업팀','기증전략팀','물류팀'];
 const CAT={jong:'종사자',geun:'비장애근로인',jang:'장애직원'};
 const CATSHORT={jong:'종사자',geun:'근로인'};
@@ -458,7 +460,7 @@ const canSee=f=>!!ME&&(FEAT[f].rule(ME)||(FG[f]||[]).includes(ME.id));
 const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n,'ko');
 const rankLabel=a=>a.rk==='담당'&&CATSHORT[a.cat]?'담당<span class="ctag c-'+a.cat+'">'+CATSHORT[a.cat]+'</span>':esc(a.rk);
 const entitle=y=>{const k=2026-y;return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
-const DEF_LEAVE=[['김가온','2026-02-09',1,'개인'],['김가온','2026-08-03',1,'여름휴가'],['김가온','2026-08-04',1,'여름휴가'],['이나래','2026-05-04',1,'개인'],['박다솜','2026-10-12',0.5,'병원'],['최라온','2026-07-21',1,'개인'],['정마루','2026-12-08',1,'개인'],['한바다','2026-11-20',0.5,'병원'],['윤하람','2026-12-11',1,'개인'],['임소율','2026-09-28',1,'개인'],['문지안','2026-12-14',0.5,'개인'],['오서윤','2026-12-10',1,'개인']].map(([n,d,days,r])=>({n,d,days,r}));
+const DEF_LEAVE=GH?[]:[['김가온','2026-02-09',1,'개인'],['김가온','2026-08-03',1,'여름휴가'],['김가온','2026-08-04',1,'여름휴가'],['이나래','2026-05-04',1,'개인'],['박다솜','2026-10-12',0.5,'병원'],['최라온','2026-07-21',1,'개인'],['정마루','2026-12-08',1,'개인'],['한바다','2026-11-20',0.5,'병원'],['윤하람','2026-12-11',1,'개인'],['임소율','2026-09-28',1,'개인'],['문지안','2026-12-14',0.5,'개인'],['오서윤','2026-12-10',1,'개인']].map(([n,d,days,r])=>({n,d,days,r}));
 const HOLI=[['2027-02-08','설 연휴'],['2027-02-09','설 연휴'],['2027-03-01','삼일절'],['2027-05-03','공휴일'],['2027-05-05','어린이날'],['2027-06-07','공휴일'],['2027-08-16','대체공휴일'],['2027-09-15','추석 연휴'],['2027-09-16','추석 연휴']];
 const SLOTS=['송파 영업담당','송파 당직1','송파 당직2','송파 당직3','송파 당직4','오금 영업담당','오금 당직5','오금 당직6'];
 const holiAssign0=()=>HOLI.map((h,i)=>({d:h[0],name:h[1],who:SLOTS.map((s,j)=>STAFF[(i*8+j)%STAFF.length].n)}));
@@ -473,6 +475,8 @@ const DEF_MAN={
 
 /* ---------- 당직 로테이션 초기값 ---------- */
 function defaultRot(){
+  if(GH){const SEC=['윤주희','송주아','곽미선','전예지','양지형','강현철','허경태','강주원','허익','유철규','남승현'],SAT=['허익','송주아','유철규','남승현','윤주희','송주아','곽미선','전예지','양지형','강현철'];
+    return {sat:{segs:[{from:'2026-12-19',order:SAT,per:1,start:0,comp:1,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]},sec:{segs:[{from:'2026-12-14',order:SEC,per:1,start:0,comp:0,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]}}}
   return {
    sat:{segs:[{from:'2026-11-07',order:SALES.slice(),per:3,start:0,comp:1,at:'2026-11-01 09:00'}],
         ov:{'2026-12-05#0':[{to:'노지후',reason:'병가 대체 (예시)',at:'2026-12-03 09:10'}]},plan:{},
@@ -483,7 +487,7 @@ const RMETA={sat:{label:'토요당직',unit:'토요일',pool:()=>SALES},sec:{lab
 const nextCad=(k,s)=>k==='sat'?satOn(s):monOn(s);
 
 /* ---------- 상태 ---------- */
-let leave=store.get('leave',DEF_LEAVE), uses=store.get('uses',[]), rot=store.get('rot',null)||defaultRot();
+let leave=store.get('leave',DEF_LEAVE), uses=store.get('uses',[]), rot=(store.get('rotv',0)===(GH?2:0)?store.get('rot',null):null)||defaultRot();if(GH)store.set('rotv',2);
 let man=store.get('man',DEF_MAN), rb=store.get('rbUrl',''), mTab=store.get('mTab','');
 let DUTIES=store.get('duties',null), GRANTS=store.get('grants',[]);
 if(!DUTIES){
@@ -1823,7 +1827,7 @@ if(!FG.salesedit)FG.salesedit=['a05'];
   }
   store.set('fgrants',FG);
   if(!store.get('seed_pend1',0)){
-    if(ACCTS.some(a=>a.n==='서도윤')){leave.push({n:'서도윤',d:addD(mondayOf(TODAY_S),9),days:1,r:'',st:'대기',at:NOW()});store.set('leave',leave)}
+    if(!GH&&ACCTS.some(a=>a.n==='서도윤')){leave.push({n:'서도윤',d:addD(mondayOf(TODAY_S),9),days:1,r:'',st:'대기',at:NOW()});store.set('leave',leave)}
     store.set('seed_pend1',1);
   }
 })();
@@ -2096,7 +2100,7 @@ function renderNav(r){
 
 /* ---------- 문서대장 ---------- */
 let DL=store.get('dledger',null);
-if(!DL){DL=[
+if(!DL){DL=GH?[]:[
  {id:'dl1',kind:'내부기안',no:'굿윌송파2026-12-001',title:'12월 비품 구입 지출 기안',party:'내부결재',by:'박다솜',at:'2026-12-03 10:20',st:'시행'},
  {id:'dl2',kind:'발송공문',no:'굿윌송파2026-12-002',title:'송파구청 협조 요청 공문',party:'송파구청 복지정책과',by:'박다솜',at:'2026-12-05 14:05',st:'결재중'},
  {id:'dl3',kind:'업무연락서',no:'굿윌송파2026-12-003',title:'법인 제출서류 요청',party:'사회복지법인 밀알복지재단',by:'이나래',at:'2026-12-08 09:40',st:'시행'}];store.set('dledger',DL)}
@@ -3865,7 +3869,7 @@ try{(store.get('sy_teams',[])||[]).forEach(t=>{if(t&&!TEAMS.includes(t))TEAMS.pu
 
 /* ===== block19: 서버 연결 모드 (GitHub 배포본) — 로그인·계정은 Supabase office 구역에서 관리 ===== */
 const SRV_URL='https://dlmataxkkozdsnelqxdx.supabase.co/functions/v1/office-api';
-const SRV=(()=>{try{return (location.protocol.startsWith('http')&&/\.github\.io$/.test(location.hostname))||localStorage.getItem('gw_server')==='1'}catch(e){return false}})();
+const SRV=GH;
 const srvTok=()=>{try{return sessionStorage.getItem('gw_tok')||''}catch(e){return ''}};
 const srvSetTok=t=>{try{if(t)sessionStorage.setItem('gw_tok',t);else sessionStorage.removeItem('gw_tok')}catch(e){}};
 async function srv(action,body){
@@ -3880,7 +3884,7 @@ async function srvRoster(){
   const j=await srv('roster');if(!j.ok)return false;
   ACCTS=j.accounts.map(srvAcct);
   const ts=[...new Set(ACCTS.map(a=>a.t).filter(Boolean))];ts.forEach(t=>{if(!TEAMS.includes(t))TEAMS.push(t)});
-  const rk=[...new Set(ACCTS.map(a=>a.rk).filter(Boolean))];try{rk.forEach(r=>{if(!RANKS.includes(r))RANKS.push(r)})}catch(e){}
+  const rk=[...new Set(ACCTS.map(a=>a.rk).filter(Boolean))];try{rk.forEach(r=>{if(!RANKS.includes(r)){const k=RANKS.indexOf('원장');RANKS.splice(k<0?RANKS.length:k,0,r)}})}catch(e){}
   try{FG.vol=ACCTS.filter(a=>a.vol).map(a=>a.id);store.set('fgrants',FG)}catch(e){}
   rebuildStaff();
   if(ME){const m=ACCTS.find(a=>a.id===ME.id);if(m)ME=m}
