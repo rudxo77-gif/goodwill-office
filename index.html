@@ -462,9 +462,10 @@ const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare
 const rankLabel=a=>a.rk==='담당'&&CATSHORT[a.cat]?'담당<span class="ctag c-'+a.cat+'">'+CATSHORT[a.cat]+'</span>':esc(a.rk);
 const entitle=y=>{const k=2026-y;return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
 const DEF_LEAVE=CLEAN?[]:[['김가온','2026-02-09',1,'개인'],['김가온','2026-08-03',1,'여름휴가'],['김가온','2026-08-04',1,'여름휴가'],['이나래','2026-05-04',1,'개인'],['박다솜','2026-10-12',0.5,'병원'],['최라온','2026-07-21',1,'개인'],['정마루','2026-12-08',1,'개인'],['한바다','2026-11-20',0.5,'병원'],['윤하람','2026-12-11',1,'개인'],['임소율','2026-09-28',1,'개인'],['문지안','2026-12-14',0.5,'개인'],['오서윤','2026-12-10',1,'개인']].map(([n,d,days,r])=>({n,d,days,r}));
-const HOLI=[['2027-02-08','설 연휴'],['2027-02-09','설 연휴'],['2027-03-01','삼일절'],['2027-05-03','공휴일'],['2027-05-05','어린이날'],['2027-06-07','공휴일'],['2027-08-16','대체공휴일'],['2027-09-15','추석 연휴'],['2027-09-16','추석 연휴']];
-const SLOTS=['송파 영업담당','송파 당직1','송파 당직2','송파 당직3','송파 당직4','오금 영업담당','오금 당직5','오금 당직6'];
-const holiAssign0=()=>HOLI.map((h,i)=>({d:h[0],name:h[1],who:SLOTS.map((s,j)=>STAFF[(i*8+j)%STAFF.length].n)}));
+const HOLI=CLEAN?[["2027-02-08","설 연휴"],["2027-02-09","설 연휴"],["2027-03-01","삼일절"],["2027-05-01","근로자의 날"],["2027-05-03","공휴일"],["2027-05-05","어린이날"],["2027-05-13","부처님오신날"],["2027-07-17","제헌절"],["2027-07-19","대체공휴일"],["2027-08-16","대체공휴일"],["2027-09-16","추석 연휴"],["2027-10-04","대체공휴일"],["2027-10-09","한글날"],["2027-10-11","대체공휴일"],["2027-12-27","대체공휴일"]]:[['2027-02-08','설 연휴'],['2027-02-09','설 연휴'],['2027-03-01','삼일절'],['2027-05-03','공휴일'],['2027-05-05','어린이날'],['2027-06-07','공휴일'],['2027-08-16','대체공휴일'],['2027-09-15','추석 연휴'],['2027-09-16','추석 연휴']];
+const SLOTS=CLEAN?["송파 영업담당","송파 당직1","송파 당직2","송파 당직3","송파 당직4","오금 영업담당","송파 당직5","송파 당직6(오후)"]:['송파 영업담당','송파 당직1','송파 당직2','송파 당직3','송파 당직4','오금 영업담당','오금 당직5','오금 당직6'];
+const HOLI_WHO={"2027-02-08":["김연택","송주아","김영임","김호연","양지형","류인혁","허익","전예지"],"2027-02-09":["영업담당","윤주희","유철규","송미영","유길수","신선이","강주원","곽미선"],"2027-03-01":["박복순","정내훈","장한솔","정옥임","허경태","최승아","박경호","정명선"],"2027-05-01":["임영미","남승현","강현철","양지형","전예지","류인혁","송주아","김영임"],"2027-05-03":["김연택","김호연","윤주희","강주원","허익","신선이","남승현","송미영"],"2027-05-05":["영업담당","유철규","유길수","장한솔","곽미선","최승아","허경태","정내훈"],"2027-05-13":["박복순","정옥임","남승현","박경호","양지형","김연택","정명선","강현철"],"2027-07-17":["임영미","김영임 후임","전예지","윤주희","송주아","류인혁","김호연","송미영"],"2027-07-19":["김연택","양지형","허경태","허익","유길수","신선이","장한솔","강주원"],"2027-08-16":["영업담당","곽미선","유철규","정옥임","남승현","최승아","허경태","송주아"],"2027-09-16":["박복순 후임","강현철","박경호","정내훈","김영임 후임","류인혁","양지형","정명선"],"2027-10-04":["임영미","김호연","전예지","송주아","남승현","신선이","윤주희","허익"],"2027-10-09":["김연택","송미영","강주원","유철규","유길수","최승아","곽미선","정내훈"],"2027-10-11":["영업담당","장한솔","허경태","정명선","정옥임","임영미","양지형","송주아"],"2027-12-27":["박복순 후임","남승현","전예지","허익","강현철","김연택","윤주희","허경태"]};
+const holiAssign0=()=>HOLI.map((h,i)=>({d:h[0],name:h[1],who:(CLEAN&&HOLI_WHO[h[0]])?HOLI_WHO[h[0]].slice():SLOTS.map((s,j)=>STAFF[(i*8+j)%STAFF.length].n)}));
 const DEADLINES=[['2026-12-25','사업계획·본예산 구청 제출','회계연도 개시 5일 전까지. 운영위원회 → 이사회 → 구청 보고','관리팀'],['2027-01-15','결산서 선보고(지도점검 기록 기준)','제출 기한은 3월 말, 점검 대비로 1월 중순 보고','관리팀'],['2027-01-31','직업재활시설 하반기 운영실적','사회복지시설정보시스템 제출','관리팀'],['2027-03-31','결산서 구청 제출','후원금 수입·사용결과 포함','관리팀']];
 const CYCLES=['일일','주간','월간','분기','반기','연간','수시'];
 const DEF_MAN={
@@ -476,8 +477,9 @@ const DEF_MAN={
 
 /* ---------- 당직 로테이션 초기값 ---------- */
 function defaultRot(){
-  if(CLEAN){const SEC=['윤주희','송주아','곽미선','전예지','양지형','강현철','허경태','강주원','허익','유철규','남승현'],SAT=['허익','송주아','유철규','남승현','윤주희','송주아','곽미선','전예지','양지형','강현철'];
-    return {sat:{segs:[{from:'2026-12-19',order:SAT,per:1,start:0,comp:1,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]},sec:{segs:[{from:'2026-12-15',order:SEC,per:1,start:0,comp:0,at:'2026-12-15 17:50'}],ov:{},plan:{},log:[]}}}
+  if(CLEAN){const SEC=['윤주희','송주아','곽미선','전예지','양지형','강현철','허경태','강주원','허익','유철규','남승현'],SAT=['허익','송주아','유철규','곽미선','전예지','양지형','강현철','남승현','허경태','윤주희','강주원'];
+    const HD=HOLI.map(h=>h[0]);
+    return {sat:{segs:[{from:'2026-12-19',order:SAT,per:1,start:0,comp:1,at:'2026-12-15 18:40'}],skip:[...HD,'2027-02-06','2027-12-25'],ov:{},plan:{},log:[]},sec:{segs:[{from:'2026-12-15',order:SEC,per:1,start:0,comp:0,at:'2026-12-15 18:40'}],skip:[...HD,'2026-12-25','2027-01-01'],ov:{},plan:{},log:[]}}}
   return {
    sat:{segs:[{from:'2026-11-07',order:SALES.slice(),per:3,start:0,comp:1,at:'2026-11-01 09:00'}],
         ov:{'2026-12-05#0':[{to:'노지후',reason:'병가 대체 (예시)',at:'2026-12-03 09:10'}]},plan:{},
@@ -490,7 +492,7 @@ const nextWD=s=>{let d=s;while(dow(d)===0||dow(d)===6)d=addD(d,1);return d};
 const nextCad=(k,s)=>k==='sat'?satOn(s):nextWD(s);
 
 /* ---------- 상태 ---------- */
-let leave=store.get('leave',DEF_LEAVE), uses=store.get('uses',[]), rot=(store.get('rotv',0)===(CLEAN?2:0)?store.get('rot',null):null)||defaultRot();if(CLEAN)store.set('rotv',2);
+let leave=store.get('leave',DEF_LEAVE), uses=store.get('uses',[]), rot=(store.get('rotv',0)===(CLEAN?3:0)?store.get('rot',null):null)||defaultRot();if(CLEAN)store.set('rotv',3);
 let man=store.get('man',DEF_MAN), rb=store.get('rbUrl',''), mTab=store.get('mTab','');
 let DUTIES=store.get('duties',null), GRANTS=store.get('grants',[]);
 if(!DUTIES){
@@ -2330,6 +2332,7 @@ if(!store.get('seed_satper1',0)){
 }
 
 /* ======== 공휴일 근무: 칸마다 이름 수정 · 직원별 횟수 그래프 ======== */
+if(CLEAN&&store.get('holiv',0)!==1){store.set('holov',{});store.set('hollog',[]);store.set('holiv',1)}
 var HOV=store.get('holov',{}),HLOG=store.get('hollog',[]);
 function holiAssign(){return holiAssign0().map(h=>({...h,who:h.who.map((w,j)=>(HOV&&HOV[h.d+'|'+j])||w)}))}
 const canHoli=()=>!!ME&&(isAdm()||ME.duty==='사무국장'||hrIds().includes(ME.id));
@@ -2352,7 +2355,7 @@ function holiChart(){
    <p class="small" style="margin-bottom:0">순서는 원장, 사무국장, 각 팀(팀장, 과장, 대리, 매니저, 담당[종사자 → 비장애근로인 → 장애직원], 선임, 직원)입니다. 위 표를 고치면 바로 반영됩니다.</p></section>`;
 }
 function holiTab(){
-  const H=holiAssign(),ed=canHoli(),pool=STAFF.map(s=>s.n);
+  const H=holiAssign(),ed=canHoli(),pool=[...new Set([...STAFF.map(s=>s.n),...H.flatMap(h=>h.who)])];
   const head='<th>날짜</th><th>구분</th>'+hHeadHtml();
   const body=H.map(h=>`<tr><td><b>${h.d.slice(5)}</b></td><td>${esc(h.name)}</td>${h.who.map((w,j)=>{const mod=!!(HOV&&HOV[h.d+'|'+j]);
     return `<td>${ed?`<select class="in hsel${mod?' mod':''}" data-d="${h.d}" data-j="${j}" data-old="${esc(w)}" aria-label="${h.d} ${SLOTS[j]}">${pool.map(n=>`<option${n===w?' selected':''}>${esc(n)}</option>`).join('')}</select>`:esc(w)+(mod?' <span class="pill info">변경</span>':'')}</td>`}).join('')}</tr>`).join('');
@@ -3997,19 +4000,21 @@ function acctBindS(){
 
 /* ===== block20: 보안당직은 평일(월~금) 매일 저녁 한 명씩 순번 ===== */
 const isWd=d=>{const w=dow(d);return w>=1&&w<=5};
-function wdBefore(a,b){const days=diffD(b,a);if(days<=0)return 0;const full=Math.floor(days/7);let n=full*5,d=addD(a,full*7);while(d<b){if(isWd(d))n++;d=addD(d,1)}return n}
+function wdBefore(a,b,sk){const days=diffD(b,a);if(days<=0)return 0;const full=Math.floor(days/7);let n=full*5,d=addD(a,full*7);while(d<b){if(isWd(d))n++;d=addD(d,1)}
+  if(sk)for(const s of sk)if(s>=a&&s<b&&isWd(s))n--;return n}
 function slotsOf(kind,date){
   const r=rot[kind],seg=effSeg(kind,date);if(!seg||!seg.order.length)return[];
   const L=seg.order.length,cn=r.cnt||{};
   if(kind==='sec'){
-    if(!isWd(date))return[];
-    const n=wdBefore(seg.from,date),c=Math.min(L,seg.per||1);
+    const sk=r.skip||[];if(!isWd(date)||sk.includes(date))return[];
+    const n=wdBefore(seg.from,date,sk),c=Math.min(L,seg.per||1);
     return Array.from({length:c},(_,k)=>{
       const orig=seg.order[(((seg.start+n*(seg.per||1)+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
       return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
   }
+  const sk=r.skip||[];if(sk.includes(date))return[];
   const n=Math.floor(diffD(date,seg.from)/7);
-  let off=0;for(let i=0;i<n;i++)off+=Math.min(L,cn[addD(seg.from,7*i)]||seg.per);
+  let off=0;for(let i=0;i<n;i++){const dd=addD(seg.from,7*i);if(!sk.includes(dd))off+=Math.min(L,cn[dd]||seg.per)}
   const c=Math.min(L,cn[date]||seg.per);
   return Array.from({length:c},(_,k)=>{
     const orig=seg.order[(((seg.start+off+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
