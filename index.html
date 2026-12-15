@@ -557,7 +557,7 @@ function pwProblem(a,v){
   if(a.tmp&&v===a.tmp)return '임시 비밀번호와 다른 비밀번호로 정하세요.';
   return '';
 }
-async function doLogin(uid,pw){
+async function doLogin0(uid,pw){
   const nm=uid.replace(/\s+/g,''),key=nm;
   if(!key||!pw)return '이름과 비밀번호를 입력하세요.';
   const lk=lockLeft('u:'+key);if(lk)return '여러 번 틀려 '+lk+'분 동안 잠겼습니다. 잠시 뒤에 다시 시도하세요.';
@@ -570,7 +570,7 @@ async function doLogin(uid,pw){
   if(!a.pin){setupPw(a,true);return ''}
   setMe(a);return '';
 }
-function setupPw(a,first){
+function setupPw0(a,first){
   const fld=(id,l)=>`<label class="f" style="margin-top:8px">${l}<input class="in" id="${id}" type="password" autocomplete="${id==='pc0'?'current-password':'new-password'}" maxlength="40"></label>`;
   const m=modal(`<h2>${first?esc(a.n)+'님, 비밀번호를 정해 주세요':'비밀번호 변경'}</h2><p class="small">${first?'임시 비밀번호로 처음 들어오셨습니다. 앞으로 쓸 본인 비밀번호를 정합니다. ':''}6자 이상, 숫자만 쓰면 8자 이상. 1234·같은 글자 반복처럼 쉬운 비밀번호는 쓸 수 없습니다.</p>${first?'':fld('pc0','현재 비밀번호')}${fld('p1','새 비밀번호')}${fld('p2','새 비밀번호 확인')}<div class="row" style="margin-top:12px"><button class="btn pri" id="pok">${first?'정하고 들어가기':'저장'}</button><button class="btn" id="pcx">취소</button></div><p class="small" id="perr" style="color:var(--bad);min-height:1.4em"></p>`);
   const err=t=>{$('#perr').textContent=t};
@@ -586,7 +586,7 @@ function setupPw(a,first){
 const pinDialog=()=>setupPw(ME,false);
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
-  const boot=!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
+  const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
   const bootHtml=boot?`<section class="card" style="margin-top:14px"><h2>처음 시작 안내</h2><p class="small">아직 관리자가 비밀번호를 정하지 않았습니다. 아래 관리자 계정으로 들어가 본인 비밀번호를 정하면 이 안내는 사라집니다. 이후 직원 계정과 임시 비밀번호는 '계정 관리'에서 만듭니다.</p><div class="tbl-wrap"><table><thead><tr><th>이름</th><th>임시 비밀번호</th></tr></thead><tbody>${ACCTS.filter(a=>a.adm&&!a.off&&a.tmp).map(a=>`<tr><td>${esc(a.n)}</td><td><code>${esc(a.tmp)}</code></td></tr>`).join('')}</tbody></table></div></section>`:'';
   $('#main').innerHTML=`<div class="page-h"><div><h1>로그인</h1><p>관리자가 등록해 둔 이름으로 들어갑니다. 이름이나 비밀번호를 모르면 관리자에게 문의하세요. 이 창을 닫거나 컴퓨터를 다시 켜면 다시 로그인해야 합니다. <span class="sample">예시 계정</span></p></div></div>
   <div style="max-width:400px"><section class="card"><form id="lgf"><label class="f">이름<input class="in" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="등록된 이름"></label>
@@ -3863,8 +3863,132 @@ try{GTABS.people=()=>[['staff','직원 명단'],...(isAdm()?[['acct','계정 관
 
 try{(store.get('sy_teams',[])||[]).forEach(t=>{if(t&&!TEAMS.includes(t))TEAMS.push(t)})}catch(e){}
 
+/* ===== block19: 서버 연결 모드 (GitHub 배포본) — 로그인·계정은 Supabase office 구역에서 관리 ===== */
+const SRV_URL='https://dlmataxkkozdsnelqxdx.supabase.co/functions/v1/office-api';
+const SRV=(()=>{try{return (location.protocol.startsWith('http')&&/\.github\.io$/.test(location.hostname))||localStorage.getItem('gw_server')==='1'}catch(e){return false}})();
+const srvTok=()=>{try{return sessionStorage.getItem('gw_tok')||''}catch(e){return ''}};
+const srvSetTok=t=>{try{if(t)sessionStorage.setItem('gw_tok',t);else sessionStorage.removeItem('gw_tok')}catch(e){}};
+async function srv(action,body){
+  let r,j;
+  try{r=await fetch(SRV_URL,{method:'POST',headers:{'content-type':'application/json','x-office-token':srvTok()},body:JSON.stringify({action,...(body||{})})});
+    j=await r.json()}catch(e){return {ok:false,error:'서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.',net:1}}
+  if(r.status===401&&action!=='login'&&srvTok()){srvSetTok('');ME=null;sess.set(null);try{toast('로그인이 만료되었습니다. 다시 로그인해 주세요')}catch(e){}route()}
+  return j;
+}
+const srvAcct=a=>({id:a.id,n:a.n,y:a.y||+TODAY_S.slice(0,4),t:a.t||'',rk:a.rk||'',cat:a.cat||'jong',duty:a.duty||'',adm:a.adm?1:0,off:a.off?1:0,uid:a.uid||'',pin:'',tmp:'',pending:a.pending?1:0,mc:a.mc?1:0,vol:a.vol?1:0});
+async function srvRoster(){
+  const j=await srv('roster');if(!j.ok)return false;
+  ACCTS=j.accounts.map(srvAcct);
+  const ts=[...new Set(ACCTS.map(a=>a.t).filter(Boolean))];ts.forEach(t=>{if(!TEAMS.includes(t))TEAMS.push(t)});
+  const rk=[...new Set(ACCTS.map(a=>a.rk).filter(Boolean))];try{rk.forEach(r=>{if(!RANKS.includes(r))RANKS.push(r)})}catch(e){}
+  try{FG.vol=ACCTS.filter(a=>a.vol).map(a=>a.id);store.set('fgrants',FG)}catch(e){}
+  rebuildStaff();
+  if(ME){const m=ACCTS.find(a=>a.id===ME.id);if(m)ME=m}
+  return true;
+}
+if(SRV){
+  ACCTS=[];rebuildStaff();
+  try{CAT.part='파트타이머';CATSHORT.part='파트'}catch(e){}
+}
+/* 로그인 */
+async function doLogin(uid,pw){
+  if(!SRV)return doLogin0(uid,pw);
+  const nm=uid.replace(/\s+/g,'');if(!nm||!pw)return '이름과 비밀번호를 입력하세요.';
+  const j=await srv('login',{name:nm,pin:pw});
+  if(!j.ok)return j.error||'로그인하지 못했습니다.';
+  srvSetTok(j.token);const acc=srvAcct(j.me);
+  if(j.mustChange){setupPw(acc,true);return ''}
+  await srvRoster();setMe(ACCTS.find(x=>x.id===acc.id)||acc);return '';
+}
+function setupPw(a,first){
+  if(!SRV)return setupPw0(a,first);
+  const fld=(id,l)=>`<label class="f" style="margin-top:8px">${l}<input class="in" id="${id}" type="password" autocomplete="new-password" maxlength="40"></label>`;
+  const m=modal(`<h2>${first?esc(a.n)+'님, 비밀번호를 정해 주세요':'비밀번호 변경'}</h2><p class="small">${first?'임시 비밀번호로 처음 들어오셨습니다. 앞으로 쓸 본인 비밀번호를 정합니다. ':''}6자 이상, 숫자만 쓰면 8자 이상. 1234·같은 글자 반복처럼 쉬운 비밀번호는 쓸 수 없습니다. 정한 비밀번호는 관리자도 볼 수 없습니다.</p>${fld('p1','새 비밀번호')}${fld('p2','새 비밀번호 확인')}<div class="row" style="margin-top:12px"><button class="btn pri" id="pok">${first?'정하고 들어가기':'저장'}</button><button class="btn" id="pcx">취소</button></div><p class="small" id="perr" style="color:var(--bad);min-height:1.4em"></p>`);
+  const err=t=>{$('#perr').textContent=t};
+  $('#pcx').onclick=()=>{m.close();if(first){srv('logout');srvSetTok('');ME=null;sess.set(null);route()}};
+  $('#pok').onclick=async()=>{const v=$('#p1').value;const pr=pwProblem(a,v);if(pr){err(pr);return}
+    if(v!==$('#p2').value){err('두 번 입력한 비밀번호가 다릅니다.');return}
+    $('#pok').disabled=true;const j=await srv('setpin',{pin:v});$('#pok').disabled=false;
+    if(!j.ok){err(j.error||'저장하지 못했습니다.');return}
+    m.close();if(first){await srvRoster();setMe(ACCTS.find(x=>x.id===a.id)||a)}else toast('비밀번호를 바꿨습니다')};
+  $('#p1').focus();
+}
+function logout(){
+  if(!SRV){ME=null;sess.set(null);route();return}
+  srv('logout');srvSetTok('');ME=null;sess.set(null);ACCTS=[];rebuildStaff();route();
+}
+/* 새로고침 후 세션 복구 */
+async function srvBoot(){
+  const s=sess.get();
+  if(!srvTok()||!s||Date.now()-s.at>SESS_MS){srvSetTok('');return}
+  const j=await srv('me');if(!j.ok)return;
+  ME=srvAcct(j.me);await srvRoster();sess.set({id:ME.id,at:Date.now()});route();
+}
+if(SRV){srvBoot();setInterval(()=>{if(ME)srvRoster().then(()=>{})},10*60*1000)}
+
+/* 계정 관리 (서버 연결 모드) */
+function tmpModal(list,title){
+  const m=modal(`<h2>${esc(title||'임시 비밀번호')}</h2><p class="small" style="color:var(--bad)">이 창을 닫으면 임시 비밀번호는 다시 볼 수 없습니다. 지금 인쇄하거나 적어서 해당 직원에게 전달하세요. 분실하면 재발급해야 합니다.</p>
+  <div class="tbl-wrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th>이름</th><th>임시 비밀번호</th></tr></thead><tbody>${list.map(x=>`<tr><td>${esc(x.n)}</td><td><code>${esc(x.tmp)}</code></td></tr>`).join('')}</tbody></table></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri" id="tpr">인쇄</button><button class="btn" id="tcl">닫기</button></div>`);
+  $('#tcl').onclick=()=>m.close();
+  $('#tpr').onclick=()=>{try{otPrint([`<div style="padding:30px;font-size:15px"><h2>임시 비밀번호 (${esc(TODAY_S)})</h2><p>처음 로그인 후 본인 비밀번호를 정하게 됩니다. 이 종이는 전달 후 폐기하세요.</p><table style="border-collapse:collapse;width:100%">${list.map(x=>`<tr><td style="border:1px solid #999;padding:6px 10px">${esc(x.n)}</td><td style="border:1px solid #999;padding:6px 10px;font-family:monospace;letter-spacing:.1em">${esc(x.tmp)}</td></tr>`).join('')}</table></div>`])}catch(e){window.print()}};
+}
+function acctViewS(){
+  const act=ACCTS.filter(a=>!a.off),byCat=k=>act.filter(a=>a.cat===k).length;
+  const rows=ACCTS.filter(a=>!aFilt||a.t===aFilt||(aFilt==='_off'&&a.off)).slice().sort((a,b)=>(a.off-b.off)||TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
+  const opt=(arr,v,f)=>arr.map(x=>{const val=f?x[0]:x,lab=f?x[1]:x;return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`}).join('');
+  const catArr=Object.entries(CAT),pend=ACCTS.filter(a=>!a.off&&a.pending).length;
+  const body=rows.map(a=>{const w=t=>a.off?'<s>'+t+'</s>':t;
+    const pw=a.pending?`<span class="pill warn">미발급</span>`:a.mc?`<span class="pill warn">임시 발급됨</span>`:`<span class="pill ok">설정됨</span>`;
+    return `<tr data-id="${a.id}"><td>${w('<b>'+esc(a.n)+'</b>')}<div class="small">${a.y}년 입사${a.off?' · 중지':''}</div></td>
+    <td><select class="in" data-f="t" aria-label="${esc(a.n)} 팀">${opt(TEAMS,a.t)}</select></td>
+    <td><select class="in" data-f="rk" aria-label="${esc(a.n)} 직급">${opt(RANKS,a.rk)}</select></td>
+    <td><select class="in" data-f="cat" aria-label="${esc(a.n)} 구분">${opt(catArr,a.cat,1)}</select></td>
+    <td><input class="in" data-f="duty" value="${esc(a.duty||'')}" placeholder="예: 사무국장" aria-label="${esc(a.n)} 직책"></td>
+    <td style="text-align:center"><input type="checkbox" data-f="adm" ${a.adm?'checked':''} aria-label="${esc(a.n)} 관리자"></td>
+    <td>${pw} <button class="btn sm pr" data-id="${a.id}">${a.pending?'임시 발급':'재발급'}</button></td>
+    <td>${a.off?`<button class="btn sm on" data-id="${a.id}">다시 사용</button>`:`<button class="btn sm of" data-id="${a.id}">사용 중지</button>`}</td></tr>`}).join('');
+  return `<div class="page-h"><div><h1>계정 관리</h1><p>관리자만 볼 수 있습니다. 직원 ${act.length}명 — 종사자 ${byCat('jong')} · 비장애근로인 ${byCat('geun')} · 장애직원 ${byCat('jang')}${byCat('part')?' · 파트타이머 '+byCat('part'):''}. <span class="sample">서버 연결</span></p></div></div>
+  <section class="card"><h2>직원 추가</h2><form id="af" class="row">
+   <label class="f">이름<input class="in" id="an" required placeholder="이름"></label>
+   <label class="f">입사연도<input class="in" id="ay" type="number" min="1990" max="2100" value="${TODAY_S.slice(0,4)}"></label>
+   <label class="f">팀<select class="in" id="at">${opt(TEAMS,'영업팀')}</select></label>
+   <label class="f">직급<select class="in" id="ar">${opt(RANKS,'직원')}</select></label>
+   <label class="f">구분<select class="in" id="ac">${opt(catArr,'geun',1)}</select></label>
+   <label class="f">직책<input class="in" id="ad2" placeholder="선택"></label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="aa"> 관리자</label>
+   <button class="btn pri" style="flex:0 0 auto">추가</button></form>
+   <p class="small">추가하면 임시 비밀번호가 한 번 표시됩니다. 직원 명단이 많으면 구글 시트 「01 계정과 권한」에 입력한 뒤 시트의 동기화 메뉴로 한꺼번에 올릴 수 있습니다.</p></section>
+  <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">계정 목록</h2>
+   <div class="row" style="gap:8px"><button class="btn sm" id="bulk" ${pend?'':'disabled'}>임시 비밀번호 미발급 ${pend}명 한꺼번에 발급</button>
+   <select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${esc(t)}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div></div>
+   <div class="tbl-wrap"><table class="at"><thead><tr><th>이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th>관리자</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
+   <p class="small">이름은 휴가·당직 기록과 연결되는 열쇠라서 만든 뒤에는 바꾸지 않습니다. 직원은 이름과 임시 비밀번호로 처음 들어와 본인 비밀번호를 정하고, 그 뒤에는 관리자도 비밀번호를 볼 수 없습니다(분실하면 재발급). 칸을 바꾸면 바로 서버에 저장됩니다.</p></section>
+  <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th style="width:150px">일시</th><th style="width:90px">처리자</th><th>내용</th></tr></thead><tbody id="alogs"><tr><td colspan="3" class="small">불러오는 중…</td></tr></tbody></table></div></section>`;
+}
+function acctBindS(){
+  const re=async()=>{await srvRoster();route()};
+  srv('admin_log').then(j=>{const t=$('#alogs');if(!t)return;t.innerHTML=(j.ok&&j.log.length?j.log.slice(0,20).map(l=>`<tr><td class="small">${esc(String(l.at).slice(0,16).replace('T',' '))}</td><td>${esc(l.by||'')}</td><td>${esc(l.text)}</td></tr>`).join(''):'<tr><td colspan="3" class="small">아직 변경 이력이 없습니다.</td></tr>')});
+  $('#af2').onchange=e=>{aFilt=e.target.value;route()};
+  $('#af').onsubmit=async e=>{e.preventDefault();const n=$('#an').value.trim();if(!n)return;
+    const j=await srv('admin_save',{account:{n,y:+$('#ay').value||undefined,t:$('#at').value,rk:$('#ar').value,cat:$('#ac').value,duty:$('#ad2').value.trim(),adm:$('#aa').checked?1:0}});
+    if(!j.ok){toast(j.error||'저장하지 못했습니다');return}
+    await srvRoster();route();if(j.tmp)tmpModal([{n,tmp:j.tmp}],'직원을 추가했습니다')};
+  $('#bulk').onclick=async()=>{if(!confirm('임시 비밀번호가 없는 직원 모두에게 발급합니다. 발급된 비밀번호는 다음 창에서 한 번만 볼 수 있습니다. 계속할까요?'))return;
+    const j=await srv('admin_issue_tmp',{pending:1});if(!j.ok){toast(j.error||'발급하지 못했습니다');return}
+    await srvRoster();route();tmpModal(j.list,'임시 비밀번호 '+j.list.length+'명')};
+  $('#atb').onchange=async e=>{const el=e.target,f=el.dataset.f;if(!f)return;const a=ACCTS.find(x=>x.id===el.closest('tr').dataset.id);if(!a)return;
+    const nv=f==='adm'?(el.checked?1:0):el.value.trim();if(a[f]===nv)return;
+    const j=await srv('admin_save',{account:{id:a.id,[f]:nv}});if(!j.ok){toast(j.error||'저장하지 못했습니다');await re();return}toast('저장했습니다');await re()};
+  document.querySelectorAll('#atb .of').forEach(b=>b.onclick=async()=>{const j=await srv('admin_save',{account:{id:b.dataset.id,off:1}});if(!j.ok){toast(j.error||'중지하지 못했습니다');return}await re()});
+  document.querySelectorAll('#atb .on').forEach(b=>b.onclick=async()=>{const j=await srv('admin_save',{account:{id:b.dataset.id,off:0}});if(!j.ok){toast(j.error||'처리하지 못했습니다');return}await re()});
+  document.querySelectorAll('#atb .pr').forEach(b=>b.onclick=async()=>{const a=ACCTS.find(x=>x.id===b.dataset.id);if(!confirm(a.n+'님의 임시 비밀번호를 새로 발급합니다. 기존 비밀번호는 쓸 수 없게 됩니다. 계속할까요?'))return;
+    const j=await srv('admin_issue_tmp',{ids:[a.id]});if(!j.ok){toast(j.error||'발급하지 못했습니다');return}await srvRoster();route();tmpModal(j.list,a.n+' 임시 비밀번호')});
+}
+
 /* ---------- 라우터 ---------- */
-const V={staff:[staffView,staffBind],acct:[acctView,acctBind],home:[homeView,homeBind],board:[boardView,boardBind],leave:[leaveView,leaveBind],draft:[draftView,draftBind],official:[offView,offBind],memo:[memoView,memoBind],roadbook:[rbView,rbBind],manual:[manView,manBind],vol:[volView,volBind],kiosk:[kioskView,kioskBind],appr:[apprView,apprBind],docledger:[docLedgerView,docLedgerBind],mkt:[mktView,mktBind],sheets:[sheetsView,sheetsBind]};
+const V={staff:[staffView,staffBind],acct:[SRV?acctViewS:acctView,SRV?acctBindS:acctBind],home:[homeView,homeBind],board:[boardView,boardBind],leave:[leaveView,leaveBind],draft:[draftView,draftBind],official:[offView,offBind],memo:[memoView,memoBind],roadbook:[rbView,rbBind],manual:[manView,manBind],vol:[volView,volBind],kiosk:[kioskView,kioskBind],appr:[apprView,apprBind],docledger:[docLedgerView,docLedgerBind],mkt:[mktView,mktBind],sheets:[sheetsView,sheetsBind]};
 function route(){if(!ME){renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);$('#main').innerHTML=groupBar(CUR)+v[0]();if(v[1])v[1]();}
 addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
 loadMe();
