@@ -483,7 +483,8 @@ function defaultRot(){
         log:[{at:'2026-12-03 09:10',text:'12/05(토) 1번: '+SALES[4]+' → 노지후',reason:'병가 대체 (예시)'}]},
    sec:{segs:[{from:'2026-11-02',order:STAFF.slice(0,6).map(s=>s.n),per:1,start:0,comp:0,at:'2026-11-01 09:00'}],ov:{},plan:{},log:[]}};
 }
-const RMETA={sat:{label:'토요당직',unit:'토요일',pool:()=>SALES},sec:{label:'보안당직',unit:'주(월요일 시작)',pool:()=>STAFF.map(s=>s.n)}};
+const DUTYP=()=>STAFF.filter(s=>s.cat==='jong'&&s.t!=='영업팀').map(s=>s.n);
+const RMETA={sat:{label:'토요당직',unit:'토요일',pool:()=>DUTYP()},sec:{label:'보안당직',unit:'주(월요일 시작)',pool:()=>DUTYP()}};
 const nextCad=(k,s)=>k==='sat'?satOn(s):monOn(s);
 
 /* ---------- 상태 ---------- */
@@ -1436,6 +1437,7 @@ function volSeed(){
 }
 let VOL=store.get('vol',null);
 if(!VOL||!VOL.people){VOL=volSeed();store.set('vol',VOL)}
+if(GH){const smp=x=>/^0105550/.test((x&&x.phone)||'');const ids=new Set(VOL.people.filter(smp).map(x=>x.pid));VOL.people=VOL.people.filter(x=>!smp(x));VOL.apps=(VOL.apps||[]).filter(a=>!smp(a)&&!ids.has(a.pid));VOL.logs=(VOL.logs||[]).filter(l=>!ids.has(l.pid));VOL.sent=[];store.set('vol',VOL)}
 const volPut=()=>store.set('vol',VOL);
 const tplName=id=>(VOL.tpls.find(t=>t.id===id)||{name:'-'}).name;
 const personOf=pid=>VOL.people.find(p=>p.pid===pid)||{name:'(삭제됨)',phone:'',birth:'',org:'',site:'',siteId:'',email:''};
