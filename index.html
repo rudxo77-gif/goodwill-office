@@ -475,6 +475,11 @@ ACCTS.forEach(a=>{if(!a.uid)a.uid='gw'+a.id.slice(1);if(!a.pin&&!a.tmp)a.tmp=gen
 const acctLog=t=>{ALOG.unshift({at:NOW(),by:ME?ME.n:'-',text:t});ALOG=ALOG.slice(0,200);store.set('alog',ALOG)};
 let ME=null;
 const isAdm=()=>!!(ME&&ME.adm);
+const hasHr=a=>!!a&&(!!a.adm||((FG&&FG.hr)||[]).includes(a.id));
+const hasVol=a=>!!a&&(!!a.adm||((FG&&FG.vol)||[]).includes(a.id));
+const isHr=()=>hasHr(ME);
+const isVolMgr=()=>hasVol(ME);
+const canAcct=()=>isAdm()||isHr();
 const FEAT={deadlines:{label:'다가오는 제출 기한',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||['재활행정팀','기증전략팀'].includes(a.t),ruleText:'원장 · 사무국장 · 재활행정팀 · 기증전략팀'}};
 let FG=store.get('fgrants',{deadlines:[]});
 const canSee=f=>!!ME&&(FEAT[f].rule(ME)||(FG[f]||[]).includes(ME.id));
@@ -693,8 +698,32 @@ function staffDetailModal(id){
         <p class="small" style="margin:4px 0 8px">열람자: <b>${esc(ME.n)}</b> · 열람시각: <b>${NOW()}</b> (자동 기록)</p>
         <div class="row" style="gap:8px"><button class="btn pri sm" id="srok">기록 후 열람</button><button class="btn sm" id="srcx">취소</button></div>
       </div>
-      <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="sdcl">닫기</button></div>`;
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">${canAcct()?'<button class="btn pri sm" id="sded">정보 수정</button>':''}<button class="btn" id="sdcl">닫기</button></div>`;
     m.querySelector('#sdcl').onclick=()=>m.close();
+    const bed=m.querySelector('#sded');
+    if(bed)bed.onclick=()=>{
+      const cur=sinfoOf(a)||{},cs=(cur.sensitive&&typeof cur.sensitive==='object')?cur.sensitive:{};
+      const fi=(id,lb,v)=>`<label class="f" style="flex:1 1 160px">${lb}<input class="in" id="se_${id}" value="${esc(v||'')}"></label>`;
+      m.querySelector('#sdbox').innerHTML=`
+        <h2 style="margin-top:0">${esc(a.n)} 상세정보 수정</h2>
+        <div class="row" style="gap:8px;flex-wrap:wrap">${fi('empNo','사번',cur.empNo)}${fi('dutyDetail','세부업무',cur.dutyDetail)}${fi('ext','내선',cur.ext)}${fi('email','이메일',cur.email)}${fi('joinDate','입사일',cur.joinDate)}${fi('workTime','근무시간',cur.workTime)}${fi('memo','비고',cur.memo)}</div>
+        <h3 style="margin:12px 0 6px">개인정보</h3>
+        <div class="row" style="gap:8px;flex-wrap:wrap">${fi('phone','전화번호',_normPhone(cur.phone||''))}${fi('emergency','비상연락처',cur.emergency||cur.em1)}${fi('birth','생년월일',cur.birth)}${fi('address','주소',cur.address)}</div>
+        ${canSens?`<h3 style="margin:12px 0 6px">완전 민감정보</h3>
+        <div class="row" style="gap:8px;flex-wrap:wrap">${fi('rrn','주민등록번호',cs.rrn||cur.rrn)}${fi('bank','계좌번호',cs.bank||cur.bank)}${fi('disability','장애유형',cs.disability||cur.disability)}${fi('disGrade','장애등급',cs.disGrade)}${fi('disLevel','경증/중증',cs.disLevel)}${fi('salary','급여',cs.salary||cur.salary)}</div>`:''}
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn pri sm" id="sesv">저장</button><button class="btn sm" id="secx">취소</button></div>`;
+      m.querySelector('#secx').onclick=()=>render();
+      m.querySelector('#sesv').onclick=()=>{
+        const gv2=k=>{const el=m.querySelector('#se_'+k);return el?el.value.trim():''};
+        const upd=Object.assign({},cur,{empNo:gv2('empNo'),dutyDetail:gv2('dutyDetail'),ext:gv2('ext'),email:gv2('email'),joinDate:gv2('joinDate'),workTime:gv2('workTime'),memo:gv2('memo'),phone:_normPhone(gv2('phone')),emergency:gv2('emergency'),birth:gv2('birth'),address:gv2('address')});
+        if(canSens){upd.sensitive=Object.assign({},cs,{rrn:gv2('rrn'),bank:gv2('bank'),disability:gv2('disability'),disGrade:gv2('disGrade'),disLevel:gv2('disLevel'),salary:gv2('salary')})}
+        SINFO=Object.assign({},SINFO||{},{[a.n]:upd});saveSInfo();
+        if(!Array.isArray(SAUDIT))SAUDIT=[];
+        SAUDIT.unshift({at:NOW(),by:ME.n,byId:ME.id,target:a.n,targetId:a.id,tier:canSens?'완전 민감정보':'개인정보',reason:'직원 상세정보 수정'});
+        SAUDIT=SAUDIT.slice(0,500);saveSAudit();
+        toast(a.n+'님 상세정보를 저장했습니다');m.close();staffDetailModal(id);
+      };
+    };
     const ask=(tier)=>{
       const box=m.querySelector('#srf'),inp=m.querySelector('#sri');
       m.querySelector('#srl').textContent=(tier==='sens'?'완전 민감정보':'개인정보')+' 열람 사유를 입력하세요';
@@ -872,7 +901,7 @@ function staffCards(){
 function staffView(){
   const act=ACCTS.filter(a=>!a.off),c=t=>act.filter(a=>a.t===t).length;
   return `<div class="page-h"><div><h1>직원 명단</h1><p>전체 ${act.length}명을 팀별로 봅니다. <b>이름을 클릭하면 상세 정보</b>를 볼 수 있으며, 민감정보는 사유를 기록한 뒤 열람합니다.</p></div>
-  ${isAdm()?`<div class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="siup" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="sidl">엑셀(.xlsx) 받기</button><button class="btn sm" id="sial">열람 기록</button><a class="btn sm" href="#acct">계정 관리</a></div>`:''}</div>
+  ${canAcct()?`<div class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="siup" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="sidl">엑셀(.xlsx) 받기</button><button class="btn sm" id="sial">열람 기록</button><a class="btn sm" href="#acct">계정 관리</a></div>`:''}</div>
   <div class="tabs" id="stt">${['전체',...TEAMS].map(t=>`<button class="tab" data-t="${t}" aria-selected="${t===sTeam}">${t} ${t==='전체'?act.length:c(t)}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><label class="f" style="flex:1 1 220px">이름·직급·직책 검색<input class="in" id="sq" value="${esc(sQ)}" placeholder="예: 팀장, 사무국장, 이름"></label></div>
   <div id="sres">${staffCards()}</div>`;
@@ -911,7 +940,7 @@ function acctView(){
     <td>${a.pin?`<span class="pill ok">설정됨</span> <button class="btn sm pr" data-id="${a.id}">임시로 재발급</button>`:`<span class="pill warn">임시</span> <code>${esc(a.tmp||'')}</code> <button class="btn sm pr" data-id="${a.id}">재발급</button>`}</td>
     <td>${a.off?`<button class="btn sm on" data-id="${a.id}">다시 사용</button>`:`<button class="btn sm of" data-id="${a.id}">사용 중지</button>`}</td></tr>`}).join('');
   const log=ALOG.slice(0,12).map(l=>`<tr><td class="small">${esc(l.at)}</td><td>${esc(l.by)}</td><td>${esc(l.text)}</td></tr>`).join('')||'<tr><td colspan="3" class="small">아직 변경 이력이 없습니다.</td></tr>';
-  return `<div class="page-h"><div><h1>계정 관리</h1><p>관리자만 볼 수 있습니다. 직원 ${act.length}명 — 종사자 ${byCat('jong')} · 비장애근로인 ${byCat('geun')} · 장애직원 ${byCat('jang')}.</p></div></div>
+  return `<div class="page-h"><div><h1>계정 관리</h1><p>관리자 및 직원정보 관리 담당자가 볼 수 있습니다. <b>관리자</b>는 전체 설정, <b>직원정보 관리</b>는 인사·개인정보 입출력/수정/계정관리, <b>자원봉사 관리</b>는 자원봉사 전체 메뉴를 열어줍니다. 직원 ${act.length}명 — 종사자 ${byCat('jong')} · 비장애근로인 ${byCat('geun')} · 장애직원 ${byCat('jang')}.</p></div></div>
   <section class="card"><h2>직원 추가</h2><form id="af" class="row">
    <label class="f">이름<input class="in" id="an" required placeholder="이름"></label>
    <label class="f">입사연도<input class="in" id="ay" type="number" min="1990" max="2100" value="${TODAY_S.slice(0,4)}"></label>
@@ -919,7 +948,9 @@ function acctView(){
    <label class="f">직급<select class="in" id="ar">${opt(RANKS,'직원')}</select></label>
    <label class="f">구분<select class="in" id="ac">${opt(catArr,'geun',1)}</select></label>
    <label class="f">직책<input class="in" id="ad2" placeholder="선택"></label>
-   <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="aa"> 관리자</label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="aa" ${isAdm()?'':'disabled'}> 관리자</label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="ahr"> 직원정보 관리</label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="avol"> 자원봉사 관리</label>
    <button class="btn pri" style="flex:0 0 auto">추가</button></form>
    <p class="small">직원 명단 등 화면에서는 직급 옆에 구분 배지(종사자·근로인·직원)가 함께 표시됩니다. 구분의 정식 이름(비장애근로인, 장애직원)은 이 화면에서만 씁니다.</p></section>
   <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">계정 목록</h2>
@@ -1004,7 +1035,7 @@ const I={
  people:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5a3 3 0 0 1 0 5M18 14.3c1.8.7 3 2.4 3 4.7"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'};
 const NAV_BASE=[['home','홈','home'],['grp','근태'],['leave','휴가관리대장','leave'],['APPR'],['grp','소통'],['board','게시판','board'],['grp','문서 작성'],['draft','내부기안','draft'],['official','발송공문','official'],['memo','업무연락서','memo'],['grp','조직'],['staff','직원 명단','people'],['ACCT'],['VOL'],['grp','바로가기·자료'],['roadbook','굿윌 로드북','road',1],['manual','매뉴얼','book']];
-const navFor=()=>NAV_BASE.filter(n=>(n[0]!=='ACCT'||isAdm())&&(n[0]!=='VOL'||canVolPage())&&(n[0]!=='APPR'||isApprover())).map(n=>n[0]==='APPR'?['appr','결재함','check']:n[0]==='ACCT'?['acct','계정 관리','gear']:n[0]==='VOL'?['vol','자원봉사 관리','heart']:n);
+const navFor=()=>NAV_BASE.filter(n=>(n[0]!=='ACCT'||canAcct())&&(n[0]!=='VOL'||canVolPage())&&(n[0]!=='APPR'||isApprover())).map(n=>n[0]==='APPR'?['appr','결재함','check']:n[0]==='ACCT'?['acct','계정 관리','gear']:n[0]==='VOL'?['vol','자원봉사 관리','heart']:n);
 function renderNav(r){
   $('#side').innerHTML=brandHtml()+navFor().map(n=>n[0]==='grp'?`<div class="grp">${n[1]}</div>`:`<a class="nav" href="#${n[0]}" ${r===n[0]?'aria-current="page"':''}><svg viewBox="0 0 24 24">${I[n[2]]}</svg>${n[1]}${n[3]?'<span class="ext">앱</span>':''}${n[0]==='appr'&&apprCount()?'<span class="bdg">'+apprCount()+'</span>':''}</a>`).join('')
    +`<div class="me"><b>${esc(ME.n)}</b><span>${esc(ME.t)} · ${rankLabel(ME)}${ME.adm?' · 관리자':''}</span><div class="r2"><button class="btn sm" id="sw">나가기</button><button class="btn sm" id="pn">비밀번호</button></div></div><div class="foot">굿윌스토어 밀알송파점</div>`;
@@ -1688,8 +1719,9 @@ function boardBind(){
 }
 
 /* ================= 자원봉사 관리 (가짜 샘플 데이터 · 서버 연결 전) ================= */
-FEAT.vol={label:'자원봉사 관리',rule:()=>false,ruleText:'지정한 사람만 (관리자라고 자동으로 보이지 않음)'};
-FEAT.volaudit={label:'자원봉사 개인정보 열람기록',rule:()=>false,ruleText:'지정한 사람만'};
+FEAT.hr={label:'직원정보 관리 (업로드·다운로드·수정·계정관리)',rule:a=>!!a.adm,ruleText:'관리자 · 계정관리에서 직원정보 관리 체크한 직원'};
+FEAT.vol={label:'자원봉사 관리 (전체 메뉴)',rule:a=>!!a.adm,ruleText:'관리자 · 계정관리에서 자원봉사 관리 체크한 직원'};
+FEAT.volaudit={label:'자원봉사 개인정보 열람기록',rule:a=>!!a.adm||((FG&&FG.vol)||[]).includes(a.id),ruleText:'관리자 · 자원봉사 관리 담당자'};
 if(!FG.vol)FG.vol=['a04'];
 if(!FG.volaudit)FG.volaudit=['a02'];
 store.set('fgrants',FG);
@@ -1877,8 +1909,8 @@ function volView(){
   if(!full)vTab='audit';else if(vTab==='audit'&&!canSee('volaudit'))vTab='apps';
   const tabs=VT.filter(t=>full?(t[0]!=='audit'||canSee('volaudit')):t[0]==='audit');
   const open=VOL.logs.filter(l=>!l.end&&l.date===TODAY_S).length;
-  return `<div class="page-h"><div><h1>자원봉사 관리</h1><p>${full?'신청 확인과 안내, 봉사자·활동 기록, 신청 캘린더를 한곳에서 관리합니다.':'누가 봉사자의 개인정보를 언제, 어떤 사유로 열람했는지 확인합니다.'} <span class="sample">가짜 샘플 데이터 · 실제 봉사자 정보를 입력하지 마세요</span></p></div>${full?`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill ok">지금 봉사 중 ${open}명</span><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="volxup" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="volxdl">엑셀(.xlsx) 받기</button><a class="btn sm" href="#kiosk">태블릿 화면</a></div>`:''}</div>
-  <section class="card" style="margin-bottom:14px;background:var(--info-soft);border-color:transparent"><div class="small" style="color:var(--ink)"><b>개인정보 보호:</b> 전화번호·생년월일·서명은 가려져 있습니다. 눌러서 보려면 사유를 적어야 하고, 누가 언제 무엇을 왜 봤는지 기록됩니다(60초 뒤 다시 가려집니다). 지금은 이 브라우저 안의 샘플 화면이며, 실제 봉사자 정보는 서버를 연결한 뒤에만 넣습니다.</div></section>
+  return `<div class="page-h"><div><h1>자원봉사 관리</h1><p>${full?'신청 확인과 안내, 봉사자·활동 기록, 신청 캘린더를 한곳에서 관리합니다.':'누가 봉사자의 개인정보를 언제, 어떤 사유로 열람했는지 확인합니다.'}</p></div>${full?`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill ok">지금 봉사 중 ${open}명</span><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="volxup" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="volxdl">엑셀(.xlsx) 받기</button><a class="btn sm" href="#kiosk">태블릿 화면</a></div>`:''}</div>
+  <section class="card" style="margin-bottom:14px;background:var(--info-soft);border-color:transparent"><div class="small" style="color:var(--ink)"><b>개인정보 보호:</b> 전화번호·생년월일·서명은 가려져 있습니다. 눌러서 보려면 사유를 적어야 하고, 누가 언제 무엇을 왜 봤는지 기록됩니다(60초 뒤 다시 가려집니다).</div></section>
   <div class="tabs" id="vtb">${tabs.map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===vTab}">${t[1]}</button>`).join('')}</div>
   <div id="vw">${vBody()}</div>`;
 }
@@ -2475,7 +2507,7 @@ const NAVG={leave:'work',draft:'docs',official:'docs',memo:'docs',docledger:'doc
 const GTABS={
   work:()=>[['leave','휴가관리대장']],
   docs:()=>[['draft','내부기안'],['official','발송공문'],['memo','업무연락서'],['docledger','문서대장']],
-  people:()=>[['staff','직원 명단'],...(isAdm()?[['acct','계정 관리']]:[])]};
+  people:()=>[['staff','직원 명단'],...(canAcct()?[['acct','계정 관리']]:[])]};
 function groupBar(r){
   const g=NAVG[r];if(!g)return '';
   const tabs=GTABS[g]();if(tabs.length<2)return '';
@@ -2792,7 +2824,7 @@ function holiBind(){
 
 /* ======== 문구 보관함 · 마케팅 관리 ======== */
 FEAT.mkt={label:'문자 및 카톡 발송 · 문구 보관함',rule:a=>a.rk==='사무국장'||a.rk==='원장'||(a.rk==='팀장'&&(a.t==='기증전략팀'||a.t==='영업팀')),ruleText:'원장·사무국장·영업팀장·기증전략팀장'};
-FEAT.sinfo_sens={label:'직원 완전 민감정보 열람',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||!!a.adm,ruleText:'원장 · 사무국장 · 관리자 (지정 관리자 전용)'};
+FEAT.sinfo_sens={label:'직원 완전 민감정보 열람',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||!!a.adm||((FG&&FG.hr)||[]).includes(a.id),ruleText:'원장 · 사무국장 · 관리자 · 직원정보 관리 담당자'};
 (function(){
   /* 보안 조치: 특정 계정 시드 제거됨 */
 })();
@@ -2987,7 +3019,7 @@ function favCatalog(){
   }
   if(canSee('mkt'))[['compose','메시지 만들기'],['tpl','문구 보관함'],['log','발송 준비 기록']].forEach(t=>add('문자 및 카톡 발송','mkt:'+t[0],t[1],'#mkt',()=>{mgTab=t[0]}));
   add('직원관리','people:staff','직원 명단','#staff');
-  if(isAdm())add('직원관리','people:acct','계정 관리','#acct');
+  if(canAcct())add('직원관리','people:acct','계정 관리','#acct');
   add('매뉴얼','manual','매뉴얼','#manual');
   add('굿윌 로드북','roadbook','굿윌 로드북 열기','#roadbook');
   return C;
@@ -4385,7 +4417,7 @@ try{
 .sylog{max-height:240px;overflow:auto;white-space:pre-wrap;line-height:1.6}
 .sylog .syerr{color:#b3261e}
 `;document.head.appendChild(s)}catch(e){}
-try{GTABS.people=()=>[['staff','직원 명단'],...(isAdm()?[['acct','계정 관리'],['sheets','구글 시트 연동']]:[])];NAVG.sheets='people'}catch(e){}
+try{GTABS.people=()=>[['staff','직원 명단'],...(canAcct()?[['acct','계정 관리']]:[]),...(isAdm()?[['sheets','구글 시트 연동']]:[])];NAVG.sheets='people'}catch(e){}
 
 try{(store.get('sy_teams',[])||[]).forEach(t=>{if(t&&!TEAMS.includes(t))TEAMS.push(t)})}catch(e){}
 
@@ -4502,11 +4534,13 @@ function acctViewS(){
     <td>${ed?`<select class="in" data-f="rk" aria-label="${esc(a.n)} 직급">${opt(RANKS,a.rk)}</select>`:esc(a.rk)}</td>
     <td>${ed?`<select class="in" data-f="cat" aria-label="${esc(a.n)} 구분">${opt(catArr,a.cat,1)}</select>`:esc(CAT[a.cat]||a.cat)}</td>
     <td>${ed?`<input class="in" data-f="duty" value="${esc(a.duty||'')}" placeholder="예: 사무국장" aria-label="${esc(a.n)} 직책">`:esc(a.duty||'-')}</td>
-    <td style="text-align:center">${ed?`<input type="checkbox" data-f="adm" ${a.adm?'checked':''} aria-label="${esc(a.n)} 관리자">`:(a.adm?'<span class="pill ok">관리자</span>':'-')}</td>
+    <td style="text-align:center">${ed?`<input type="checkbox" data-f="adm" ${a.adm?'checked':''} ${isAdm()?'':'disabled'} aria-label="${esc(a.n)} 관리자">`:(a.adm?'<span class="pill ok">관리자</span>':'-')}</td>
+    <td style="text-align:center">${ed?`<input type="checkbox" data-f="hr" ${((FG&&FG.hr)||[]).includes(a.id)||a.adm?'checked':''} ${a.adm?'disabled':''} aria-label="${esc(a.n)} 직원정보 관리">`:(((FG&&FG.hr)||[]).includes(a.id)?'<span class="pill info">직원정보</span>':(a.adm?'<span class="small">포함</span>':'-'))}</td>
+    <td style="text-align:center">${ed?`<input type="checkbox" data-f="vol" ${((FG&&FG.vol)||[]).includes(a.id)||a.adm?'checked':''} ${a.adm?'disabled':''} aria-label="${esc(a.n)} 자원봉사 관리">`:(((FG&&FG.vol)||[]).includes(a.id)?'<span class="pill ok">자원봉사</span>':(a.adm?'<span class="small">포함</span>':'-'))}</td>
     <td>${ed?`<button class="btn pri sm asv" data-id="${a.id}">저장</button> <button class="btn sm acx">취소</button>`:`<button class="btn sm aed" data-id="${a.id}">수정</button>`}</td>
     <td>${pw} <button class="btn sm pr" data-id="${a.id}">${a.pending?'임시 발급':'재발급'}</button></td>
     <td>${a.off?`<button class="btn sm on" data-id="${a.id}">다시 사용</button>`:`<button class="btn sm of" data-id="${a.id}">사용 중지</button>`}</td></tr>`}).join('');
-  return `<div class="page-h"><div><h1>계정 관리</h1><p>관리자만 볼 수 있습니다. 직원 ${act.length}명 — 종사자 ${byCat('jong')} · 비장애근로인 ${byCat('geun')} · 장애직원 ${byCat('jang')}${byCat('part')?' · 파트타이머 '+byCat('part'):''}. <span class="sample">서버 연결</span></p></div>
+  return `<div class="page-h"><div><h1>계정 관리</h1><p>관리자 및 직원정보 관리 담당자가 볼 수 있습니다. <b>관리자</b>는 전체 설정, <b>직원정보 관리</b>는 인사·개인정보 입출력/수정/계정관리, <b>자원봉사 관리</b>는 자원봉사 전체 메뉴를 열어줍니다. 직원 ${act.length}명 — 종사자 ${byCat('jong')} · 비장애근로인 ${byCat('geun')} · 장애직원 ${byCat('jang')}${byCat('part')?' · 파트타이머 '+byCat('part'):''}. <span class="sample">서버 연결</span></p></div>
   ${acctSheet?`<a class="btn sm" href="${esc(acctSheet)}" target="_blank" rel="noopener">01 계정과 권한 시트 열기 ↗</a>`:''}</div>
   <section class="card"><h2>직원 추가</h2><form id="af" class="row">
    <label class="f">이름<input class="in" id="an" required placeholder="이름"></label>
@@ -4521,7 +4555,7 @@ function acctViewS(){
   <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">계정 목록</h2>
    <div class="row" style="gap:8px"><button class="btn sm" id="bulk" ${pend?'':'disabled'}>임시 비밀번호 미발급 ${pend}명 한꺼번에 발급</button>
    <select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${esc(t)}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div></div>
-   <div class="tbl-wrap"><table class="at"><thead><tr><th>이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th>관리자</th><th>편집</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
+   <div class="tbl-wrap"><table class="at"><thead><tr><th>이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th>관리자</th><th>직원정보 관리</th><th>자원봉사 관리</th><th>편집</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
    <p class="small"><b>수정</b> 버튼을 눌러 팀·직급·구분·직책·관리자 여부를 바꾼 뒤 <b>저장</b>을 눌러야 반영됩니다. ${urls._acct_hook?'저장 시 연결된 구글 시트 자동 반영(웹훅)도 함께 실행됩니다.':'구글 시트 자동 반영을 쓰려면 「구글 시트 연동」에서 시트 자동반영 웹훅 주소를 연결하세요.'}</p></section>
   ${featCard()}
   <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th style="width:150px">일시</th><th style="width:90px">처리자</th><th>내용</th></tr></thead><tbody id="alogs"><tr><td colspan="3" class="small">불러오는 중…</td></tr></tbody></table></div></section>`;
@@ -4535,7 +4569,15 @@ function acctBindS(){
     const j=await srv('admin_save',{account:acc});
     if(!j.ok){toast(j.error||'저장하지 못했습니다');return}
     acctPushSheetHook(acc);
-    await srvRoster();route();if(j.tmp)tmpModal([{n,tmp:j.tmp}],'직원을 추가했습니다')};
+    await srvRoster();
+    const added=ACCTS.find(x=>x.n===n&&!x.off);
+    if(added){
+      const hrOn=$('#ahr')&&$('#ahr').checked,volOn=$('#avol')&&$('#avol').checked;
+      if(hrOn){FG.hr=[...new Set([...(FG.hr||[]),added.id])]}
+      if(volOn){FG.vol=[...new Set([...(FG.vol||[]),added.id])];FG.volaudit=[...new Set([...(FG.volaudit||[]),added.id])]}
+      if(hrOn||volOn)store.set('fgrants',FG);
+    }
+    route();if(j.tmp)tmpModal([{n,tmp:j.tmp}],'직원을 추가했습니다')};
   $('#bulk').onclick=async()=>{if(!confirm('임시 비밀번호가 없는 직원 모두에게 발급합니다. 발급된 비밀번호는 다음 창에서 한 번만 볼 수 있습니다. 계속할까요?'))return;
     const j=await srv('admin_issue_tmp',{pending:1});if(!j.ok){toast(j.error||'발급하지 못했습니다');return}
     await srvRoster();route();tmpModal(j.list,'임시 비밀번호 '+j.list.length+'명')};
@@ -4543,10 +4585,17 @@ function acctBindS(){
   document.querySelectorAll('#atb .acx').forEach(b=>b.onclick=()=>{acctEditId=null;route()});
   document.querySelectorAll('#atb .asv').forEach(b=>b.onclick=async()=>{
     const tr=b.closest('tr'),id=b.dataset.id,a=ACCTS.find(x=>x.id===id);if(!a||!tr)return;
-    const payload={id,t:tr.querySelector('[data-f="t"]').value,rk:tr.querySelector('[data-f="rk"]').value,cat:tr.querySelector('[data-f="cat"]').value,duty:tr.querySelector('[data-f="duty"]').value.trim(),adm:tr.querySelector('[data-f="adm"]').checked?1:0};
+    const admOn=tr.querySelector('[data-f="adm"]').checked?1:0;
+    const hrEl=tr.querySelector('[data-f="hr"]'),volEl=tr.querySelector('[data-f="vol"]');
+    const hrOn=hrEl?hrEl.checked:false,volOn=volEl?volEl.checked:false;
+    const payload={id,t:tr.querySelector('[data-f="t"]').value,rk:tr.querySelector('[data-f="rk"]').value,cat:tr.querySelector('[data-f="cat"]').value,duty:tr.querySelector('[data-f="duty"]').value.trim(),adm:isAdm()?admOn:(a.adm?1:0)};
     b.disabled=true;
+    FG.hr=(FG.hr||[]).filter(v=>v!==id);if(hrOn&&!payload.adm)FG.hr.push(id);
+    FG.vol=(FG.vol||[]).filter(v=>v!==id);FG.volaudit=(FG.volaudit||[]).filter(v=>v!==id);
+    if(volOn&&!payload.adm){FG.vol.push(id);FG.volaudit.push(id)}
+    store.set('fgrants',FG);
     const j=await srv('admin_save',{account:payload});
-    if(!j.ok){b.disabled=false;toast(j.error||'저장하지 못했습니다');return}
+    if(!j.ok){b.disabled=false;toast(j.error||'계정 기본정보는 전체 관리자 권한이 필요합니다 (직원정보·자원봉사 권한은 저장됨)');acctEditId=null;route();return}
     const hooked=await acctPushSheetHook(Object.assign({n:a.n,y:a.y},payload));
     acctEditId=null;
     toast(hooked?'서버와 구글 시트에 저장했습니다':'서버에 저장했습니다');
