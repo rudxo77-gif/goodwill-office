@@ -475,14 +475,13 @@ ACCTS.forEach(a=>{if(!a.uid)a.uid='gw'+a.id.slice(1);if(!a.pin&&!a.tmp)a.tmp=gen
 const acctLog=t=>{ALOG.unshift({at:NOW(),by:ME?ME.n:'-',text:t});ALOG=ALOG.slice(0,200);store.set('alog',ALOG)};
 let ME=null;
 const isAdm=()=>!!(ME&&ME.adm);
-const hasHr=a=>!!a&&(!!a.adm||((FG&&FG.hr)||[]).includes(a.id));
-const hasVol=a=>!!a&&(!!a.adm||((FG&&FG.vol)||[]).includes(a.id));
-const isHr=()=>hasHr(ME);
-const isVolMgr=()=>hasVol(ME);
-const canAcct=()=>isAdm()||isHr();
+const isHr=()=>hasPerm(ME,'hr');
+const isVolMgr=()=>hasPerm(ME,'vol');
+const canAcct=()=>isAdm();
 const FEAT={deadlines:{label:'다가오는 제출 기한',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||['재활행정팀','기증전략팀'].includes(a.t),ruleText:'원장 · 사무국장 · 재활행정팀 · 기증전략팀'}};
 let FG=store.get('fgrants',{deadlines:[]});
-const canSee=f=>!!ME&&(FEAT[f].rule(ME)||(FG[f]||[]).includes(ME.id));
+const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;const d=(FG&&FG['!'+f])||[];if(d.includes(a.id))return false;const g=(FG&&FG[f])||[];if(g.includes(a.id))return true;return !!FEAT[f].rule(a)};
+const canSee=f=>hasPerm(ME,f);
 const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n,'ko');
 const rankLabel=a=>{const rk=a.rk||'',ct=CATSHORT[a.cat];if(!ct)return esc(rk);if(!rk||rk===ct)return '<span class="ctag c-'+a.cat+'" style="margin-left:0">'+ct+'</span>';return esc(rk)+'<span class="ctag c-'+a.cat+'">'+ct+'</span>'};
 const entitle=y=>{const k=2026-y;return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
@@ -674,7 +673,7 @@ function staffDetailModal(id){
     ['급여·수당',info.salary||info['급여']||sObj.salary||sObj['급여']],
     ...Object.entries(sObj).filter(([k])=>!sSkip.includes(k))
   ].filter(([,v])=>v);
-  const canSens=canSee('sinfo_sens');
+  const canPers=canSee('sinfo_pers'),canSens=canSee('sinfo_sens');
   const kvTbl=arr=>arr.length?`<table><tbody>${arr.map(([k,v])=>`<tr><th style="width:120px">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`:'<p class="small" style="margin:4px 0">등록된 정보가 없습니다.</p>';
   let unlockedP=false,unlockedS=false;
   const m=modal(`<div id="sdbox"></div>`);
@@ -684,8 +683,8 @@ function staffDetailModal(id){
       <div class="tbl-wrap">${kvTbl([['구분',CAT[a.cat]||a.cat],...gFields])}</div>
       <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
         <div class="sec-h" style="margin:0 0 6px"><h3 style="margin:0">개인정보 (연락처 · 주소 등)</h3>
-        ${!unlockedP&&pFields.length?'<button class="btn sm pri" id="unp">사유 입력 후 열람</button>':''}</div>
-        ${unlockedP?kvTbl(pFields):(pFields.length?'<p class="small" style="margin:4px 0">열람 시 열람자·시간·사유가 자동 기록됩니다.</p>':'<p class="small" style="margin:4px 0">등록된 개인정보가 없습니다. (관리자가 JSON 파일로 일괄 등록할 수 있습니다)</p>')}
+        ${canPers&&!unlockedP&&pFields.length?'<button class="btn sm pri" id="unp">사유 입력 후 열람</button>':''}</div>
+        ${!canPers?'<p class="small" style="margin:4px 0">개인정보 조회 권한이 없습니다.</p>':(unlockedP?kvTbl(pFields):(pFields.length?'<p class="small" style="margin:4px 0">열람 시 열람자·시간·사유가 자동 기록됩니다.</p>':'<p class="small" style="margin:4px 0">등록된 개인정보가 없습니다.</p>'))}
       </div>
       <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
         <div class="sec-h" style="margin:0 0 6px"><h3 style="margin:0">완전 민감정보 <span class="pill warn">지정 관리자 전용</span></h3>
@@ -698,7 +697,7 @@ function staffDetailModal(id){
         <p class="small" style="margin:4px 0 8px">열람자: <b>${esc(ME.n)}</b> · 열람시각: <b>${NOW()}</b> (자동 기록)</p>
         <div class="row" style="gap:8px"><button class="btn pri sm" id="srok">기록 후 열람</button><button class="btn sm" id="srcx">취소</button></div>
       </div>
-      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">${canAcct()?'<button class="btn pri sm" id="sded">정보 수정</button>':''}<button class="btn" id="sdcl">닫기</button></div>`;
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">${isHr()?'<button class="btn pri sm" id="sded">정보 수정</button>':''}<button class="btn" id="sdcl">닫기</button></div>`;
     m.querySelector('#sdcl').onclick=()=>m.close();
     const bed=m.querySelector('#sded');
     if(bed)bed.onclick=()=>{
@@ -901,7 +900,7 @@ function staffCards(){
 function staffView(){
   const act=ACCTS.filter(a=>!a.off),c=t=>act.filter(a=>a.t===t).length;
   return `<div class="page-h"><div><h1>직원 명단</h1><p>전체 ${act.length}명을 팀별로 봅니다. <b>이름을 클릭하면 상세 정보</b>를 볼 수 있으며, 민감정보는 사유를 기록한 뒤 열람합니다.</p></div>
-  ${canAcct()?`<div class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="siup" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="sidl">엑셀(.xlsx) 받기</button><button class="btn sm" id="sial">열람 기록</button><a class="btn sm" href="#acct">계정 관리</a></div>`:''}</div>
+  ${isHr()?`<div class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="siup" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="sidl">엑셀(.xlsx) 받기</button><button class="btn sm" id="sial">열람 기록</button>${isAdm()?'<a class="btn sm" href="#acct">계정관리</a>':''}</div>`:''}</div>
   <div class="tabs" id="stt">${['전체',...TEAMS].map(t=>`<button class="tab" data-t="${t}" aria-selected="${t===sTeam}">${t} ${t==='전체'?act.length:c(t)}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><label class="f" style="flex:1 1 220px">이름·직급·직책 검색<input class="in" id="sq" value="${esc(sQ)}" placeholder="예: 팀장, 사무국장, 이름"></label></div>
   <div id="sres">${staffCards()}</div>`;
@@ -1330,13 +1329,16 @@ function draftPaper(o){return `<div class="paper" id="paperbox">${lh()}
 const copyBtns=`<p class="row" style="flex-wrap:nowrap"><button class="btn pri" id="cp" style="flex:0 0 auto">텍스트 복사</button><button class="btn" id="cph" style="flex:0 0 auto">서식(표 포함) 복사</button><button class="btn" id="pdf" style="flex:0 0 auto">PDF 저장</button></p>`;
 function bindCopy(text,fn,warn){$('#pdf').onclick=()=>savePDF(fn,warn);$('#cp').onclick=()=>copy(text);$('#cph').onclick=()=>{const p=$('#paperbox');copyHTML(p?p.outerHTML:'<pre>'+esc(text)+'</pre>',text)}}
 function draftView0(){
-  const d=DOC.draft||{title:'',body:PRE['일반'][1],att:'',dr:'',tl:'',sg:'',sj:'',co:'',no:'굿윌송파2026-12-001',dt:'2026. 12. 10.'};
-  return `<div class="page-h"><div><h1>내부기안</h1><p>양식을 고르고 항목을 채우면 결재 문서 모양으로 바로 보입니다. 표를 넣을 수 있고, 완성본은 한글에 붙여 넣어 마무리합니다.</p></div></div>
+  const dl0=docLineFor(ME);
+  const d=Object.assign({title:'',body:PRE['일반'][1],att:'',dr:dl0.dr,mg:dl0.mg,tl:dl0.tl,sg:dl0.sg,sj:dl0.sj,co:'',no:'굿윌송파2026-12-001',dt:'2026. 12. 10.'},DOC.draft||{});
+  if(!d.dr&&!d.tl&&!d.sg&&!d.sj)Object.assign(d,dl0);
+  return `<div class="page-h"><div><h1>내부기안</h1><p>양식을 고르고 항목을 채우면 결재 문서 모양으로 바로 보입니다. 결재선은 로그인한 기안자 기준으로 자동 설정됩니다.</p></div></div>
   <div class="split"><section class="card form"><div class="tabs" id="pt">${Object.keys(PRE).map(k=>`<button class="tab" data-k="${k}" aria-selected="false">${k}</button>`).join('')}</div>
    ${f('title','제목',d.title)}${f('body','본문',d.body,'area')}
    <div><b style="font-size:13px">표</b><div id="tb" style="margin-top:6px"></div></div>
    ${f('att','붙임 (줄마다 하나)',d.att,'area','1. 청구서 1부.')}
-   <div class="row">${f('dr','기안자',d.dr)}${f('tl','팀장',d.tl)}${f('sg','사무국장',d.sg)}${f('sj','시설장',d.sj)}${f('co','협조자',d.co)}</div>
+   <div class="sec-h" style="margin:4px 0 0"><b style="font-size:13px">결재선</b><button type="button" class="btn sm" id="autofill_line">내 결재선 자동 채우기</button></div>
+   <div class="row">${f('dr','기안자',d.dr)}${f('mg','종사자 담당',d.mg||'')}${f('tl','팀장',d.tl)}${f('sg','국장',d.sg)}${f('sj','원장',d.sj)}${f('co','협조자',d.co)}</div>
    <div class="row">${f('no','시행번호',d.no)}${f('dt','시행일',d.dt)}</div></section>
    <section><div id="pv"></div>${copyBtns}</section></div>`;
 }
@@ -1344,7 +1346,8 @@ function draftBind0(){
   document.querySelectorAll('#pt .tab').forEach(b=>b.onclick=()=>{const p=PRE[b.dataset.k];if(p[0])$('#title').value=p[0];$('#body').value=p[1];
     if(b.dataset.k==='지출'&&!TBL.draft.some(t=>t.k==='spend'))TBL.draft.push({k:'spend',cap:'세부내역',vat:false,rows:[['','','','','']]});
     route()});
-  liveBind('draft',['title','body','att','dr','tl','sg','sj','co','no','dt'],o=>{$('#pv').innerHTML=draftPaper(o);bindCopy(draftText(o),'내부기안_'+(o.title||'문서'))},{key:'draft',host:'#tb'});
+  liveBind('draft',['title','body','att','dr','mg','tl','sg','sj','co','no','dt'],o=>{$('#pv').innerHTML=draftPaper(o);bindCopy(draftText(o),'내부기안_'+(o.title||'문서'))},{key:'draft',host:'#tb'});
+  const afl=$('#autofill_line');if(afl)afl.onclick=()=>{const l=docLineFor(ME);['dr','mg','tl','sg','sj'].forEach(k=>{const el=$('#'+k);if(el)el.value=l[k]||''});const t=$('#title');if(t)t.dispatchEvent(new Event('input'));toast('결재선을 자동 설정했습니다')};
 }
 
 /* ---------- 발송공문 (+내부기안) ---------- */
@@ -1355,28 +1358,32 @@ function offPaper(o){return `<div class="paper" id="paperbox">${lh()}
  <div class="sealbox"><span class="t"><b style="font-size:17px">${esc(ORG.slice(0,-1))}<span class="lc">${esc(ORG.slice(-1))}${o.sealed?(getSeal()?`<img src="${getSeal()}" alt="직인">`:'<span class="sealph" data-noprint="1">직인 미등록<br>관리자 메뉴에서 등록</span>'):'<span class="sealph" data-noprint="1">직인<br>원장 결재 후 날인</span>'}</span></b></span></div>
  <div class="meta">시행 ${esc(o.no)} (${esc(o.dt)}) · 우 05737 서울특별시 송파구 마천로 226 · 전화 02-6913-9134</div></div>`}
 function offView0(){
-  const d=DOC.off||{rc:'수신자 참조',title:'',body:'1. 귀 기관의 무궁한 발전을 기원합니다.\n2. 아래와 같이 협조를 요청드립니다.\n  가. 기간: \n  나. 내용: \n  다. 문의: 굿윌스토어 밀알송파점 (02-6913-9134)',att:'',dr:'',tl:'',sg:'',sj:'',no:'굿윌송파2026-12-002',dt:'2026. 12. 10.'};
-  return `<div class="page-h"><div><h1>발송공문</h1><p>공문을 쓰면 발송을 위한 내부기안이 같은 내용으로 함께 만들어집니다. 먼저 내부기안으로 결재받고, 시행 후 공문을 보냅니다.</p></div></div>
+  const dl0=docLineFor(ME);
+  const d=Object.assign({rc:'수신자 참조',title:'',body:'1. 귀 기관의 무궁한 발전을 기원합니다.\n2. 아래와 같이 협조를 요청드립니다.\n  가. 기간: \n  나. 내용: \n  다. 문의: 굿윌스토어 밀알송파점 (02-6913-9134)',att:'',dr:dl0.dr,mg:dl0.mg,tl:dl0.tl,sg:dl0.sg,sj:dl0.sj,no:'굿윌송파2026-12-002',dt:'2026. 12. 10.'},DOC.off||{});
+  if(!d.dr&&!d.tl&&!d.sg&&!d.sj)Object.assign(d,dl0);
+  return `<div class="page-h"><div><h1>발송공문</h1><p>공문을 쓰면 발송을 위한 내부기안이 같은 내용으로 함께 만들어집니다. 결재선은 로그인한 기안자 기준으로 자동 설정됩니다.</p></div></div>
   <div class="split"><section class="card form">
    ${f('rc','수신 (공문 위쪽)',d.rc)}${f('rcl','수신자 (공문 아래쪽 · 위쪽과 다를 때 별도 입력)',d.rcl!==undefined?d.rcl:(dxGet().rcl||''),'area','공문 아래쪽 수신자 줄에 표시할 내용 (예: 굿윌스토어 밀알○○점 원장)')}${f('title','공문 제목',d.title)}${f('body','공문 본문',d.body,'area')}
    <div><b style="font-size:13px">표</b><div id="tb" style="margin-top:6px"></div></div>
    ${f('att','붙임 (줄마다 하나)',d.att,'area','1. 방문자 현황 1부.')}
-   <div class="row">${f('dr','기안자',d.dr)}${f('tl','팀장',d.tl)}${f('sg','사무국장',d.sg)}${f('sj','시설장',d.sj)}</div>
+   <div class="sec-h" style="margin:4px 0 0"><b style="font-size:13px">결재선</b><button type="button" class="btn sm" id="autofill_line">내 결재선 자동 채우기</button></div>
+   <div class="row">${f('dr','기안자',d.dr)}${f('mg','종사자 담당',d.mg||'')}${f('tl','팀장',d.tl)}${f('sg','국장',d.sg)}${f('sj','원장',d.sj)}</div>
    <div class="row">${f('no','시행번호',d.no)}${f('dt','시행일',d.dt)}</div>
    <div><b style="font-size:13px">내부기안 결재 현황</b><p class="small" style="margin:2px 0 6px">결재는 기안자 → 팀장 → 사무국장 → 원장(시설장) 순서로 기록합니다. 발송공문에는 결재권자의 서명이 들어가지 않고, 최종결재권자인 원장의 결재가 끝나면 시설명 끝 글자에 직인이 반쯤 걸쳐 찍힙니다. 인쇄와 PDF에도 같이 들어갑니다.</p><div class="apv" id="apv"></div></div></section>
    <section><div class="tabs" id="ot"><button class="tab" data-v="in" aria-selected="true">1. 내부기안</button><button class="tab" data-v="out" aria-selected="false">2. 발송공문</button></div><div id="pv"></div>${copyBtns}</section></div>`;
 }
 let offTab='in';
 const APV=Object.assign({},(DOC&&DOC.off&&typeof DOC.off.appr==='object'&&DOC.off.appr)?DOC.off.appr:{});
-const apvAll=n=>APV_ROLES.every(([k])=>APV[k]&&APV[k].at&&(n[k]||'').trim());
+const activeApvRoles=n=>{const r=APV_ROLES.filter(([k])=>(n&&n[k]||'').trim());return r.length?r:APV_ROLES};
+const apvAll=n=>{const r=activeApvRoles(n);return r.length>0&&r.every(([k])=>APV[k]&&APV[k].at&&(n[k]||'').trim())};
 function offBind0(){
-  const ids=['rc','rcl','title','body','att','dr','tl','sg','sj','no','dt'];let cur={};
+  const ids=['rc','rcl','title','body','att','dr','mg','tl','sg','sj','no','dt'];let cur={};
   if(!Array.isArray(TBL.off))TBL.off=[];
-  const apvDraw=()=>{const done=APV_ROLES.map(([k])=>!!(APV[k]&&APV[k].at)),lastDone=done.lastIndexOf(true);
-    $('#apv').innerHTML=APV_ROLES.map(([k,l],i)=>{const nm=(gv(k)||'').trim(),a=APV[k],prevOk=APV_ROLES.slice(0,i).every(([p])=>APV[p]&&APV[p].at);
-    return `<div><b>${l}</b><span class="who">${nm?esc(nm):'이름 입력 필요'}</span>${a&&a.at?`<span class="pill ok">결재 완료 ${esc(a.at)}</span>${i===lastDone?`<button type="button" class="btn sm" data-k="${k}" data-u="1">결재 취소</button>`:''}`:`<button type="button" class="btn sm" data-k="${k}" ${nm&&prevOk?'':'disabled'}>결재 완료 기록</button>${nm&&!prevOk?'<span class="small">앞 결재 후 가능</span>':''}`}</div>`}).join('')+`<div><b>직인</b><span class="who">${apvAll(cur)?'원장 결재 완료. 시설명 끝 글자에 직인이 찍힙니다':'원장의 최종 결재가 끝나면 날인됩니다'}</span><span class="pill ${apvAll(cur)?'ok':'warn'}">${apvAll(cur)?'날인':'대기'}</span></div>`};
+  const apvDraw=()=>{const roles=activeApvRoles(cur),done=roles.map(([k])=>!!(APV[k]&&APV[k].at)),lastDone=done.lastIndexOf(true);
+    $('#apv').innerHTML=roles.map(([k,l],i)=>{const nm=(gv(k)||'').trim(),a=APV[k],prevOk=roles.slice(0,i).every(([p])=>APV[p]&&APV[p].at);
+    return `<div><b>${l}</b><span class="who">${nm?esc(nm):'이름 입력 필요'}</span>${a&&a.at?`<span class="pill ok">결재 완료 ${esc(a.at)}</span>${i===lastDone?`<button type="button" class="btn sm" data-k="${k}" data-u="1">결재 취소</button>`:''}`:`<button type="button" class="btn sm" data-k="${k}" ${nm&&prevOk?'':'disabled'}>결재 완료 기록</button>${nm&&!prevOk?'<span class="small">앞 결재 후 가능</span>':''}`}</div>`}).join('')+`<div><b>직인</b><span class="who">${apvAll(cur)?'최종 결재 완료. 시설명 끝 글자에 직인이 찍힙니다':'최종 결재가 끝나면 날인됩니다'}</span><span class="pill ${apvAll(cur)?'ok':'warn'}">${apvAll(cur)?'날인':'대기'}</span></div>`};
   const draw=()=>{const o=cur;o.sealed=apvAll(o);o.ap=APV;
-    const inn={title:(o.title||'')+' 공문 발송',body:'1. 아래와 같이 공문을 발송하고자 합니다.\n2. 발송내용\n  가. 수신: '+o.rc+'\n  나. 제목: '+o.title+'\n  다. 시행일: '+o.dt,att:'1. 발송 공문(시행문) 1부.',dr:o.dr,tl:o.tl,sg:o.sg,sj:o.sj,co:'',no:o.no.replace(/-(\d+)$/,'-내'),dt:o.dt,tables:[],ap:APV};
+    const inn={title:(o.title||'')+' 공문 발송',body:'1. 아래와 같이 공문을 발송하고자 합니다.\n2. 발송내용\n  가. 수신: '+o.rc+'\n  나. 제목: '+o.title+'\n  다. 시행일: '+o.dt,att:'1. 발송 공문(시행문) 1부.',dr:o.dr,mg:o.mg,tl:o.tl,sg:o.sg,sj:o.sj,co:'',no:o.no.replace(/-(\d+)$/,'-내'),dt:o.dt,tables:[],ap:APV};
     const isIn=offTab==='in';$('#pv').innerHTML=isIn?draftPaper(inn):offPaper(o);
     bindCopy(isIn?draftText(inn):offText(o),(isIn?'내부기안_':'발송공문_')+(o.title||'문서'),!isIn&&!o.sealed);
     document.querySelectorAll('#ot .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===offTab));apvDraw()};
@@ -1386,6 +1393,7 @@ function offBind0(){
   $('#apv').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
     if(b.dataset.u){APV[k]={at:'',prev:APV[k].at}}else{APV[k]={at:NOW()}}
     upd()};
+  const afl=$('#autofill_line');if(afl)afl.onclick=()=>{const l=docLineFor(ME);['dr','mg','tl','sg','sj'].forEach(k=>{const el=$('#'+k);if(el)el.value=l[k]||''});upd();toast('결재선을 자동 설정했습니다')};
   tbWidget($('#tb'),TBL.off,upd);upd();
 }
 
@@ -1583,7 +1591,7 @@ async function savePDF(fn,warn){
   }catch(e){toast(e&&e.code==='declined'?'저장을 취소했습니다':'PDF를 만들지 못했습니다')}
   finally{host.remove()}
 }
-const APV_ROLES=[['dr','기안자'],['tl','팀장'],['sg','사무국장'],['sj','시설장']];
+const APV_ROLES=[['dr','기안자'],['mg','종사자 담당'],['tl','팀장'],['sg','국장'],['sj','원장']];
 const apm=(o,k)=>o.ap&&o.ap[k]?`<div style="color:#b3261e;font-weight:700;font-size:12px;line-height:1.3">결재<br>${esc(o.ap[k].at.slice(5,10).replace('-','/'))}</div>`:'';
 
 /* ---------- 게시판 ---------- */
@@ -2205,14 +2213,18 @@ function kEndSave(){
 /* 보안 조치: 하드코딩된 관리자 계정 및 PIN 해시 제거됨 (계정은 서버에서 관리) */
 
 /* ----- 기능 공개 설정 카드 (기능마다 따로) ----- */
+let pmTeam='',pmQ='';
+const PM_ORDER=['hr','sinfo_pers','sinfo_sens','vol','volaudit','salesedit','holi_edit','mkt','deadlines'];
+const PM_SHORT={hr:'직원정보 관리',sinfo_pers:'개인정보 조회',sinfo_sens:'민감정보 조회',vol:'자원봉사 관리',volaudit:'봉사 열람기록',salesedit:'영업 스케줄',holi_edit:'공휴일·당직',mkt:'문자·카톡',deadlines:'제출 기한'};
 function featCard(){
-  const act=ACCTS.filter(a=>!a.off);
-  return `<section class="card" style="margin-top:14px"><h2>기능 공개 설정</h2><p class="small" style="margin-top:0">기능마다 볼 수 있는 사람을 따로 정합니다. 관리자라고 해서 자동으로 보이지 않습니다. 자원봉사 담당과 앱 관리자를 한 사람이 겸해도 되고 따로 두어도 됩니다.</p>`+
-  Object.keys(FEAT).map(k=>{
-    const F=FEAT[k],ids=(FG[k]||[]).filter(id=>ACCTS.some(a=>a.id===id)),base=act.filter(a=>F.rule(a)).length;
-    return `<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b>${esc(F.label)}</b> <span class="small">기본 공개: ${esc(F.ruleText)}${base?' (현재 '+base+'명)':''}</span>
-    <div style="margin-top:6px">${ids.map(id=>`<span class="pill info" style="margin:0 6px 6px 0">${esc(accName(id))} <button class="xf" data-f="${k}" data-id="${id}" aria-label="${esc(accName(id))} 공개 해제" style="background:none;border:0;cursor:pointer;color:inherit;padding:0 0 0 2px">×</button></span>`).join('')||'<span class="small">추가로 공개한 사람이 없습니다.</span>'}</div>
-    <div class="row" style="margin-top:8px"><select class="in fgs" data-f="${k}" style="width:auto" aria-label="${esc(F.label)} 공개할 사람 추가"><option value="">사람 추가…</option>${act.filter(a=>!F.rule(a)&&!ids.includes(a.id)).map(a=>`<option value="${a.id}">${esc(a.n)} (${esc(a.t)} ${esc(a.rk)})</option>`).join('')}</select></div></div>`}).join('')+`</section>`;
+  const cols=PM_ORDER.filter(k=>FEAT[k]).concat(Object.keys(FEAT).filter(k=>!PM_ORDER.includes(k)));
+  const act=ACCTS.filter(a=>!a.off&&(!pmTeam||a.t===pmTeam)&&(!pmQ||(a.n+a.t+a.rk+(a.duty||'')).includes(pmQ))).sort((a,b)=>TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
+  const ths=cols.map(k=>`<th style="text-align:center;white-space:nowrap;font-size:12px" title="${esc(FEAT[k].label+' — 기본: '+FEAT[k].ruleText)}">${esc(PM_SHORT[k]||FEAT[k].short||FEAT[k].label)}</th>`).join('');
+  const rows=act.map(a=>`<tr><td style="white-space:nowrap"><b>${esc(a.n)}</b>${a.adm?' <span class="pill ok" style="font-size:10px;padding:1px 5px">관리자</span>':''}<div class="small">${esc(a.t)} · ${esc(a.rk)}</div></td>`+
+    cols.map(k=>{const on=hasPerm(a,k);return `<td style="text-align:center"><input type="checkbox" class="pmcb" data-id="${a.id}" data-f="${k}" ${on?'checked':''} aria-label="${esc(a.n)} ${esc(PM_SHORT[k]||FEAT[k].label)}"></td>`}).join('')+`</tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="small">해당하는 직원이 없습니다.</td></tr>`;
+  return `<section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><div><h2 style="margin:0">인원별 기능 · 조회 권한 설정</h2><p class="small" style="margin:4px 0 0">각 직원의 기능 및 개인·민감정보 조회 권한을 체크박스로 바로 넣고 뺄 수 있습니다. 체크 즉시 서버에 저장됩니다.</p></div>
+  <div class="row" style="gap:6px"><select class="in" id="pmt" style="width:auto" aria-label="권한 팀 필터"><option value="">전체 팀</option>${TEAMS.map(t=>`<option ${pmTeam===t?'selected':''}>${esc(t)}</option>`).join('')}</select><input class="in" id="pmq" value="${esc(pmQ)}" placeholder="이름 검색" style="width:130px"></div></div>
+  <div class="tbl-wrap" style="max-height:520px;overflow:auto"><table class="at"><thead><tr><th style="min-width:120px">직원</th>${ths}</tr></thead><tbody id="pmtb">${rows}</tbody></table></div></section>`;
 }
 
 /* ======== 영업팀 주간 근무 편성 · 연가 승인 (가짜 샘플 데이터) ======== */
@@ -2233,14 +2245,47 @@ const acctOf=n=>ACCTS.find(a=>a.n===n);
 const accId=id=>ACCTS.find(a=>a.id===id);
 const hrIds=()=>{const d=DUTIES.find(x=>x.name==='인사·인재개발');return d?d.owners:[]};
 const KINDS={leave:{arr:()=>leave,key:'leave'},use:{arr:()=>uses,key:'uses'},earn:{arr:()=>earns,key:'earns'}};
+function _findTeamLeader(act,p){
+  let tl=act.find(a=>a.t===p.t&&a.rk==='팀장'&&a.id!==p.id);
+  if(!tl&&p.t==='오금팀')tl=act.find(a=>a.t==='영업팀'&&a.rk==='팀장'&&a.id!==p.id);
+  return tl||null;
+}
+function _findTeamJong(act,p){
+  const skip=['팀장','국장','사무국장','원장'];
+  const cands=act.filter(a=>a.t===p.t&&a.cat==='jong'&&!skip.includes(a.rk)&&a.id!==p.id);
+  if(!cands.length&&p.t==='오금팀')cands.push(...act.filter(a=>a.t==='영업팀'&&a.cat==='jong'&&!skip.includes(a.rk)&&a.id!==p.id));
+  cands.sort(rankSort);
+  return cands[0]||null;
+}
+function _findGukjang(act){return act.find(a=>a.rk==='국장'||a.rk==='사무국장'||a.duty==='국장'||a.duty==='사무국장')||null}
+function _findWonjang(act){return act.find(a=>a.rk==='원장')||null}
+function docLineFor(p){
+  if(!p)return {dr:'',mg:'',tl:'',sg:'',sj:''};
+  const act=ACCTS.filter(a=>!a.off);
+  const tl=_findTeamLeader(act,p),jg=_findTeamJong(act,p),gj=_findGukjang(act),wj=_findWonjang(act);
+  if(p.cat!=='jong'){
+    return {dr:p.n,mg:jg?jg.n:'',tl:tl?tl.n:'',sg:'',sj:''};
+  }
+  if(p.rk==='원장')return {dr:p.n,mg:'',tl:'',sg:'',sj:''};
+  if(p.rk==='국장'||p.rk==='사무국장'||p.duty==='국장'||p.duty==='사무국장')return {dr:p.n,mg:'',tl:'',sg:'',sj:wj?wj.n:''};
+  if(p.rk==='팀장')return {dr:p.n,mg:'',tl:'',sg:gj?gj.n:'',sj:wj?wj.n:''};
+  return {dr:p.n,mg:'',tl:tl?tl.n:'',sg:gj?gj.n:'',sj:wj?wj.n:''};
+}
 function chainFor0(kind,rec){
   const p=acctOf(rec.n);if(!p)return[];
   const act=ACCTS.filter(a=>!a.off),out=[];
   const add=(role,a)=>{if(a&&a.id!==p.id&&!out.some(x=>x.id===a.id))out.push({role,id:a.id})};
-  const gukjang=act.find(a=>a.rk==='사무국장'||a.duty==='사무국장'),wonjang=act.find(a=>a.rk==='원장');
+  const gukjang=_findGukjang(act),wonjang=_findWonjang(act);
   if(kind==='earn'){add('인사담당',hrIds().map(accId).find(a=>a&&!a.off&&a.id!==p.id));if(!out.length)add('국장',gukjang);return out}
+  if(p.cat!=='jong'){
+    add('종사자 담당',_findTeamJong(act,p));
+    add('팀장',_findTeamLeader(act,p));
+    return out;
+  }
   if(p.rk==='원장')return out;
-  if(p.duty!=='사무국장'&&p.rk!=='사무국장')add('팀장',act.find(a=>a.t===p.t&&a.rk==='팀장'));
+  if(p.rk==='국장'||p.rk==='사무국장'||p.duty==='국장'||p.duty==='사무국장'){add('원장',wonjang);return out}
+  if(p.rk==='팀장'){add('국장',gukjang);add('원장',wonjang);return out}
+  add('팀장',_findTeamLeader(act,p));
   add('국장',gukjang);add('원장',wonjang);
   return out;
 }
@@ -2253,7 +2298,7 @@ const recLabel0=(k,r)=>k==='leave'?lvText(r):k==='use'?'대휴 사용':'대휴 �
 function chainText(kind,rec){ensureChain(kind,rec);const done=(rec.aps||[]).length;return rec.chain.map((s,j)=>{const a=accId(s.id);return esc(s.role)+' '+esc(a?a.n:'?')+(j<done?' ✓':'')}).join(' → ')}
 function apprCard(f,title){
   const L=apprList(f);if(!L.length)return '';
-  return `<section class="card" style="margin-top:14px"><h2>${esc(title||'내가 결재할 요청')} <span class="pill warn">${L.length}건</span></h2><div class="tbl-wrap"><table><thead><tr><th>신청자</th><th>구분</th><th>날짜</th><th>결재선</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.r.n)}</td><td>${esc(recLabel(x.k,x.r))}</td><td>${dl(x.r.d)}</td><td class="small">${chainText(x.k,x.r)}</td><td style="white-space:nowrap"><button class="btn sm pri apv" data-k="${x.k}" data-i="${x.i}" data-v="승인">승인</button> <button class="btn sm apv" data-k="${x.k}" data-i="${x.i}" data-v="반려">반려</button></td></tr>`).join('')}</tbody></table></div><p class="small">결재선: 연가·대휴 사용은 소속 팀장 → 국장 → 원장 순서로, 대휴 발생은 인사담당자가 확인합니다. 마지막 결재까지 끝나야 연가·대휴로 집계되고 편성표에 표시됩니다.</p></section>`;
+  return `<section class="card" style="margin-top:14px"><h2>${esc(title||'내가 결재할 요청')} <span class="pill warn">${L.length}건</span></h2><div class="tbl-wrap"><table><thead><tr><th>신청자</th><th>구분</th><th>날짜</th><th>결재선</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.r.n)}</td><td>${esc(recLabel(x.k,x.r))}</td><td>${dl(x.r.d)}</td><td class="small">${chainText(x.k,x.r)}</td><td style="white-space:nowrap"><button class="btn sm pri apv" data-k="${x.k}" data-i="${x.i}" data-v="승인">승인</button> <button class="btn sm apv" data-k="${x.k}" data-i="${x.i}" data-v="반려">반려</button></td></tr>`).join('')}</tbody></table></div><p class="small">결재선: 장애직원·비장애근로인은 종사자 담당 → 팀장 승인, 종사자는 팀장 → 국장 → 원장(팀장 신청 시 국장 → 원장), 대휴 발생은 인사담당자가 확인합니다. 마지막 결재까지 끝나야 연가·대휴로 집계되고 편성표에 표시됩니다.</p></section>`;
 }
 function apprBind(){
   document.querySelectorAll('.apv').forEach(b=>b.onclick=()=>{
@@ -2271,7 +2316,7 @@ function histOf(me){
   Object.keys(KINDS).forEach(k=>KINDS[k].arr().forEach(r=>(r.aps||[]).forEach(x=>{if(x.id===me.id)out.push({k,r,x})})));
   return out.sort((a,b)=>b.x.at.localeCompare(a.x.at));
 }
-const isApprover=()=>!!ME&&(['팀장','사무국장','원장'].includes(ME.rk)||ME.duty==='사무국장'||hrIds().includes(ME.id)||isAdm()||apprList().length>0||histOf(ME).length>0);
+const isApprover=()=>!!ME&&(['팀장','국장','사무국장','원장'].includes(ME.rk)||ME.duty==='국장'||ME.duty==='사무국장'||ME.cat==='jong'||hrIds().includes(ME.id)||isAdm()||apprList().length>0||histOf(ME).length>0);
 const apprCount=()=>ME?apprList().length:0;
 function homeAppr(){
   const n=apprCount();if(!n)return '';
@@ -2305,7 +2350,7 @@ function mineTab0(LG){
    <form id="mf" class="row"><label class="f">날짜<input class="in" id="md1" type="date" value="${TODAY_S}"></label>
    <label class="f">일수<select class="in" id="mx"><option value="1">1일</option><option value="0.5">반차 0.5일</option></select></label>
    <button class="btn pri" style="flex:0 0 auto">연가 신청</button></form>
-   <p class="small">연가는 팀장 → 국장 → 원장 순서로 결재를 받아야 연가로 집계되고 영업팀 편성표에 표시됩니다.</p>
+   <p class="small">결재선: 장애직원·비장애근로인은 종사자 담당 → 팀장, 종사자는 팀장 → 국장 → 원장(팀장은 국장 → 원장) 순서로 최종 승인되어야 집계·표시됩니다.</p>
    <div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>날짜</th><th class="num">일수</th><th>상태</th><th></th></tr></thead><tbody>${myL.map(l=>`<tr><td>${l.x?'<s>'+dl(l.d)+'</s>':dl(l.d)}</td><td class="num">${l.x?'<s>'+l.days+'</s>':l.days}</td><td>${stPill('leave',l)}</td><td>${l.x?'':`<button class="btn sm lc" data-i="${l.i}">${l.st==='대기'?'신청 취소':'취소'}</button>`}</td></tr>`).join('')||'<tr><td colspan="4" class="small">기록이 없습니다.</td></tr>'}</tbody></table></div>
    <p class="small">취소한 기록은 지우지 않고 취소선으로 남깁니다.</p></section>
   <section class="card" style="margin-top:14px"><h2>내 대휴 발생·사용</h2>
@@ -2503,11 +2548,12 @@ function schedBind(){
 }
 
 /* ======== 메뉴 구조: 홈 · 게시판 · 근무상황 · 문서관리 · 자원봉사 관리 · 직원관리 · 매뉴얼 · 굿윌 로드북 ======== */
-const NAVG={leave:'work',draft:'docs',official:'docs',memo:'docs',docledger:'docs',staff:'people',acct:'people'};
+const NAVG={leave:'work',draft:'docs',official:'docs',memo:'docs',docledger:'docs',staff:'people',acct:'admin',sheets:'admin'};
 const GTABS={
   work:()=>[['leave','휴가관리대장']],
   docs:()=>[['draft','내부기안'],['official','발송공문'],['memo','업무연락서'],['docledger','문서대장']],
-  people:()=>[['staff','직원 명단'],...(canAcct()?[['acct','계정 관리']]:[])]};
+  people:()=>[['staff','직원 명단']],
+  admin:()=>isAdm()?[['acct','계정 관리'],['sheets','구글 시트 연동']]:[]};
 function groupBar(r){
   const g=NAVG[r];if(!g)return '';
   const tabs=GTABS[g]();if(tabs.length<2)return '';
@@ -2519,7 +2565,9 @@ function navItems(){
   it.push(['board','#board','게시판','board'],['work','#leave','근무상황','leave'],['docs','#draft','문서관리','draft']);
   if(canVolPage())it.push(['vol','#vol','자원봉사 관리','heart']);
   if(canSee('mkt'))it.push(['mkt','#mkt','문자 및 카톡 발송','official']);
-  it.push(['people','#staff','직원관리','people'],['manual','#manual','매뉴얼','book'],['roadbook','#roadbook','굿윌 로드북','road',1]);
+  it.push(['people','#staff','직원관리','people'],['manual','#manual','매뉴얼','book']);
+  if(isAdm())it.push(['admin','#acct','계정관리','gear']);
+  it.push(['roadbook','#roadbook','굿윌 로드북','road',1]);
   return it;
 }
 function renderNav(r){
@@ -2762,7 +2810,7 @@ const _asArr=(v,fb=[])=>{if(Array.isArray(v))return v;if(typeof v==='string'){tr
 const _asObj=(v,fb={})=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'){try{const p=JSON.parse(v);if(p&&typeof p==='object'&&!Array.isArray(p))return p}catch(e){}}return fb};
 var HOV=_asObj(store.get('holov',{}),{}),HLOG=_asArr(store.get('hollog',[]),[]);
 function holiAssign(){return holiAssign0().map(h=>({...h,who:h.who.map((w,j)=>(HOV&&HOV[h.d+'|'+j])||w)}))}
-const canHoli=()=>!!ME&&(isAdm()||ME.duty==='사무국장'||hrIds().includes(ME.id));
+const canHoli=()=>!!ME&&(canSee('holi_edit')||hrIds().includes(ME.id));
 function holiOrder(){
   const R=['팀장','과장','대리','매니저','담당','선임','직원'],C={jong:0,geun:1,jang:2};
   const ri=a=>{const i=R.indexOf(a.rk);return i<0?R.length:i};
@@ -2824,7 +2872,9 @@ function holiBind(){
 
 /* ======== 문구 보관함 · 마케팅 관리 ======== */
 FEAT.mkt={label:'문자 및 카톡 발송 · 문구 보관함',rule:a=>a.rk==='사무국장'||a.rk==='원장'||(a.rk==='팀장'&&(a.t==='기증전략팀'||a.t==='영업팀')),ruleText:'원장·사무국장·영업팀장·기증전략팀장'};
-FEAT.sinfo_sens={label:'직원 완전 민감정보 열람',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||!!a.adm||((FG&&FG.hr)||[]).includes(a.id),ruleText:'원장 · 사무국장 · 관리자 · 직원정보 관리 담당자'};
+FEAT.sinfo_pers={label:'직원 개인정보 조회',short:'개인정보',rule:()=>true,ruleText:'전체 직원 (사유 기록 후 열람)'};
+FEAT.sinfo_sens={label:'직원 민감정보 조회',short:'민감정보',rule:a=>!!a.adm||a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장',ruleText:'관리자 · 원장 · 사무국장'};
+FEAT.holi_edit={label:'공휴일·당직 편성',short:'공휴일·당직',rule:a=>!!a.adm||a.duty==='사무국장',ruleText:'관리자 · 사무국장'};
 (function(){
   /* 보안 조치: 특정 계정 시드 제거됨 */
 })();
@@ -3889,7 +3939,12 @@ function a4Foot(o,sign,mid){
   };
   const co=ap.co;
   return `${mid||''}<div class="ft"><div class="bar"></div>
- ${col(3,66,'기안자',o.dr,'dr',false,true)}${col(168,43,'팀장',o.tl,'tl')}${col(312,67,'사무국장',o.sg,'sg')}${col(484,61,'시설장',o.sj,'sj',true)}
+ ${(()=>{
+    const items=[['dr','기안자',o.dr,66,true],['mg','담당',o.mg,43,false],['tl','팀장',o.tl,43,false],['sg','국장',o.sg,43,false],['sj','원장',o.sj,43,false]].filter(x=>(x[2]||'').trim());
+    const show=items.length?items:[['dr','기안자',o.dr,66,true],['tl','팀장',o.tl,43,false],['sg','국장',o.sg,43,false],['sj','원장',o.sj,43,false]];
+    const step=show.length>1?Math.floor(480/(show.length-1)):0;
+    return show.map((x,i)=>col(3+i*step,x[3],x[1],x[2],x[0],i===show.length-1&&show.length>1,x[4])).join('');
+  })()}
  <div class="r2"><span class="co">협조자</span><span class="an" style="margin-left:14px">${esc(o.co||'')}${sign?a4sig(o.co,co):''}</span></div>
  <div class="r3"><span style="left:3px">시행</span><span style="left:66px">${esc(o.no)}</span><span style="left:225px">( ${esc(o.dt)} )</span><span style="left:352px">접수(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span></div>
  <div class="r4"><span style="left:3px">우</span><span style="left:22px">05737</span><span style="left:90px">서울특별시 송파구 마천로 226</span><span style="left:374px">/ https://www.goodwillsongpa.org</span></div>
@@ -4417,7 +4472,7 @@ try{
 .sylog{max-height:240px;overflow:auto;white-space:pre-wrap;line-height:1.6}
 .sylog .syerr{color:#b3261e}
 `;document.head.appendChild(s)}catch(e){}
-try{GTABS.people=()=>[['staff','직원 명단'],...(canAcct()?[['acct','계정 관리']]:[]),...(isAdm()?[['sheets','구글 시트 연동']]:[])];NAVG.sheets='people'}catch(e){}
+try{GTABS.people=()=>[['staff','직원 명단']];GTABS.admin=()=>isAdm()?[['acct','계정 관리'],['sheets','구글 시트 연동']]:[];NAVG.acct='admin';NAVG.sheets='admin'}catch(e){}
 
 try{(store.get('sy_teams',[])||[]).forEach(t=>{if(t&&!TEAMS.includes(t))TEAMS.push(t)})}catch(e){}
 
@@ -4521,6 +4576,7 @@ async function acctPushSheetHook(payload){
   }catch(e){return false}
 }
 function acctViewS(){
+  if(!isAdm())return deniedCard();
   const act=ACCTS.filter(a=>!a.off),byCat=k=>act.filter(a=>a.cat===k).length;
   const rows=ACCTS.filter(a=>!aFilt||a.t===aFilt||(aFilt==='_off'&&a.off)).slice().sort((a,b)=>(a.off-b.off)||TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
   const opt=(arr,v,f)=>arr.map(x=>{const val=f?x[0]:x,lab=f?x[1]:x;return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`}).join('');
@@ -4561,6 +4617,7 @@ function acctViewS(){
   <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th style="width:150px">일시</th><th style="width:90px">처리자</th><th>내용</th></tr></thead><tbody id="alogs"><tr><td colspan="3" class="small">불러오는 중…</td></tr></tbody></table></div></section>`;
 }
 function acctBindS(){
+  if(!isAdm())return;
   const re=async()=>{await srvRoster();route()};
   srv('admin_log').then(j=>{const t=$('#alogs');if(!t)return;t.innerHTML=(j.ok&&j.log.length?j.log.slice(0,20).map(l=>`<tr><td class="small">${esc(String(l.at).slice(0,16).replace('T',' '))}</td><td>${esc(l.by||'')}</td><td>${esc(l.text)}</td></tr>`).join(''):'<tr><td colspan="3" class="small">아직 변경 이력이 없습니다.</td></tr>')});
   $('#af2').onchange=e=>{aFilt=e.target.value;acctEditId=null;route()};
@@ -4605,8 +4662,18 @@ function acctBindS(){
   document.querySelectorAll('#atb .on').forEach(b=>b.onclick=async()=>{const j=await srv('admin_save',{account:{id:b.dataset.id,off:0}});if(!j.ok){toast(j.error||'처리하지 못했습니다');return}acctEditId=null;await re()});
   document.querySelectorAll('#atb .pr').forEach(b=>b.onclick=async()=>{const a=ACCTS.find(x=>x.id===b.dataset.id);if(!confirm(a.n+'님의 임시 비밀번호를 새로 발급합니다. 기존 비밀번호는 쓸 수 없게 됩니다. 계속할까요?'))return;
     const j=await srv('admin_issue_tmp',{ids:[a.id]});if(!j.ok){toast(j.error||'발급하지 못했습니다');return}await srvRoster();route();tmpModal(j.list,a.n+' 임시 비밀번호')});
-  document.querySelectorAll('.fgs').forEach(s=>s.onchange=()=>{const f=s.dataset.f,id=s.value;if(!id)return;(FG[f]=FG[f]||[]).push(id);store.set('fgrants',FG);toast('기능 공개를 추가했습니다');route()});
-  document.querySelectorAll('.xf').forEach(x=>x.onclick=()=>{const f=x.dataset.f;FG[f]=(FG[f]||[]).filter(v=>v!==x.dataset.id);store.set('fgrants',FG);toast('기능 공개를 해제했습니다');route()});
+  const pmt=$('#pmt');if(pmt)pmt.onchange=e=>{pmTeam=e.target.value;const y=window.scrollY;route();window.scrollTo(0,y)};
+  const pmq=$('#pmq');if(pmq)pmq.oninput=e=>{pmQ=e.target.value.trim();const p=e.target.selectionStart,y=window.scrollY;route();window.scrollTo(0,y);const n=$('#pmq');if(n){n.focus();n.setSelectionRange(p,p)}};
+  document.querySelectorAll('.pmcb').forEach(cb=>cb.onchange=()=>{
+    const id=cb.dataset.id,f=cb.dataset.f,on=cb.checked,a=ACCTS.find(x=>x.id===id);if(!a||!FEAT[f])return;
+    const base=!!FEAT[f].rule(a);
+    FG[f]=(FG[f]||[]).filter(v=>v!==id);
+    FG['!'+f]=(FG['!'+f]||[]).filter(v=>v!==id);
+    if(on&&!base)FG[f].push(id);
+    if(!on&&base)FG['!'+f].push(id);
+    store.set('fgrants',FG);
+    toast(a.n+': '+(PM_SHORT[f]||FEAT[f].label)+(on?' 허용':' 해제'));
+  });
 }
 
 /* ===== block20: 보안당직은 평일(월~금) 매일 저녁 한 명씩 순번 ===== */
