@@ -425,6 +425,16 @@ table.hol th.h-og,table.hol td.h-og{background:#fdf4e6}
 .cell.c-etc{background:#f3f0ea;color:#5e503f;border-color:#dcd3c5}
 .plist>div.sclick{cursor:pointer;transition:border-color .15s,background .15s}
 .plist>div.sclick:hover{border-color:var(--accent);background:var(--accent-soft)}
+
+.usig{display:inline-block;max-height:28px;max-width:74px;object-fit:contain;vertical-align:middle}
+.lvsig{display:block;margin:0 auto;max-height:22px;max-width:56px;object-fit:contain}
+.otsig{display:block;margin:0 auto 2px;max-height:58px;max-width:82px;object-fit:contain}
+.sig-pad{width:100%;max-width:340px;height:130px;border:1.5px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;cursor:crosshair;display:block}
+.sig-prev{display:flex;align-items:center;justify-content:center;min-height:66px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.sig-prev img{max-height:54px;max-width:220px;object-fit:contain}
+.dl-sigs{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.dl-sigchip{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:11px}
+.dl-sigchip img{max-height:18px;max-width:44px;object-fit:contain}
 </style>
 <script>
 const IMG={"seal": "", "s": "data:image/png;base64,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", "h": "data:image/png;base64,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", "v": "data:image/png;base64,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"};
@@ -630,6 +640,86 @@ function setupPw0(a,first){
   $('#p1').focus();
 }
 const pinDialog=()=>setupPw(ME,false);
+let SIGS=_asObj(store.get('sigs',{}),{});
+const saveSigs=()=>store.set('sigs',SIGS);
+function sigOf(idOrName){
+  if(!idOrName||!SIGS)return '';
+  if(typeof SIGS[idOrName]==='string'&&SIGS[idOrName])return SIGS[idOrName];
+  const a=ACCTS.find(x=>x&&(x.id===idOrName||x.n===idOrName));
+  return (a&&typeof SIGS[a.id]==='string'&&SIGS[a.id])||'';
+}
+function sigHtml(sig,name,cls){return sig?`<img class="${cls||'usig'}" src="${sig}" alt="${esc(name||'서명')}">`:esc(name||'')}
+function _sigCleanImage(imgEl,rmBg){
+  const maxW=260,maxH=110;
+  let w=imgEl.naturalWidth||imgEl.width||260,h=imgEl.naturalHeight||imgEl.height||110;
+  const r=Math.min(1,maxW/w,maxH/h);w=Math.max(1,Math.round(w*r));h=Math.max(1,Math.round(h*r));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const ctx=c.getContext('2d');ctx.drawImage(imgEl,0,0,w,h);
+  if(rmBg){
+    const d=ctx.getImageData(0,0,w,h),p=d.data;
+    for(let i=0;i<p.length;i+=4){
+      if(p[i]>225&&p[i+1]>225&&p[i+2]>225)p[i+3]=0;
+    }
+    ctx.putImageData(d,0,0);
+  }
+  return c.toDataURL('image/png');
+}
+function sigDialog(){
+  if(!ME)return;
+  const cur=sigOf(ME.id);
+  const m=modal(`<h2>내 서명 관리 · ${esc(ME.n)}</h2>
+    <p class="small" style="margin-top:0">여기에 서명을 한 번 저장해 두면 내부기안·발송공문·문서대장·휴가관리대장·초과근무명령서·출장명령서 등에서 신청하거나 승인할 때 자동으로 서명이 들어갑니다.</p>
+    <div style="margin:8px 0"><div class="small" style="margin-bottom:4px"><b>현재 저장된 서명</b></div>
+      <div class="sig-prev" id="sgcur">${cur?`<img src="${cur}" alt="내 서명">`:'<span class="small">아직 저장된 서명이 없습니다</span>'}</div></div>
+    <div style="margin-top:12px"><div class="small" style="margin-bottom:4px"><b>1. 직접 그려서 등록</b> (마우스 또는 터치)</div>
+      <canvas class="sig-pad" id="mysigpad" width="320" height="130"></canvas>
+      <div class="row" style="margin-top:6px;gap:6px"><button type="button" class="btn sm" id="sgclr">다시 그리기</button><button type="button" class="btn pri sm" id="sgsavepad">그린 서명 저장</button></div></div>
+    <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)"><div class="small" style="margin-bottom:4px"><b>2. 서명·도장 이미지 파일 올리기</b> (PNG/JPG)</div>
+      <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
+        <label class="btn sm" style="cursor:pointer">이미지 선택<input type="file" id="mysigfile" accept="image/png,image/jpeg,image/webp" style="display:none"></label>
+        <label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="sgrmbg" checked> 흰 배경 투명하게 처리</label>
+      </div></div>
+    <div class="row" style="margin-top:14px;justify-content:space-between">
+      ${cur?'<button type="button" class="btn sm" id="sgdel" style="color:var(--bad)">저장된 서명 삭제</button>':'<span></span>'}
+      <button type="button" class="btn" id="sgcls">닫기</button></div>`);
+  m.querySelector('.mbox').style.maxWidth='420px';
+  const pad=m.querySelector('#mysigpad');
+  if(pad&&pad.getContext){
+    const ctx=pad.getContext('2d');ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#1c2340';
+    pad._dirty=false;let on=false;
+    const pt=e=>{const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height]};
+    pad.onpointerdown=e=>{on=true;pad._dirty=true;const[a,b]=pt(e);ctx.beginPath();ctx.moveTo(a,b);try{pad.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()};
+    pad.onpointermove=e=>{if(!on)return;const[a,b]=pt(e);ctx.lineTo(a,b);ctx.stroke()};
+    pad.onpointerup=pad.onpointercancel=()=>{on=false};
+    m.querySelector('#sgclr').onclick=()=>{ctx.clearRect(0,0,pad.width,pad.height);pad._dirty=false};
+    m.querySelector('#sgsavepad').onclick=()=>{
+      if(!pad._dirty){toast('서명 칸에 먼저 서명을 그려 주세요');return}
+      const c2=document.createElement('canvas');c2.width=240;c2.height=98;
+      c2.getContext('2d').drawImage(pad,0,0,240,98);
+      SIGS[ME.id]=c2.toDataURL('image/png');saveSigs();
+      toast('내 서명을 저장했습니다');m.close();route();
+    };
+  }
+  const fi=m.querySelector('#mysigfile');
+  if(fi)fi.onchange=e=>{
+    const fl=e.target.files&&e.target.files[0];if(!fl)return;
+    const rd=new FileReader();
+    rd.onload=()=>{
+      const im=new Image();
+      im.onload=()=>{
+        const data=_sigCleanImage(im,m.querySelector('#sgrmbg').checked);
+        SIGS[ME.id]=data;saveSigs();
+        toast('서명 이미지를 저장했습니다');m.close();route();
+      };
+      im.onerror=()=>toast('이미지 파일을 읽지 못했습니다');
+      im.src=String(rd.result||'');
+    };
+    rd.readAsDataURL(fl);
+  };
+  const del=m.querySelector('#sgdel');
+  if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
+  m.querySelector('#sgcls').onclick=()=>m.close();
+}
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -1043,8 +1133,8 @@ const NAV_BASE=[['home','홈','home'],['grp','근태'],['leave','휴가관리대
 const navFor=()=>NAV_BASE.filter(n=>(n[0]!=='ACCT'||canAcct())&&(n[0]!=='VOL'||canVolPage())&&(n[0]!=='APPR'||isApprover())).map(n=>n[0]==='APPR'?['appr','결재함','check']:n[0]==='ACCT'?['acct','계정 관리','gear']:n[0]==='VOL'?['vol','자원봉사 관리','heart']:n);
 function renderNav(r){
   $('#side').innerHTML=brandHtml()+navFor().map(n=>n[0]==='grp'?`<div class="grp">${n[1]}</div>`:`<a class="nav" href="#${n[0]}" ${r===n[0]?'aria-current="page"':''}><svg viewBox="0 0 24 24">${I[n[2]]}</svg>${n[1]}${n[3]?'<span class="ext">앱</span>':''}${n[0]==='appr'&&apprCount()?'<span class="bdg">'+apprCount()+'</span>':''}</a>`).join('')
-   +`<div class="me"><b>${esc(ME.n)}</b><span>${esc(ME.t)} · ${rankLabel(ME)}${ME.adm?' · 관리자':''}</span><div class="r2"><button class="btn sm" id="sw">나가기</button><button class="btn sm" id="pn">비밀번호</button></div></div><div class="foot">굿윌스토어 밀알송파점</div>`;
-  $('#sw').onclick=logout;$('#pn').onclick=pinDialog;
+   +`<div class="me"><b>${esc(ME.n)}</b><span>${esc(ME.t)} · ${rankLabel(ME)}${ME.adm?' · 관리자':''}</span><div class="r2"><button class="btn sm" id="sgbtn" title="결재·신청 시 자동 날인될 개인 서명">${sigOf(ME.id)?'내 서명 ✓':'내 서명'}</button><button class="btn sm" id="pn">비밀번호</button><button class="btn sm" id="sw">나가기</button></div></div><div class="foot">굿윌스토어 밀알송파점</div>`;
+  $('#sw').onclick=logout;$('#pn').onclick=pinDialog;$('#sgbtn').onclick=sigDialog;
 }
 
 /* ---------- 홈 ---------- */
@@ -1080,7 +1170,7 @@ const ltabs=()=>LTABS_ALL.filter(t=>!t[2]||isAdm());
 function leaveView0(){
   const LG=ledger();
   if(!ltabs().some(t=>t[0]===lTab))lTab='mine';
-  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,led:()=>ledTab(LG)}[lTab]();
+  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,led:()=>ledTab(LG)}[lTab]();
   if(!isAdm()&&(lTab==='rot'||lTab==='holi'))body='<p class="small">보기 전용입니다. 순번 변경과 교체 기록은 관리자 계정에서 합니다.</p><fieldset class="ro" disabled>'+body+'</fieldset>';
   return `<div class="page-h"><div><h1>근무상황</h1><p>연가·공가·대휴의 발생·사용과 근무 편성, 당직, 초과근무를 한곳에서 관리합니다. 영업팀은 주간 근무 편성표로 직원별 근무·휴무·연가를 한눈에 봅니다. 연가는 결재권자의 승인 뒤에 표에 나타납니다.</p></div></div>
   <div class="tabs" id="lt">${ltabs().map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===lTab}">${t[1]}</button>`).join('')}</div>${body}`;
@@ -1250,7 +1340,7 @@ function ledBind(){
 }
 function leaveBind0(){
   document.querySelectorAll('#lt .tab').forEach(b=>b.onclick=()=>{lTab=b.dataset.t;sel=null;schEdit=false;schDraft=null;route()});
-  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,led:ledBind})[lTab]();
+  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,led:ledBind})[lTab]();
   if(!isAdm())document.querySelectorAll('fieldset.ro .tab,fieldset.ro #ex,fieldset.ro .hn-btn').forEach(b=>b.disabled=false);
 }
 
@@ -1345,15 +1435,37 @@ function draftView0(){
    ${f('att','붙임 (줄마다 하나)',d.att,'area','1. 청구서 1부.')}
    <div class="sec-h" style="margin:4px 0 0"><b style="font-size:13px">결재선</b><button type="button" class="btn sm" id="autofill_line">내 결재선 자동 채우기</button></div>
    <div class="row">${f('dr','기안자',d.dr)}${f('mg','종사자 담당',d.mg||'')}${f('tl','팀장',d.tl)}${f('sg','국장',d.sg)}${f('sj','원장',d.sj)}${f('co','협조자',d.co)}</div>
-   <div class="row">${f('no','시행번호',d.no)}${f('dt','시행일',d.dt)}</div></section>
+   <div class="row">${f('no','시행번호',d.no)}${f('dt','시행일',d.dt)}</div>
+   <div><b style="font-size:13px">내부기안 결재 현황</b><p class="small" style="margin:2px 0 6px">승인 버튼을 누르면 저장해 둔 개인 서명이 자동으로 들어갑니다. (왼쪽 하단 「내 서명」에서 미리 등록)</p><div class="apv" id="dapv"></div></div></section>
    <section><div id="pv"></div>${copyBtns}</section></div>`;
 }
+const DAPV=Object.assign({},(DOC&&DOC.draft&&typeof DOC.draft.appr==='object'&&DOC.draft.appr)?DOC.draft.appr:{});
+const dapvAll=n=>{const r=activeApvRoles(n);return r.length>0&&r.every(([k])=>DAPV[k]&&DAPV[k].at&&(n[k]||'').trim())};
 function draftBind0(){
   document.querySelectorAll('#pt .tab').forEach(b=>b.onclick=()=>{const p=PRE[b.dataset.k];if(p[0])$('#title').value=p[0];$('#body').value=p[1];
     if(b.dataset.k==='지출'&&!TBL.draft.some(t=>t.k==='spend'))TBL.draft.push({k:'spend',cap:'세부내역',vat:false,rows:[['','','','','']]});
     route()});
-  liveBind('draft',['title','body','att','dr','mg','tl','sg','sj','co','no','dt'],o=>{$('#pv').innerHTML=draftPaper(o);bindCopy(draftText(o),'내부기안_'+(o.title||'문서'))},{key:'draft',host:'#tb'});
-  const afl=$('#autofill_line');if(afl)afl.onclick=()=>{const l=docLineFor(ME);['dr','mg','tl','sg','sj'].forEach(k=>{const el=$('#'+k);if(el)el.value=l[k]||''});const t=$('#title');if(t)t.dispatchEvent(new Event('input'));toast('결재선을 자동 설정했습니다')};
+  const ids=['title','body','att','dr','mg','tl','sg','sj','co','no','dt'];let cur={};
+  if(!Array.isArray(TBL.draft))TBL.draft=[];
+  const dapvDraw=()=>{
+    const el=$('#dapv');if(!el)return;
+    const roles=activeApvRoles(cur),done=roles.map(([k])=>!!(DAPV[k]&&DAPV[k].at)),lastDone=done.lastIndexOf(true);
+    el.innerHTML=roles.map(([k,l],i)=>{
+      const nm=(gv(k)||'').trim(),a=DAPV[k],prevOk=roles.slice(0,i).every(([p])=>DAPV[p]&&DAPV[p].at);
+      const sg=a&&a.at?(a.sig||sigOf(a.by)||sigOf(nm)):'';
+      return `<div><b>${l}</b><span class="who">${nm?esc(nm):'이름 입력 필요'}${sg?` <img class="usig" style="max-height:20px" src="${sg}" alt="">`:''}</span>${a&&a.at?`<span class="pill ok">결재 완료 ${esc(a.at)}</span>${i===lastDone?`<button type="button" class="btn sm" data-k="${k}" data-u="1">결재 취소</button>`:''}`:`<button type="button" class="btn sm pri" data-k="${k}" ${nm&&prevOk?'':'disabled'}>승인(서명)</button>${nm&&!prevOk?'<span class="small">앞 결재 후 가능</span>':''}`}</div>`;
+    }).join('');
+  };
+  const draw=()=>{const o={...cur,ap:DAPV};$('#pv').innerHTML=draftPaper(o);bindCopy(draftText(o),'내부기안_'+(o.title||'문서'));dapvDraw()};
+  const upd=()=>{ids.forEach(i=>cur[i]=gv(i));cur.tables=TBL.draft;DOC.draft={...cur,appr:DAPV};store.set('doc',DOC);draw()};
+  ids.forEach(i=>{const el=$('#'+i);if(el)el.addEventListener('input',upd)});
+  const dv=$('#dapv');
+  if(dv)dv.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
+    if(b.dataset.u){DAPV[k]={at:'',prev:DAPV[k]&&DAPV[k].at}}
+    else{const nm=(gv(k)||'').trim(),sg=sigOf(ME.id)||sigOf(nm)||'';DAPV[k]={at:NOW(),by:ME.id,n:ME.n,sig:sg};if(!sg)toast('결재 완료 · 왼쪽 하단 「내 서명」을 등록하면 실제 서명이 자동 날인됩니다')}
+    upd()};
+  const afl=$('#autofill_line');if(afl)afl.onclick=()=>{const l=docLineFor(ME);['dr','mg','tl','sg','sj'].forEach(k=>{const el=$('#'+k);if(el)el.value=l[k]||''});upd();toast('결재선을 자동 설정했습니다')};
+  tbWidget($('#tb'),TBL.draft,upd);upd();
 }
 
 /* ---------- 발송공문 (+내부기안) ---------- */
@@ -1397,7 +1509,8 @@ function offBind0(){
   const upd=()=>{ids.forEach(i=>cur[i]=gv(i));cur.tables=TBL.off;DOC.off={...cur,appr:APV};delete DOC.off.ap;delete DOC.off.sealed;store.set('doc',DOC);draw()};
   ids.forEach(i=>$('#'+i).addEventListener('input',upd));
   $('#apv').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
-    if(b.dataset.u){APV[k]={at:'',prev:APV[k].at}}else{APV[k]={at:NOW()}}
+    if(b.dataset.u){APV[k]={at:'',prev:APV[k]&&APV[k].at}}
+    else{const nm=(gv(k)||'').trim(),sg=sigOf(ME.id)||sigOf(nm)||'';APV[k]={at:NOW(),by:ME.id,n:ME.n,sig:sg};if(!sg)toast('결재 완료 · 왼쪽 하단 「내 서명」을 등록하면 실제 서명이 자동 날인됩니다')}
     upd()};
   const afl=$('#autofill_line');if(afl)afl.onclick=()=>{const l=docLineFor(ME);['dr','mg','tl','sg','sj'].forEach(k=>{const el=$('#'+k);if(el)el.value=l[k]||''});upd();toast('결재선을 자동 설정했습니다')};
   tbWidget($('#tb'),TBL.off,upd);upd();
@@ -2133,7 +2246,7 @@ function kioskView(){
     const l=VOL.logs.find(x=>x.id===K.lid),p=personOf(l.pid),mins=minsBetween(l.start,K.endAt);
     body=`<h2>봉사를 마치셨나요?</h2><div class="card kcard"><div class="kv"><span>이름</span><b>${esc(mk.name(p.name))}</b></div><div class="kv"><span>시작 시각</span><b>${l.start}</b></div><div class="kv"><span>종료 시각</span><b>${K.endAt}</b></div><div class="kv"><span>봉사 시간</span><b>${fmtMin(mins)}</b></div></div>
     <h3 style="margin:16px 0 6px">일한 곳 <span class="small">(해당하는 곳을 모두 눌러 주세요)</span></h3><div class="kpg" id="kpl">${VOL.places.filter(x=>!x.off).map(x=>`<button type="button" class="kpb" data-k="ptog" data-p="${esc(x.n)}" aria-pressed="${(K.places||[]).includes(x.n)}">${esc(x.n)}</button>`).join('')}</div><div class="row" style="margin-top:8px"><input class="in kin" id="kpn" placeholder="목록에 없는 곳" style="max-width:240px"><button class="btn" data-k="padd" style="flex:0 0 auto">추가</button></div>
-    <div class="grid g2" style="margin-top:14px;gap:12px"><div><h3 style="margin:0 0 4px">봉사자 서명 <span class="req">필수</span></h3><canvas class="pad" id="padv" width="480" height="150"></canvas><button class="btn sm" data-k="pclr" data-p="padv">지우기</button></div><div><h3 style="margin:0 0 4px">담당자 서명 <span class="req">필수</span></h3><canvas class="pad" id="padm" width="480" height="150"></canvas><button class="btn sm" data-k="pclr" data-p="padm">지우기</button></div></div>
+    <div class="grid g2" style="margin-top:14px;gap:12px"><div><h3 style="margin:0 0 4px">봉사자 서명 <span class="req">필수</span></h3><canvas class="pad" id="padv" width="480" height="150"></canvas><button class="btn sm" data-k="pclr" data-p="padv">지우기</button></div><div><h3 style="margin:0 0 4px">담당자 서명 <span class="req">필수</span></h3><canvas class="pad" id="padm" width="480" height="150"></canvas><div class="row" style="gap:6px"><button class="btn sm" data-k="pclr" data-p="padm">지우기</button>${sigOf(ME&&ME.id)?'<button class="btn sm pri" data-k="ploadm">내 저장 서명 넣기</button>':''}</div></div></div>
     <div class="row" style="margin-top:14px"><button class="btn pri kbig" data-k="esave">저장</button><button class="btn kbig" data-k="home">취소</button></div>`;
   }else if(K.step==='sdone'||K.step==='edone'){
     body=`<div class="card kcard" style="text-align:center"><h2 style="font-size:28px">${K.step==='sdone'?'봉사가 시작되었습니다':'수고하셨습니다'}</h2><p style="font-size:20px;margin:8px 0">${esc(K.msg||'')}</p><p class="small">잠시 후 처음 화면으로 돌아갑니다.</p><button class="btn kbig" data-k="home">처음으로</button></div>`;
@@ -2177,6 +2290,7 @@ function kioskBind(){
       K.endAt=K.endAt;route()}
     else if(a==='ptog'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on?'true':'false');K.places=[...document.querySelectorAll('.kpb[aria-pressed="true"]')].map(c=>c.dataset.p)}
     else if(a==='pclr'){const c=$('#'+b.dataset.p);if(c&&c.getContext){c.getContext('2d').clearRect(0,0,c.width,c.height);c._dirty=false;c.classList.remove('bad')}}
+    else if(a==='ploadm'){const c=$('#padm'),sg=sigOf(ME&&ME.id);if(c&&c.getContext&&sg){const im=new Image();im.onload=()=>{const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);const r=Math.min((c.width-20)/im.width,(c.height-16)/im.height,1);const w=im.width*r,h=im.height*r;ctx.drawImage(im,(c.width-w)/2,(c.height-h)/2,w,h);c._dirty=true;c.classList.remove('bad');toast('저장된 내 서명을 넣었습니다')};im.src=sg}}
     else if(a==='esave')kEndSave();
   };
 }
@@ -2297,7 +2411,7 @@ function chainFor0(kind,rec){
   return out;
 }
 function ensureChain(kind,rec){if(!rec)return rec;if(!Array.isArray(rec.chain)){rec.chain=chainFor(kind,rec);rec.aps=Array.isArray(rec.aps)?rec.aps:[]}else if(!Array.isArray(rec.aps))rec.aps=[];return rec}
-function submitRec(kind,rec){rec.at=NOW();rec.aps=[];rec.chain=chainFor(kind,rec);rec.st=rec.chain.length?'대기':'승인';return rec}
+function submitRec(kind,rec){rec.at=NOW();rec.aps=[];rec.sig=sigOf(rec.n)||sigOf(ME&&ME.id)||'';rec.chain=chainFor(kind,rec);rec.st=rec.chain.length?'대기':'승인';return rec}
 const curStep=(kind,rec)=>{if(!rec||rec.st!=='대기'||rec.x)return null;ensureChain(kind,rec);return (Array.isArray(rec.chain)?rec.chain[(rec.aps||[]).length]:null)||null};
 const canApprove=(kind,rec)=>{if(rec.g&&!rec.lead)return false;const s=curStep(kind,rec);return !!(ME&&s&&s.id===ME.id&&rec.n!==ME.n)};
 function apprList(f){const out=[];Object.keys(KINDS).forEach(k=>{const arr=KINDS[k].arr();if(Array.isArray(arr))arr.forEach((r,i)=>{if(r&&canApprove(k,r)&&(!f||f(r)))out.push({k,i,r})})});return out.sort((a,b)=>String(a.r.d||'').localeCompare(String(b.r.d||'')))}
@@ -2310,7 +2424,7 @@ function apprCard(f,title){
 function apprBind(){
   document.querySelectorAll('.apv').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k,K=KINDS[k],r=K.arr()[+b.dataset.i];if(!r||!canApprove(k,r))return;
-    const s=curStep(k,r),v=b.dataset.v;r.aps.push({role:s.role,id:ME.id,n:ME.n,at:NOW(),v});
+    const s=curStep(k,r),v=b.dataset.v;const sg=v==='승인'?(sigOf(ME.id)||''):'';r.aps.push({role:s.role,id:ME.id,n:ME.n,at:NOW(),v,sig:sg});
     if(v==='반려')r.st='반려';else if(r.aps.length>=r.chain.length)r.st='승인';
     store.set(K.key,K.arr());toast(r.n+'님 '+recLabel(k,r).split(' · ')[0]+' '+(r.st==='승인'?'최종 승인':v==='반려'?'반려':'승인 · 다음 결재로 넘어갑니다'));route()});
 }
@@ -2580,8 +2694,8 @@ function navItems(){
 function renderNav(r){
   const cur=NAVG[r]||r;
   $('#side').innerHTML=brandHtml()+navItems().map(n=>`<a class="nav" href="${n[1]}" ${cur===n[0]?'aria-current="page"':''}><svg viewBox="0 0 24 24">${I[n[3]]}</svg>${n[2]}${n[4]?'<span class="ext">앱</span>':''}${n[0]==='appr'&&apprCount()?'<span class="bdg">'+apprCount()+'</span>':''}</a>`).join('')
-   +`<div class="me"><b>${esc(ME.n)}</b><span>${esc(ME.t)} · ${rankLabel(ME)}${ME.adm?' · 관리자':''}</span><div class="r2"><button class="btn sm" id="sw">나가기</button><button class="btn sm" id="pn">비밀번호</button></div></div><div class="foot">굿윌스토어 밀알송파점</div>`;
-  $('#sw').onclick=logout;$('#pn').onclick=pinDialog;
+   +`<div class="me"><b>${esc(ME.n)}</b><span>${esc(ME.t)} · ${rankLabel(ME)}${ME.adm?' · 관리자':''}</span><div class="r2"><button class="btn sm" id="sgbtn" title="결재·신청 시 자동 날인될 개인 서명">${sigOf(ME.id)?'내 서명 ✓':'내 서명'}</button><button class="btn sm" id="pn">비밀번호</button><button class="btn sm" id="sw">나가기</button></div></div><div class="foot">굿윌스토어 밀알송파점</div>`;
+  $('#sw').onclick=logout;$('#pn').onclick=pinDialog;$('#sgbtn').onclick=sigDialog;
 }
 
 /* ---------- 문서대장 ---------- */
@@ -2600,12 +2714,30 @@ function dlAdd(rec){
   if(DL.some(d=>!d.x&&d.no===rec.no&&d.kind===rec.kind)){toast('같은 시행번호가 이미 대장에 있습니다');return false}
   DL.push({id:'dl'+Date.now().toString(36),at:NOW(),by:rec.by||ME.n,...rec});saveDL();toast('문서대장에 등록했습니다');return true;
 }
+function _dlSigBadges(d){
+  const list=Array.isArray(d.sigs)?d.sigs:[];
+  if(!list.length)return '<span class="small">-</span>';
+  return '<div class="dl-sigs">'+list.map(x=>{
+    const s=x.sig||sigOf(x.id)||sigOf(x.n);
+    return `<span class="dl-sigchip" title="${esc((x.role||'')+' '+(x.n||'')+' '+(x.at||''))}"><span>${esc(x.role||'승인')}</span>${s?`<img src="${s}" alt="${esc(x.n||'')}">`:`<b>${esc(x.n||'')}</b>`}</span>`;
+  }).join('')+'</div>';
+}
+function _dlSnapSigs(d,apMap){
+  const out=[];
+  activeApvRoles(d).forEach(([k,lab])=>{
+    const a=apMap&&apMap[k];if(a&&a.at){
+      const nm=(d[k]||'').trim()||a.n||'';
+      out.push({role:lab,id:a.by||'',n:nm,at:a.at,sig:a.sig||sigOf(a.by)||sigOf(nm)||''});
+    }
+  });
+  return out;
+}
 function docLedgerView(){
-  const cur=[['내부기안',DOC.draft,d=>({title:d.title,no:d.no,party:'내부결재',by:d.dr,st:'작성중'})],
+  const cur=[['내부기안',DOC.draft,d=>({title:d.title,no:d.no,party:'내부결재',by:d.dr,st:dapvAll(d)?'시행':Object.values(DAPV).some(x=>x&&x.at)?'결재중':'작성중'})],
              ['발송공문',DOC.off,d=>({title:d.title,no:d.no,party:d.rc,by:d.dr,st:apvAll(d)?'시행':'결재중'})],
              ['업무연락서',DOC.memo,d=>({title:d.title,no:'',party:d.to,by:d.pic,st:'작성중'})]];
   const rows=DL.map((d,i)=>({...d,i})).filter(d=>!dlKind||d.kind===dlKind).sort((a,b)=>b.at.localeCompare(a.at));
-  return `<div class="page-h"><div><h1>문서대장</h1><p>작성한 내부기안, 발송공문, 업무연락서를 시행번호와 함께 한곳에 기록합니다. 지우지 않고 취소선으로 남깁니다.</p></div></div>
+  return `<div class="page-h"><div><h1>문서대장</h1><p>작성한 내부기안, 발송공문, 업무연락서를 시행번호와 함께 한곳에 기록합니다. 승인(서명)을 누르면 저장해 둔 개인 서명이 자동으로 찍힙니다.</p></div></div>
   <section class="card"><h2>작성 중인 문서를 대장에 등록</h2><div class="list">${cur.map(([k,d])=>`<div><b>${k}</b><span class="small">${d&&d.title?esc(d.title)+(d.no?' · '+esc(d.no):''):'작성 중인 문서가 없습니다'}</span><button class="btn sm pri dlr" data-k="${k}" ${d&&d.title?'':'disabled'}>대장에 등록</button></div>`).join('')}</div>
    <p class="small">시행번호가 비어 있으면 다음 번호(${esc(nextDocNo())})를 붙입니다.</p></section>
   <section class="card" style="margin-top:14px"><h2>직접 추가</h2>
@@ -2615,18 +2747,28 @@ function docLedgerView(){
    <label class="f">수신·발신<input class="in" id="dp"></label>
    <button class="btn pri" style="flex:0 0 auto">추가</button></form></section>
   <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">문서대장</h2><label class="small">구분 <select class="in" id="dkf"><option value="">전체</option>${DKINDS.map(k=>`<option ${dlKind===k?'selected':''}>${k}</option>`).join('')}</select></label></div>
-   <div class="tbl-wrap"><table><thead><tr><th>시행번호</th><th>구분</th><th>제목</th><th>수신·발신</th><th>담당</th><th>등록</th><th>상태</th><th></th></tr></thead><tbody>${rows.map(d=>{const w=t=>d.x?'<s>'+t+'</s>':t;return `<tr><td class="small" style="white-space:nowrap">${w(esc(d.no))}</td><td>${w(esc(d.kind))}</td><td>${w(esc(d.title))}</td><td class="small">${w(esc(d.party||''))}</td><td>${w(esc(d.by||''))}</td><td class="small" style="white-space:nowrap">${esc(d.at)}</td><td>${d.x?'<span class="pill bad">취소</span>':`<select class="in dls" data-i="${d.i}">${DST.map(s=>`<option ${d.st===s?'selected':''}>${s}</option>`).join('')}</select>`}</td><td>${d.x?'':`<button class="btn sm dlx" data-i="${d.i}">취소</button>`}</td></tr>`}).join('')||'<tr><td colspan="8" class="small">기록이 없습니다.</td></tr>'}</tbody></table></div></section>`;
+   <div class="tbl-wrap"><table><thead><tr><th>시행번호</th><th>구분</th><th>제목</th><th>수신·발신</th><th>담당</th><th>결재 서명</th><th>등록</th><th>상태</th><th></th></tr></thead><tbody>${rows.map(d=>{const w=t=>d.x?'<s>'+t+'</s>':t;const already=Array.isArray(d.sigs)&&d.sigs.some(s=>s.id===ME.id||s.n===ME.n);return `<tr><td class="small" style="white-space:nowrap">${w(esc(d.no))}</td><td>${w(esc(d.kind))}</td><td>${w(esc(d.title))}</td><td class="small">${w(esc(d.party||''))}</td><td>${w(esc(d.by||''))}</td><td>${_dlSigBadges(d)}</td><td class="small" style="white-space:nowrap">${esc(d.at)}</td><td>${d.x?'<span class="pill bad">취소</span>':`<select class="in dls" data-i="${d.i}">${DST.map(s=>`<option ${d.st===s?'selected':''}>${s}</option>`).join('')}</select>`}</td><td style="white-space:nowrap">${d.x?'':`${already?'':`<button class="btn sm pri dlsp" data-i="${d.i}">승인(서명)</button> `}<button class="btn sm dlx" data-i="${d.i}">취소</button>`}</td></tr>`}).join('')||'<tr><td colspan="9" class="small">기록이 없습니다.</td></tr>'}</tbody></table></div></section>`;
 }
 function docLedgerBind(){
   document.querySelectorAll('.dlr').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k,d=k==='내부기안'?DOC.draft:k==='발송공문'?DOC.off:DOC.memo;if(!d)return;
-    const rec=k==='내부기안'?{title:d.title,no:d.no,party:'내부결재',by:d.dr,st:'작성중'}
-      :k==='발송공문'?{title:d.title,no:d.no,party:d.rc,by:d.dr,st:apvAll(d)?'시행':'결재중'}
-      :{title:d.title,no:'',party:d.to,by:d.pic,st:'작성중'};
+    const rec=k==='내부기안'?{title:d.title,no:d.no,party:'내부결재',by:d.dr,st:dapvAll(d)?'시행':Object.values(DAPV).some(x=>x&&x.at)?'결재중':'작성중',sigs:_dlSnapSigs(d,DAPV)}
+      :k==='발송공문'?{title:d.title,no:d.no,party:d.rc,by:d.dr,st:apvAll(d)?'시행':'결재중',sigs:_dlSnapSigs(d,APV)}
+      :{title:d.title,no:'',party:d.to,by:d.pic,st:'작성중',sigs:d.pic?[{role:'담당',id:ME.id,n:d.pic,at:NOW(),sig:sigOf(d.pic)||sigOf(ME.id)||''}]:[]};
     if(dlAdd({kind:k,...rec}))route()});
-  $('#dlf').onsubmit=e=>{e.preventDefault();if(dlAdd({kind:$('#dk').value,no:$('#dn').value,title:($('#dt1').value||'').trim(),party:($('#dp').value||'').trim(),by:ME.n,st:'작성중'}))route()};
+  $('#dlf').onsubmit=e=>{e.preventDefault();if(dlAdd({kind:$('#dk').value,no:$('#dn').value,title:($('#dt1').value||'').trim(),party:($('#dp').value||'').trim(),by:ME.n,st:'작성중',sigs:[{role:'등록',id:ME.id,n:ME.n,at:NOW(),sig:sigOf(ME.id)||''}]}))route()};
   $('#dkf').onchange=()=>{dlKind=$('#dkf').value;route()};
   document.querySelectorAll('.dls').forEach(s=>s.onchange=()=>{DL[+s.dataset.i].st=s.value;saveDL();toast('상태를 바꿨습니다')});
+  document.querySelectorAll('.dlsp').forEach(b=>b.onclick=()=>{
+    const d=DL[+b.dataset.i];if(!d||d.x)return;
+    d.sigs=Array.isArray(d.sigs)?d.sigs:[];
+    const role=ME.rk==='원장'?'원장':(ME.rk==='국장'||ME.rk==='사무국장'||ME.duty==='국장'||ME.duty==='사무국장')?'국장':ME.rk==='팀장'?'팀장':'승인';
+    const sg=sigOf(ME.id)||'';
+    d.sigs.push({role,id:ME.id,n:ME.n,at:NOW(),sig:sg});
+    if(d.st==='작성중')d.st='결재중';
+    if(role==='원장'||(role==='팀장'&&d.sigs.length>=2))d.st='시행';
+    saveDL();toast(sg?'저장된 서명으로 승인했습니다':'승인했습니다 · 왼쪽 하단 「내 서명」을 등록하면 서명 이미지가 들어갑니다');route();
+  });
   document.querySelectorAll('.dlx').forEach(b=>b.onclick=()=>{DL[+b.dataset.i].x=true;saveDL();route()});
 }
 
@@ -3166,14 +3308,93 @@ const otPut=()=>store.set('ote',OTE),otmPut=()=>store.set('otm',OTM);
 let otYM=TODAY_S.slice(0,7),otTeam='';
 KINDS.ot={arr:()=>OTM,key:'otm'};
 function chainFor(kind,rec){return kind==='ot'?otChain(rec):chainFor0(kind,rec)}
-function recLabel(k,r){return k==='ot'?r.ym.slice(5)+'월 초과근무 명령서 ('+(r.cnt||0)+'건)':recLabel0(k,r)}
+function recLabel(k,r){return k==='ot'?r.ym.slice(5)+'월 초과근무 명령서 ('+(r.cnt||0)+'건)':k==='trip'?'출장명령서 · '+(r.dest||''):recLabel0(k,r)}
+/* ======== 출장명령서 (근무상황 탭 · 결재함 연동 · 자동 서명) ======== */
+LTABS_ALL.splice(2,0,['trip','출장명령서']);
+let TRIPS=_asArr(store.get('trips',[]),[]);
+const tripPut=()=>store.set('trips',TRIPS);
+KINDS.trip={arr:()=>TRIPS,key:'trips'};
+function tripPages(r){
+  const a=acctOf(r.n)||{t:'',rk:'',n:r.n};
+  const ch=Array.isArray(r.chain)&&r.chain.length?r.chain:chainFor('trip',r);
+  const cols=[{role:'신청자',n:r.n,at:r.at,sig:r.sig||sigOf(r.n)}];
+  ch.forEach(s=>{
+    const ap=(r.aps||[]).find(x=>x.v!=='반려'&&x.role===s.role);
+    const pa=accId(s.id);
+    cols.push({role:s.role,n:ap?ap.n:(pa?pa.n:''),at:ap?ap.at:'',sig:ap?(ap.sig||sigOf(ap.id)||sigOf(ap.n)):''});
+  });
+  const per=r.d2&&r.d2!==r.d?`${r.d} ~ ${r.d2}`:`${r.d}${r.t1?' ('+r.t1+(r.t2?'~'+r.t2:'')+')':''}`;
+  return [`<div class="otpg" style="font-family:var(--font)">
+    <div class="ott" style="margin-bottom:14px">출 장 명 령 서</div>
+    <table class="oh" style="margin-top:6px"><colgroup><col style="width:270px"><col style="width:10px"><col style="width:36px">${cols.map(()=>`<col style="width:${Math.floor(400/cols.length)}px">`).join('')}</colgroup>
+      <tr class="osh"><td rowspan="2" class="ol" style="vertical-align:top;padding-top:4px"><div class="ooi"><b>시설명 :</b> 굿윌스토어 밀알송파점</div><div class="ooi"><b>부서 :</b> ${esc(a.t)}</div><div class="ooi"><b>신청일 :</b> ${esc((r.at||TODAY_S).slice(0,10))}</div></td><td rowspan="2" class="ol"></td><td rowspan="2" class="osv">결 재</td>${cols.map(c=>`<td>${esc(c.role)}</td>`).join('')}</tr>
+      <tr class="osg">${cols.map(c=>`<td>${c.at?(c.sig?`<img class="otsig" src="${c.sig}" alt="${esc(c.n)}">`:esc(c.n))+`<small>${esc(c.at.slice(5,10).replace('-','/'))}</small>`:`<span style="color:#999;font-size:11px">${esc(c.n)}</span>`}</td>`).join('')}</tr>
+    </table>
+    <table class="otm" style="margin-top:24px"><colgroup><col style="width:130px"><col style="width:230px"><col style="width:130px"><col style="width:224px"></colgroup>
+      <tr style="height:40px"><th>소 속</th><td>${esc(a.t)}</td><th>직 급</th><td>${esc(a.rk)}</td></tr>
+      <tr style="height:40px"><th>성 명</th><td><b>${esc(r.n)}</b></td><th>동 행 자</th><td>${esc(r.with||'-')}</td></tr>
+      <tr style="height:40px"><th>출장기간</th><td colspan="3">${esc(per)}</td></tr>
+      <tr style="height:40px"><th>출 장 지</th><td colspan="3">${esc(r.dest||'')}</td></tr>
+      <tr style="height:120px"><th>출장목적</th><td colspan="3" style="text-align:left;padding:10px;white-space:pre-wrap;vertical-align:top">${esc(r.purp||'')}</td></tr>
+      <tr style="height:40px"><th>교통수단</th><td>${esc(r.veh||'')}</td><th>출장여비</th><td>${esc(r.cost||'실비')}</td></tr>
+      <tr style="height:60px"><th>비 고</th><td colspan="3" style="text-align:left;padding:8px">${esc(r.note||'')}</td></tr>
+    </table>
+    <div style="margin-top:40px;text-align:center;font-size:15px">위와 같이 출장을 명함.</div>
+    <div style="margin-top:28px;text-align:center;font-size:15px">${esc((r.d||TODAY_S).replace(/-/g,'. '))}.</div>
+    <div style="margin-top:26px;text-align:center;font-size:18px;font-weight:700">${esc(ORG)} 굿윌스토어 시설장</div>
+  </div>`];
+}
+function tripTab(){
+  const mine=TRIPS.map((r,i)=>({r,i})).filter(x=>x.r&&!x.r.x&&(x.r.n===ME.n||isAdm()||isApprover())).sort((a,b)=>String(b.r.d||'').localeCompare(String(a.r.d||'')));
+  return `<section class="card"><h2>출장명령서 신청</h2>
+    <p class="small" style="margin-top:0">신청하면 결재선(장애직원·비장애근로인: 종사자 담당→팀장 / 종사자: 팀장→국장→원장 / 팀장: 국장→원장)에 따라 결재함에 올라가며, 승인 시 저장된 개인 서명이 자동으로 찍힙니다.</p>
+    <form id="trf" class="row" style="align-items:flex-end;flex-wrap:wrap;gap:8px">
+      <label class="f">출장 시작일<input class="in" type="date" id="trd1" value="${TODAY_S}" required></label>
+      <label class="f">종료일<input class="in" type="date" id="trd2" value="${TODAY_S}"></label>
+      <label class="f">시간<input class="in" id="trt1" placeholder="예: 09:00~15:00" style="width:130px"></label>
+      <label class="f" style="flex:1 1 180px">출장지<input class="in" id="trdest" placeholder="예: 송파구청, 밀알복지재단" required></label>
+      <label class="f" style="flex:2 1 240px">출장 목적<input class="in" id="trpurp" placeholder="구체적인 업무 내용" required></label>
+      <label class="f">교통수단<input class="in" id="trveh" placeholder="예: 법인차량, 대중교통" style="width:130px"></label>
+      <label class="f">동행자<input class="in" id="trwith" placeholder="선택" style="width:110px"></label>
+      <label class="f">여비<input class="in" id="trcost" placeholder="예: 실비 / 없음" style="width:110px"></label>
+      <button class="btn pri" style="flex:0 0 auto">신청하기</button>
+    </form></section>
+  ${apprCard(r=>TRIPS.includes(r),'내가 결재할 출장명령서')}
+  <section class="card" style="margin-top:14px"><h2>출장명령서 목록</h2>
+    <div class="tbl-wrap"><table><thead><tr><th>출장일</th><th>신청자</th><th>출장지</th><th>출장 목적</th><th>결재 상태</th><th></th></tr></thead><tbody>
+      ${mine.map(({r,i})=>`<tr><td style="white-space:nowrap">${esc(r.d)}${r.d2&&r.d2!==r.d?'~'+esc(r.d2.slice(5)):''}${r.t1?`<div class="small">${esc(r.t1)}</div>`:''}</td><td><b>${esc(r.n)}</b></td><td>${esc(r.dest||'')}</td><td>${esc(r.purp||'')}</td><td>${stPill('trip',r)}</td><td style="white-space:nowrap"><button class="btn sm trpv" data-i="${i}">미리보기·출력</button>${r.n===ME.n&&r.st==='대기'?` <button class="btn sm trcx" data-i="${i}">취소</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="small">등록된 출장명령서가 없습니다.</td></tr>'}
+    </tbody></table></div></section>`;
+}
+function tripBind(){
+  apprBind();
+  const fm=$('#trf');
+  if(fm)fm.onsubmit=e=>{
+    e.preventDefault();
+    const d=$('#trd1').value,d2=$('#trd2').value||d,dest=$('#trdest').value.trim(),purp=$('#trpurp').value.trim();
+    if(!d||!dest||!purp){toast('출장일, 출장지, 출장 목적을 입력해 주세요');return}
+    const rec=submitRec('trip',{id:'tr'+Date.now().toString(36),n:ME.n,d,d2:d2<d?d:d2,t1:$('#trt1').value.trim(),dest,purp,veh:$('#trveh').value.trim(),with:$('#trwith').value.trim(),cost:$('#trcost').value.trim()||'실비',note:''});
+    TRIPS.push(rec);tripPut();
+    toast(rec.st==='승인'?'출장명령서를 등록했습니다':'출장명령서를 신청했습니다 (결재선에 자동 상신)');route();
+  };
+  document.querySelectorAll('.trcx').forEach(b=>b.onclick=()=>{const r=TRIPS[+b.dataset.i];if(!r||r.n!==ME.n)return;if(!confirm('이 출장명령서 신청을 취소할까요?'))return;r.x=true;tripPut();toast('취소했습니다');route()});
+  document.querySelectorAll('.trpv').forEach(b=>b.onclick=()=>{
+    const r=TRIPS[+b.dataset.i];if(!r)return;
+    const pages=tripPages(r);
+    const m=modal(`<h2>출장명령서 · ${esc(r.n)} (${esc(r.d)})</h2><div style="overflow:auto;max-height:66vh;background:#e8e8e8;padding:8px"><div style="zoom:.68">${pages.join('')}</div></div><div class="row" style="margin-top:10px"><button class="btn pri" id="trpr" style="flex:0 0 auto">인쇄</button><button class="btn" id="trpd" style="flex:0 0 auto">PDF 저장</button><button class="btn" id="trcl" style="flex:0 0 auto">닫기</button></div>`);
+    m.querySelector('.mbox').style.maxWidth='720px';
+    m.querySelector('#trcl').onclick=()=>m.close();
+    m.querySelector('#trpr').onclick=()=>otPrint(pages);
+    m.querySelector('#trpd').onclick=()=>otPDF(pages,'출장명령서_'+r.n+'_'+r.d);
+  });
+}
+
 /* 결재선: 인사담당 → 해당 팀장 → 국장 → 원장 */
 function otChain(rec){
   const act=ACCTS.filter(a=>!a.off),out=[];
   const add=(role,a)=>{if(a&&!out.some(x=>x.id===a.id))out.push({role,id:a.id})};
   add('인사담당',hrIds().map(accId).find(a=>a&&!a.off));
   add('팀장',act.find(a=>a.t===rec.team&&a.rk==='팀장'));
-  add('국장',act.find(a=>a.rk==='사무국장'||a.duty==='사무국장'));
+  add('국장',act.find(a=>a.rk==='국장'||a.rk==='사무국장'||a.duty==='국장'||a.duty==='사무국장'));
   add('원장',act.find(a=>a.rk==='원장'));
   return out;
 }
@@ -3266,7 +3487,7 @@ function otPages(team,date,B){
   const R=otRoster(team),E=OTE.filter(e=>e.team===team&&e.d===date),pages=[],np=Math.max(1,Math.ceil(R.length/8));
   const sign=B&&B.st==='승인'||B&&(B.aps||[]).length;
   const roles=['인사담당','팀장','국장','원장'];
-  const sg=role=>{const a=B&&(B.aps||[]).find(x=>x.role===role&&x.v!=='반려');return a?`${esc(a.n)}<small>${esc(a.at.slice(5,10).replace('-','/'))}</small>`:''};
+  const sg=role=>{const a=B&&(B.aps||[]).find(x=>x.role===role&&x.v!=='반려');if(!a)return '';const s=a.sig||sigOf(a.id)||sigOf(a.n);return `${s?`<img class="otsig" src="${s}" alt="${esc(a.n)}">`:esc(a.n)}<small>${esc(a.at.slice(5,10).replace('-','/'))}</small>`};
   for(let k=0;k<np;k++){
     const rows=R.slice(k*8,k*8+8);while(rows.length<8)rows.push({rk:'담당',n:''});
     const isSatSplit=e=>e&&(e.auto===2||(e.src&&String(e.src).startsWith('sat|'))||(dow(date)===6&&e.t1==='10:00'&&e.t2==='19:00'));
@@ -3293,7 +3514,7 @@ function otPages(team,date,B){
 <tr><th colspan="2">근무시간</th><th>해야 할 일<span class="ordc">(구체적으로)</span></th><th>처리시한</th><th colspan="2">변경된시간</th></tr>
 ${blk(true,false)}${blk(false,true)}</table>
 <div class="ont">※ 연번은 초과근무명령대장의 연번과 일치하게 기재, 구분란은 시간외, 야간, 휴일로 기재<br>※ 결재권자는 반드시 자필서명에 의하여 결재<br>※ 명령받은 시간과 실제 근무한 시간이 상이한 경우에는 실제 근무시간을 '변경시간'란에 기재</div>
-<table class="ocf"><tr><td rowspan="2" style="width:110px;line-height:1.5">시간외<br>근무 확인</td><td>확인일자</td><td>원 장</td></tr><tr><td class="obd"></td><td class="obd"></td></tr></table>
+<table class="ocf"><tr><td rowspan="2" style="width:110px;line-height:1.5">시간외<br>근무 확인</td><td>확인일자</td><td>원 장</td></tr><tr><td class="obd">${(()=>{const a=B&&(B.aps||[]).find(x=>x.role==='원장'&&x.v!=='반려');return a?esc(a.at.slice(0,10)):''})()}</td><td class="obd">${sg('원장')}</td></tr></table>
 ${np>1?`<div style="position:absolute;left:40px;bottom:30px;font-size:11px">${k+1} / ${np}쪽</div>`:''}</div>`);
   }
   return pages;
@@ -3396,7 +3617,7 @@ function otBind(){
     const rec={id:team+'|'+ym,team,ym,n:team+' 초과근무',d:ym+'-01',cnt:n,at:NOW(),aps:[],st:'대기'};rec.chain=otChain(rec);if(!rec.chain.length)rec.st='승인';
     OTM.push(rec);otmPut();toast('월 결재를 올렸습니다');rr();
   };
-  const act=v=>{const B=otB(team,ym);if(!B||!canApprove('ot',B))return;const s=curStep('ot',B);B.aps.push({role:s.role,id:ME.id,n:ME.n,at:NOW(),v});if(v==='반려')B.st='반려';else if(B.aps.length>=B.chain.length)B.st='승인';otmPut();toast(v==='반려'?'반려했습니다':B.st==='승인'?'최종 승인했습니다. 이제 출력할 수 있습니다':'승인했습니다');rr()};
+  const act=v=>{const B=otB(team,ym);if(!B||!canApprove('ot',B))return;const s=curStep('ot',B);const sg=v==='승인'?(sigOf(ME.id)||''):'';B.aps.push({role:s.role,id:ME.id,n:ME.n,at:NOW(),v,sig:sg});if(v==='반려')B.st='반려';else if(B.aps.length>=B.chain.length)B.st='승인';otmPut();toast(v==='반려'?'반려했습니다':B.st==='승인'?'최종 승인했습니다. 이제 출력할 수 있습니다':'승인했습니다');rr()};
   const ap=$('#otap');if(ap)ap.onclick=()=>act('승인');const rj=$('#otrj');if(rj)rj.onclick=()=>act('반려');
   const cn=$('#otcn');if(cn)cn.onclick=()=>{const B=otB(team,ym);if(!B||!B.aps.length||B.aps[B.aps.length-1].id!==ME.id)return;B.aps.pop();B.st='대기';otmPut();toast('서명을 취소했습니다');rr()};
   const pagesFor=d=>d==='*'?otAllPages(team,ym):otPages(team,d,otB(team,ym));
@@ -3773,13 +3994,14 @@ body.ot-printing .lvpg{margin:0;page-break-after:always;break-after:page}
   try{document.head.appendChild(s)}catch(e){}
 })();
 const lvMMDD=at=>at?(at.slice(5,10).replace('-','/')):'';
-const lvSig=(rec,role)=>{const x=((rec&&rec.aps)||[]).find(p=>p.v!=='반려'&&p.role.includes(role));return x?`${esc(x.n)}<i>${lvMMDD(x.at)}</i>`:''};
+const lvSig=(rec,role)=>{const x=((rec&&rec.aps)||[]).find(p=>p.v!=='반려'&&p.role.includes(role));if(!x)return '';const s=x.sig||sigOf(x.id)||sigOf(x.n);return `${s?`<img class="lvsig" src="${s}" alt="${esc(x.n)}">`:esc(x.n)}<i>${lvMMDD(x.at)}</i>`};
+const lvAppSig=(n,rec)=>{const s=(rec&&rec.sig)||sigOf(n);return `${s?`<img class="lvsig" src="${s}" alt="${esc(n)}">`:esc(n)}<i>${lvMMDD(rec&&rec.at)}</i>`};
 const lvFrame=inner=>`<div class="lvpg">${inner}</div>`;
 const lvPer=r=>r.d2&&r.d2!==r.d?`${r.d.replace(/-/g,'.')}.~${r.d2.slice(5).replace('-','.')}.`:r.d.replace(/-/g,'.')+'.';
 const lvChoice=r=>['연차','오전반차','오후반차'].map(t=>`<span class="${r&&(lvLab(r)===t||(t==='연차'&&lvLab(r)==='연가'))?'on':''}">${t}</span>`).join('/ ');
 const lvTD=(r,rem,cls)=>{
   if(!r)return `<tr class="lr"><td></td><td></td><td></td><td class="kl">연차/ 오전반차/ 오후반차</td><td></td><td></td><td></td><td></td></tr>`;
-  return `<tr class="lr"><td style="font-size:12.5px;letter-spacing:-.3px">${lvPer(r)}</td><td>${r.gd||r.days}</td><td>${rem}</td><td class="kl">${lvChoice(r)}${r.r?`<span class="rl">${esc(r.r)}</span>`:''}</td><td>${esc(r.n)}<i>${lvMMDD(r.at)}</i></td><td>${lvSig(r,'팀장')}</td><td>${lvSig(r,'국장')}</td><td>${lvSig(r,'원장')}</td></tr>`};
+  return `<tr class="lr"><td style="font-size:12.5px;letter-spacing:-.3px">${lvPer(r)}</td><td>${r.gd||r.days}</td><td>${rem}</td><td class="kl">${lvChoice(r)}${r.r?`<span class="rl">${esc(r.r)}</span>`:''}</td><td>${lvAppSig(r.n,r)}</td><td>${lvSig(r,'팀장')||lvSig(r,'담당')}</td><td>${lvSig(r,'국장')}</td><td>${lvSig(r,'원장')}</td></tr>`};
 const lvAnnTbl=(list,min)=>{const L=list.slice();while(L.length<min)L.push(null);
   return `<table><colgroup><col style="width:37px"><col style="width:123px"><col style="width:55px"><col style="width:55px"><col style="width:218px"><col style="width:63px"><col style="width:63px"><col style="width:63px"><col style="width:63px"></colgroup>
   <tbody><tr class="lt"><td class="lab" rowspan="${L.length+2}">연차</td><th rowspan="2">기&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;간</th><th rowspan="2">일수</th><th rowspan="2">잔여일</th><th rowspan="2">사&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;유</th><th colspan="4">확&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;인</th></tr><tr class="lt"><th>신청자</th><th>팀장</th><th>국장</th><th>원장</th></tr>
@@ -3787,7 +4009,7 @@ const lvAnnTbl=(list,min)=>{const L=list.slice();while(L.length<min)L.push(null)
 const lvSmall=(lab,list,min)=>{const L=list.slice();while(L.length<min)L.push(null);
   return `<table><colgroup><col style="width:37px"><col style="width:123px"><col style="width:54px"><col style="width:274px"><col style="width:63px"><col style="width:63px"><col style="width:63px"><col style="width:63px"></colgroup>
   <tbody><tr class="lt"><td class="lab" rowspan="${L.length+2}">${lab}</td><th rowspan="2">기&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;간</th><th rowspan="2">일수</th><th rowspan="2">사&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;유</th><th colspan="4">확&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;인</th></tr><tr class="lt"><th>신청자</th><th>팀장</th><th>국장</th><th>원장</th></tr>
-  ${L.map(r=>r?`<tr class="lr"><td style="font-size:12.5px;letter-spacing:-.3px">${lvPer(r)}</td><td>${r.gd||r.days}</td><td class="rs">${esc(r.r||'')}</td><td>${esc(r.n)}<i>${lvMMDD(r.at)}</i></td><td>${lvSig(r,'팀장')}</td><td>${lvSig(r,'국장')}</td><td>${lvSig(r,'원장')}</td></tr>`:'<tr class="lr"><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')}</tbody></table>`};
+  ${L.map(r=>r?`<tr class="lr"><td style="font-size:12.5px;letter-spacing:-.3px">${lvPer(r)}</td><td>${r.gd||r.days}</td><td class="rs">${esc(r.r||'')}</td><td>${lvAppSig(r.n,r)}</td><td>${lvSig(r,'팀장')||lvSig(r,'담당')}</td><td>${lvSig(r,'국장')}</td><td>${lvSig(r,'원장')}</td></tr>`:'<tr class="lr"><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')}</tbody></table>`};
 function lvPages(n,Y){
   const a=perAcct(n);if(!a)return[];
   const tot=entY(+Y,a.y),okL=lvLeads(n,Y).filter(l=>lvOK(l));
@@ -3811,7 +4033,7 @@ function cmPages(n,Y){
   const rows=LG.map(r=>{const rec=r.ui!=null?uses[r.ui]:r.ei!=null?earns[r.ei]:null,earn=r.type==='발생';run+=earn?1:-1;
     const hn=earn?((((rec&&rec.aps)||[]).find(p=>p.role.includes('인사'))||{}).n||hr):'';
     return `<tr class="lr" style="height:45px"><td>${(+r.date.slice(5,7))+'.'+(+r.date.slice(8))}</td><td>${earn?1:-1}</td><td>${run}</td><td>${esc(r.src)}${r.state==='예정'?' (예정)':''}</td>
-      ${earn?`<td>${esc(hn)}</td><td class="dg"></td><td class="dg"></td><td class="dg"></td><td class="dg"></td>`:`<td class="dg"></td><td>${esc(n)}</td><td>${rec?lvSig(rec,'팀장'):''}</td><td>${rec?lvSig(rec,'국장'):''}</td><td>${rec?lvSig(rec,'원장'):''}</td>`}</tr>`});
+      ${earn?`<td>${(rec&&lvSig(rec,'인사'))||(sigOf(hn)?`<img class="lvsig" src="${sigOf(hn)}" alt="${esc(hn)}">`:esc(hn))}</td><td class="dg"></td><td class="dg"></td><td class="dg"></td><td class="dg"></td>`:`<td class="dg"></td><td>${lvAppSig(n,rec)}</td><td>${rec?(lvSig(rec,'팀장')||lvSig(rec,'담당')):''}</td><td>${rec?lvSig(rec,'국장'):''}</td><td>${rec?lvSig(rec,'원장'):''}</td>`}</tr>`});
   const empty='<tr class="lr" style="height:45px"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
   const per=18,pages=[];
   for(let i=0;i<Math.max(1,Math.ceil(rows.length/per));i++){
@@ -3916,7 +4138,7 @@ function sigSvg(name,seed){
   return `<svg viewBox="0 0 104 48" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#1c2340" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/><path d="${loop}" stroke-width="1.2"/><path d="${ul}" stroke-width="1.1"/></g></svg>`;
 }
 const a4md=at=>at?(+at.slice(5,7))+'/'+(+at.slice(8,10)):'';
-const a4sig=(nm,a)=>a&&a.at&&nm?`<span class="sg">${a.sig?`<img src="${a.sig}" alt="">`:sigSvg(nm,a.at)}</span>`:'';
+const a4sig=(nm,a)=>{if(!a||!a.at||!nm)return '';const s=a.sig||sigOf(a.by)||sigOf(nm);return `<span class="sg">${s?`<img src="${s}" alt="서명" style="object-fit:contain">`:sigSvg(nm,a.at)}</span>`};
 
 /* ---- 본문: 1. / 가. 항목의 둘째 줄을 글머리 글자에 맞춰 내어쓰기 ---- */
 function a4Body(t){
@@ -4536,7 +4758,7 @@ function setupPw(a,first){
     m.close();if(first){await srvRoster();const meAcc=ACCTS.find(x=>x.id===a.id)||a;ME=meAcc;KVL.uid=meAcc.id;await kvSync(true);setMe(meAcc)}else toast('비밀번호를 바꿨습니다')};
   $('#p1').focus();
 }
-const KV_ALL_KEYS=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','rbtrips','seal','sinfo','saudit','sheeturls'];
+const KV_ALL_KEYS=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','trips','rbtrips','seal','sigs','sinfo','saudit','sheeturls'];
 function kvClearLocal(){
   try{if(typeof KVL!=='undefined'){Object.keys(KVL.t||{}).forEach(k=>clearTimeout(KVL.t[k]));KVL.t={};KVL.ver={};KVL.last={};KVL.pend=null;KVL.uid=null}}catch(e){}
   KV_ALL_KEYS.forEach(k=>{try{localStorage.removeItem('gw_'+k)}catch(e){}});
@@ -4706,8 +4928,8 @@ function slotsOf(kind,date){
 }
 
 /* ===== block21: 공유 데이터 서버 동기화 (GitHub 배포본) — 연가·대휴·당직·공휴일 등을 서버(Supabase)에 보관 ===== */
-const KVK=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','rbtrips','seal','sinfo','saudit','sheeturls'];
-const KVNAME={leave:'연가 기록',dledger:'문서대장',rot:'당직 로테이션',holov:'공휴일 근무 편성',hollog:'공휴일 변경 이력',duties:'업무 목록',uses:'대휴 사용',earns:'대휴 발생',grants:'대리 권한',fgrants:'기능 공개 권한',vol:'자원봉사',doc:'작성 중인 문서',docx:'문서 설정',bposts:'게시글',bcmts:'댓글',man:'매뉴얼',sch:'영업팀 일정',otm:'초과근무 월결재',ote:'초과근무 내역',rbtrips:'로드북 기록',seal:'기관 직인 이미지',sinfo:'직원 상세·민감정보',saudit:'민감정보 열람 기록',sheeturls:'구글 시트 연결 주소'};
+const KVK=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','trips','rbtrips','seal','sigs','sinfo','saudit','sheeturls'];
+const KVNAME={leave:'연가 기록',dledger:'문서대장',rot:'당직 로테이션',holov:'공휴일 근무 편성',hollog:'공휴일 변경 이력',duties:'업무 목록',uses:'대휴 사용',earns:'대휴 발생',grants:'대리 권한',fgrants:'기능 공개 권한',vol:'자원봉사',doc:'작성 중인 문서',docx:'문서 설정',bposts:'게시글',bcmts:'댓글',man:'매뉴얼',sch:'영업팀 일정',otm:'초과근무 월결재',ote:'초과근무 내역',trips:'출장명령서',rbtrips:'로드북 기록',seal:'기관 직인 이미지',sigs:'개인 서명 이미지',sinfo:'직원 상세·민감정보',saudit:'민감정보 열람 기록',sheeturls:'구글 시트 연결 주소'};
 const KVL={ver:(()=>{try{return JSON.parse(localStorage.getItem('gw_kvmeta')||'{}')}catch(e){return{}}})(),last:{},t:{},pend:null,uid:null,busy:false,at:''};
 const kvSave=()=>{try{localStorage.setItem('gw_kvmeta',JSON.stringify(KVL.ver))}catch(e){}};
 if(SRV){
@@ -4739,7 +4961,8 @@ function hydrateState(){
   try{const mn=_asObj(store.get('man',null),null);if(mn)man=mn}catch(e){}
   try{const sc=_asObj(store.get('sch',null),null);SCH=sc?{br:_asObj(sc.br,{}),wk:_asObj(sc.wk,{}),log:_asArr(sc.log,[])}:{br:{},wk:{},log:[]}}catch(e){}
   try{const dl=_asArr(store.get('dledger',null),null);if(dl)DL=dl}catch(e){}
-  try{OTM=_asArr(store.get('otm',[]),[]);OTE=_asArr(store.get('ote',[]),[])}catch(e){}
+  try{OTM=_asArr(store.get('otm',[]),[]);OTE=_asArr(store.get('ote',[]),[]);TRIPS=_asArr(store.get('trips',[]),[])}catch(e){}
+  try{SIGS=_asObj(store.get('sigs',{}),{})}catch(e){}
   try{const rb=store.get('rbtrips',null);RBT=Array.isArray(rb)?rb:null}catch(e){}
   try{SINFO=_asObj(store.get('sinfo',{}),{});SAUDIT=_asArr(store.get('saudit',[]),[])}catch(e){}
   try{const d=_asObj(store.get('doc',{}),{});Object.keys(DOC).forEach(k=>delete DOC[k]);Object.assign(DOC,d);
@@ -4747,7 +4970,9 @@ function hydrateState(){
     TBL.off=Array.isArray(DOC.off&&DOC.off.tables)?DOC.off.tables:[];
     TBL.memo=Array.isArray(DOC.memo&&DOC.memo.tables)?DOC.memo.tables:[];
     Object.keys(APV).forEach(k=>delete APV[k]);
-    if(DOC.off&&DOC.off.appr&&typeof DOC.off.appr==='object')Object.assign(APV,DOC.off.appr);}catch(e){}
+    if(DOC.off&&DOC.off.appr&&typeof DOC.off.appr==='object')Object.assign(APV,DOC.off.appr);
+    Object.keys(DAPV).forEach(k=>delete DAPV[k]);
+    if(DOC.draft&&DOC.draft.appr&&typeof DOC.draft.appr==='object')Object.assign(DAPV,DOC.draft.appr);}catch(e){}
   try{if(BOARD.mode==='local'){BOARD.posts=_asArr(store.get('bposts',[]),[]);BOARD.cmts=_asArr(store.get('bcmts',[]),[])}}catch(e){}
   try{const v=_asObj(store.get('vol',null),null);if(v){Object.assign(VOL,v);if(!Array.isArray(VOL.logs))VOL.logs=[];if(!Array.isArray(VOL.people))VOL.people=[];if(!Array.isArray(VOL.tpls))VOL.tpls=[]}}catch(e){}
 }
