@@ -652,7 +652,7 @@ function staffDetailModal(id){
   const emList=[info.emergency||info['비상연락처'],info.em1,info.em2,info.em3].filter(Boolean);
   const emStr=[...new Set(emList)].join(' / ');
   const pFields=[
-    ['전화번호',info.phone||info['전화번호']||info['연락처']||info['본인연락처']],['비상연락처',emStr],
+    ['전화번호',_normPhone(info.phone||info['전화번호']||info['연락처']||info['본인연락처'])],['비상연락처',emStr],
     ['주소',info.address||info['주소']||info['새주소']],['생년월일',info.birth||info['생년월일']],
     ['성별',info.gender||info['성별']],['혈액형',info.blood||info['혈액형']],
     ['최종학력',info.edu||info['최종학력']],['특수교육졸업자',info.specEdu||info['특수교육졸업자']]
@@ -722,6 +722,29 @@ function staffAuditModal(){
    <div class="tbl-wrap" style="max-height:55vh;overflow:auto"><table><thead><tr><th>열람시각</th><th>열람자</th><th>대상 직원</th><th>구분</th><th>열람 사유</th></tr></thead><tbody>${rows}</tbody></table></div>
    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" id="sac">닫기</button></div>`);
   m.querySelector('#sac').onclick=()=>m.close();
+}
+function _normPhone(v){
+  const s=String(v||'').trim();if(!s)return '';
+  const d=s.replace(/[^0-9]/g,'');
+  if(!d||s.replace(/[0-9\s\-().]/g,'').length>0)return s;
+  let n=d;
+  if(/^1[016789]\d{8}$/.test(n))n='0'+n;
+  else if(/^1[016789]\d{7}$/.test(n))n='0'+n;
+  else if(/^2\d{7,8}$/.test(n))n='0'+n;
+  else if(/^(3[1-3]|4[1-4]|5[1-5]|6[1-4]|70)\d{7,8}$/.test(n))n='0'+n;
+  if(/^02\d{7}$/.test(n))return n.slice(0,2)+'-'+n.slice(2,5)+'-'+n.slice(5);
+  if(/^02\d{8}$/.test(n))return n.slice(0,2)+'-'+n.slice(2,6)+'-'+n.slice(6);
+  if(n.length===11)return n.slice(0,3)+'-'+n.slice(3,7)+'-'+n.slice(7);
+  if(n.length===10)return n.slice(0,3)+'-'+n.slice(3,6)+'-'+n.slice(6);
+  return s;
+}
+function _normPhoneDigits(v){
+  const p=_normPhone(v);return p.replace(/[^0-9]/g,'');
+}
+function _normBirth6(v){
+  const s=String(v||'').trim();if(!s)return '';
+  if(/^\d{1,5}$/.test(s))return s.padStart(6,'0');
+  return s;
 }
 function _xlVal(v){
   if(v===null||v===undefined)return '';
@@ -819,7 +842,7 @@ function staffInfoUploadFile(file){
       put(item,'ext',g('내선','사내 내선'));put(item,'email',g('이메일'));
       put(item,'joinDate',g('입사일'));put(item,'contractDate',g('근로계약일'));
       put(item,'cert',g('국가자격증'));put(item,'assistPeriod',g('보조공학기기 기간'));put(item,'memo',g('비고'));
-      put(item,'phone',g('본인연락처','전화번호','연락처'));put(item,'address',g('새주소','주소'));
+      put(item,'phone',_normPhone(g('본인연락처','전화번호','연락처')));put(item,'address',g('새주소','주소'));
       const e1=g('기타연락처1(관계)','비상연락처'),e2=g('기타연락처2(관계)'),e3=g('기타연락처3(관계)');
       put(item,'em1',e1);put(item,'em2',e2);put(item,'em3',e3);
       put(item,'emergency',[e1,e2,e3].filter(Boolean).join(' / '));
@@ -1678,12 +1701,12 @@ const kst=()=>new Date(Date.now()+9*36e5).toISOString();
 const kDate=()=>kst().slice(0,10),kTime=()=>kst().slice(11,19);
 const hex8=()=>Math.random().toString(16).slice(2,10).padEnd(8,'0');
 const dig=v=>String(v||'').replace(/[^0-9]/g,'');
-const fmtPhone=v=>{const d=dig(v);return d.length===11?d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7):d.length===10?d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6):d};
+const fmtPhone=v=>{const p=_normPhone(v);return p||dig(v)};
 const tmin=t=>{const p=String(t).split(':');return (+p[0])*60+(+p[1]||0)+(+(p[2]||0))/60};
 const minsBetween=(a,b)=>Math.max(0,Math.round(tmin(b)-tmin(a)));
 const fmtMin=m=>m<60?m+'분':Math.floor(m/60)+'시간'+(m%60?' '+(m%60)+'분':'');
 const mk={
-  phone:v=>{const d=dig(v);return d.length>=8?d.slice(0,3)+'-****-'+d.slice(-4):'****'},
+  phone:v=>{const d=_normPhoneDigits(v);if(d.startsWith('02')&&d.length>=9)return '02-****-'+d.slice(-4);return d.length>=8?d.slice(0,3)+'-****-'+d.slice(-4):'****'},
   birth:v=>String(v||'').slice(0,2)+'****',
   email:v=>{const p=String(v||'').split('@');return p[1]?p[0].slice(0,1)+'***@'+p[1]:'****'},
   name:v=>{const n=[...String(v||'')];return n.length<2?n.join(''):n.length===2?n[0]+'*':n[0]+'*'.repeat(n.length-2)+n[n.length-1]},
@@ -1960,8 +1983,8 @@ function volExcelUpload(file){
       if(sn.includes('등록봉사자')||hdrs.includes('개인정보 수집 동의 서명')||hdrs.includes('VMS/1365/해당없음')){
         for(let i=hi+1;i<rows.length;i++){
           const row=rows[i]||[],nm=g(row,'이름');if(!nm||nm.startsWith('[예시]'))continue;
-          const pid=g(row,'봉사자 고유 ID','고유 ID')||hex8(),ph=dig(g(row,'전화번호'));
-          const rec={pid,regDate:g(row,'날짜','등록일'),name:nm,birth:g(row,'생년월일','주민번호 앞6자리'),phone:ph,org:g(row,'소속'),site:g(row,'VMS/1365/해당없음','VMS/1365','사이트'),siteId:g(row,'VMS/1365 ID','사이트ID'),mainWork:g(row,'주요 봉사활동 내용'),startTime:gt(row,'시작시각'),endTime:gt(row,'종료시각'),consent:g(row,'개인정보 수집 동의 서명'),email:g(row,'이메일'),siteReg:g(row,'사이트 등록여부')};
+          const pid=g(row,'봉사자 고유 ID','고유 ID')||hex8(),ph=_normPhoneDigits(g(row,'전화번호'));
+          const rec={pid,regDate:g(row,'날짜','등록일'),name:nm,birth:_normBirth6(g(row,'생년월일','주민번호 앞6자리')),phone:ph,org:g(row,'소속'),site:g(row,'VMS/1365/해당없음','VMS/1365','사이트'),siteId:g(row,'VMS/1365 ID','사이트ID'),mainWork:g(row,'주요 봉사활동 내용'),startTime:gt(row,'시작시각'),endTime:gt(row,'종료시각'),consent:g(row,'개인정보 수집 동의 서명'),email:g(row,'이메일'),siteReg:g(row,'사이트 등록여부')};
           const ex=findP(g(row,'봉사자 고유 ID','고유 ID'),nm,ph);
           if(ex)Object.assign(ex,Object.fromEntries(Object.entries(rec).filter(([,v])=>v!=='')));
           else VOL.people.push(rec);
@@ -1970,9 +1993,9 @@ function volExcelUpload(file){
       }else if(sn.includes('활동')||hdrs.includes('봉사 건별 ID')||hdrs.includes('활동 시작시각')){
         for(let i=hi+1;i<rows.length;i++){
           const row=rows[i]||[],nm=g(row,'이름'),dt=g(row,'날짜');if(!nm||nm.startsWith('[예시]')||!dt)continue;
-          const ph=dig(g(row,'전화번호')),rawPid=g(row,'봉사자 고유 ID','고유 ID');
+          const ph=_normPhoneDigits(g(row,'전화번호')),rawPid=g(row,'봉사자 고유 ID','고유 ID');
           let p=findP(rawPid,nm,ph);
-          if(!p){p={pid:rawPid||hex8(),regDate:dt,name:nm,birth:g(row,'주민번호 앞6자리','생년월일'),phone:ph,org:g(row,'소속'),site:g(row,'VMS/1365','사이트'),siteId:g(row,'VMS/1365 ID','사이트ID'),email:g(row,'이메일')};VOL.people.push(p)}
+          if(!p){p={pid:rawPid||hex8(),regDate:dt,name:nm,birth:_normBirth6(g(row,'주민번호 앞6자리','생년월일')),phone:ph,org:g(row,'소속'),site:g(row,'VMS/1365','사이트'),siteId:g(row,'VMS/1365 ID','사이트ID'),email:g(row,'이메일')};VOL.people.push(p)}
           const lid=g(row,'봉사 건별 ID')||hex8(),st=gt(row,'활동 시작시각','시작시각'),en=gt(row,'종료시각');
           const pl=g(row,'주요 봉사활동 내용').split(/[,/]/).map(s=>s.trim()).filter(Boolean);
           const rec={id:lid,pid:p.pid,date:dt,start:st,end:en,places:pl,sign:g(row,'서명')?SIGN_SAMPLE:'',msign:g(row,'담당자 서명')?SIGN_SAMPLE:'',siteReg:g(row,'사이트 등록여부'),sat:g(row,'봉사활동 만족도'),satReason:g(row,'만족 혹은 불만족 사유')};
@@ -1983,10 +2006,10 @@ function volExcelUpload(file){
       }else if(sn.includes('신청')||hdrs.includes('봉사희망일')||hdrs.includes('희망일')){
         for(let i=hi+1;i<rows.length;i++){
           const row=rows[i]||[],nm=g(row,'이름'),dt=g(row,'봉사희망일','희망일');if(!nm||nm.startsWith('[예시]')||!dt)continue;
-          const ph=dig(g(row,'전화번호')),stRaw=g(row,'완료여부','상태');
+          const ph=_normPhoneDigits(g(row,'전화번호')),stRaw=g(row,'완료여부','상태');
           const status=STS.includes(stRaw)?stRaw:(stRaw==='완료'||stRaw==='O'||stRaw==='예'?'완료':'신청');
           const regRaw=g(row,'정기');const regular=/^(예|O|o|1|정기|true)$/i.test(regRaw)?1:0;
-          const rec={id:hex8(),name:nm,phone:ph,birth:g(row,'생년월일'),date:dt,from:gt(row,'시작'),to:gt(row,'종료'),branch:g(row,'지점')||'송파',site:g(row,'사이트')||'1365',regular,place:g(row,'배치 활동'),note:g(row,'비고'),status,tpl:'',sentAt:g(row,'문자발송일')};
+          const rec={id:hex8(),name:nm,phone:ph,birth:_normBirth6(g(row,'생년월일')),date:dt,from:gt(row,'시작'),to:gt(row,'종료'),branch:g(row,'지점')||'송파',site:g(row,'사이트')||'1365',regular,place:g(row,'배치 활동'),note:g(row,'비고'),status,tpl:'',sentAt:g(row,'문자발송일')};
           const ex=VOL.apps.find(x=>x.name===nm&&x.date===dt&&(!ph||dig(x.phone)===ph));
           if(ex)Object.assign(ex,rec,{id:ex.id});else VOL.apps.push(rec);
           addA++;
