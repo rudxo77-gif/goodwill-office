@@ -507,12 +507,12 @@ let lTab='mine', wk=mondayOf(TODAY_S), sel=null, rKind='sat', rDraft=null, rPick
 const saveRot=()=>store.set('rot',rot);
 
 /* ---------- 로테이션 계산 ---------- */
-function effSeg(kind,date){let seg=null;for(const g of rot[kind].segs)if(g.from<=date&&(!seg||g.from>=seg.from))seg=g;return seg}
+function effSeg(kind,date){const r=rot&&rot[kind];if(!r||!Array.isArray(r.segs))return null;let seg=null;for(const g of r.segs)if(g&&g.from&&g.from<=date&&(!seg||g.from>=seg.from))seg=g;return seg}
 function slotsOf(kind,date){
   const r=rot[kind],seg=effSeg(kind,date);if(!seg||!seg.order.length)return[];
   const n=Math.floor(diffD(date,seg.from)/7),L=seg.order.length;
   return Array.from({length:seg.per},(_,k)=>{
-    const orig=seg.order[(((seg.start+n*seg.per+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
+    const orig=seg.order[(((seg.start+n*seg.per+k)%L)+L)%L],key=date+'#'+k,chain=(r.ov&&r.ov[key])||[];
     return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
 }
 const chainHTML=s=>s.chain.length?'<s>'+esc(s.orig)+'</s> → '+s.chain.slice(0,-1).map(c=>'<s>'+esc(c.to)+'</s> → ').join('')+'<b>'+esc(s.cur)+'</b>':'<b>'+esc(s.cur)+'</b>';
@@ -520,22 +520,25 @@ const chainHTML=s=>s.chain.length?'<s>'+esc(s.orig)+'</s> → '+s.chain.slice(0,
 /* ---------- 대휴 장부 (발생·사용을 한 곳에서 계산) ---------- */
 function ledger(){
   const rows=[];
-  holiAssign().forEach(h=>h.who.forEach(w=>rows.push({n:w,type:'발생',src:'공휴일근무 · '+h.name,date:h.d,note:''})));
-  const first=rot.sat.segs.reduce((m,g)=>g.from<m?g.from:m,'9999-12-31'),end=addD(TODAY_S,63);
-  for(let d=satOn(first);d<=end;d=addD(d,7))slotsOf('sat',d).forEach(s=>{
-    const who=[s.orig,...s.chain.map(c=>c.to)];
-    who.forEach((w,i)=>{const last=i===who.length-1,pk=s.key+'|'+w;
-      const mode=(rot.sat.mode&&rot.sat.mode[pk])||'comp';
-      if(mode==='ot'){
-        if(!last)rows.push({n:w,type:'발생',src:'토요당직 (초과근무)',date:d,cancel:true,note:'교체됨 → '+who[i+1]});
-        return;
-      }
-      rows.push({n:w,type:'발생',src:'토요당직',date:d,cancel:!last,note:last?'':'교체됨 → '+who[i+1]});
-      const pd=rot.sat.plan&&rot.sat.plan[pk];
-      if(pd)rows.push({n:w,type:'사용',src:'토요당직 대휴',date:pd,cancel:!last,auto:true,note:last?'본인 지정':'교체로 취소'});
-    })});
-  uses.forEach((u,i)=>rows.push({n:u.n,type:'사용',src:'직접 기록',date:u.d,cancel:!!u.x||u.st==='반려',rej:u.st==='반려',pend:u.st==='대기'&&!u.x,note:u.note||'',ui:i}));
-  earns.forEach((e,i)=>rows.push({n:e.n,type:'발생',src:'직접 신청 · '+(e.note||'근무'),date:e.d,cancel:!!e.x||e.st==='반려',rej:e.st==='반려',pend:e.st==='대기'&&!e.x,note:'인사담당 확인',ei:i}));
+  holiAssign().forEach(h=>(h.who||[]).forEach(w=>{if(w)rows.push({n:w,type:'발생',src:'공휴일근무 · '+h.name,date:h.d,note:''})}));
+  const rSat=(rot&&rot.sat)||null,segs=(rSat&&Array.isArray(rSat.segs))?rSat.segs.filter(g=>g&&/^\d{4}-\d{2}-\d{2}$/.test(g.from)):[];
+  if(segs.length){
+    const first=segs.reduce((m,g)=>g.from<m?g.from:m,segs[0].from),end=addD(TODAY_S,63);
+    for(let d=satOn(first),guard=0;d<=end&&guard<400;d=addD(d,7),guard++)slotsOf('sat',d).forEach(s=>{
+      const who=[s.orig,...(s.chain||[]).map(c=>c.to)];
+      who.forEach((w,i)=>{const last=i===who.length-1,pk=s.key+'|'+w;
+        const mode=(rSat.mode&&rSat.mode[pk])||'comp';
+        if(mode==='ot'){
+          if(!last)rows.push({n:w,type:'발생',src:'토요당직 (초과근무)',date:d,cancel:true,note:'교체됨 → '+who[i+1]});
+          return;
+        }
+        rows.push({n:w,type:'발생',src:'토요당직',date:d,cancel:!last,note:last?'':'교체됨 → '+who[i+1]});
+        const pd=rSat.plan&&rSat.plan[pk];
+        if(pd)rows.push({n:w,type:'사용',src:'토요당직 대휴',date:pd,cancel:!last,auto:true,note:last?'본인 지정':'교체로 취소'});
+      })});
+  }
+  (Array.isArray(uses)?uses:[]).forEach((u,i)=>rows.push({n:u.n,type:'사용',src:'직접 기록',date:u.d,cancel:!!u.x||u.st==='반려',rej:u.st==='반려',pend:u.st==='대기'&&!u.x,note:u.note||'',ui:i}));
+  (Array.isArray(earns)?earns:[]).forEach((e,i)=>rows.push({n:e.n,type:'발생',src:'직접 신청 · '+(e.note||'근무'),date:e.d,cancel:!!e.x||e.st==='반려',rej:e.st==='반려',pend:e.st==='대기'&&!e.x,note:'인사담당 확인',ei:i}));
   rows.forEach(r=>r.state=r.rej?'반려':r.cancel?'취소':r.pend?'결재 중':(r.date<=TODAY_S?'확정':'예정'));
   return rows;
 }
@@ -2284,7 +2287,7 @@ function slotsOf(kind,date){
   let off=0;for(let i=0;i<n;i++)off+=Math.min(L,cn[addD(seg.from,7*i)]||seg.per);
   const c=Math.min(L,cn[date]||seg.per);
   return Array.from({length:c},(_,k)=>{
-    const orig=seg.order[(((seg.start+off+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
+    const orig=seg.order[(((seg.start+off+k)%L)+L)%L],key=date+'#'+k,chain=(r.ov&&r.ov[key])||[];
     return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
 }
 function cntCell(kind,d){
@@ -2576,7 +2579,7 @@ function homeView(){
      const brOf=ph=>{const x=VOL.apps.filter(z=>dig(z.phone)===dig(ph)).sort((p,q)=>q.date.localeCompare(p.date))[0];return x?x.branch:''};
      const M=new Map();
      VOL.apps.filter(a=>a.date===TODAY_S&&a.status!=='취소').forEach(a=>M.set(dig(a.phone),a.branch));
-     VOL.logs.filter(l=>l.date===TODAY_S).forEach(l=>{const p=personOf(l.pid),k=dig(p.phone);if(!M.has(k))M.set(k,brOf(p.phone))});
+     VOL.logs.filter(l=>l.date===TODAY_S).forEach(l=>{const p=personOf(l.pid);if(!p)return;const k=dig(p.phone);if(!M.has(k))M.set(k,brOf(p.phone))});
      const V=[...M.values()],n=b=>V.filter(x=>x===b).length,un=V.length-n('송파')-n('오금'),run=VOL.logs.filter(l=>l.date===TODAY_S&&!l.end).length;
      h=h.replace(/<div class="card tile"><span class="k">(?:가장 가까운 제출 기한|내 잔여 대휴)<\/span>.*?<\/div>/,`<div class="card tile"><span class="k">오늘 봉사자 (지점별)</span><span class="v">${V.length}명</span><span class="s">송파 ${n('송파')}명 · 오금 ${n('오금')}명${un?' · 지점 미확인 '+un+'명':''}<br>지금 봉사 중 ${run}명</span></div>`);
    }
@@ -3993,9 +3996,10 @@ function setupPw(a,first){
     m.close();if(first){await srvRoster();setMe(ACCTS.find(x=>x.id===a.id)||a)}else toast('비밀번호를 바꿨습니다')};
   $('#p1').focus();
 }
+const KV_ALL_KEYS=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','rbtrips','seal'];
 function kvClearLocal(){
-  if(typeof KVL!=='undefined'){Object.keys(KVL.t||{}).forEach(k=>clearTimeout(KVL.t[k]));KVL.t={};KVL.ver={};KVL.last={};KVL.pend=null;KVL.uid=null}
-  if(typeof KVK!=='undefined')KVK.forEach(k=>{try{localStorage.removeItem('gw_'+k)}catch(e){}});
+  try{if(typeof KVL!=='undefined'){Object.keys(KVL.t||{}).forEach(k=>clearTimeout(KVL.t[k]));KVL.t={};KVL.ver={};KVL.last={};KVL.pend=null;KVL.uid=null}}catch(e){}
+  KV_ALL_KEYS.forEach(k=>{try{localStorage.removeItem('gw_'+k)}catch(e){}});
   ['kvmeta','bname'].forEach(k=>{try{localStorage.removeItem('gw_'+k)}catch(e){}});
 }
 function logout(){
@@ -4009,7 +4013,7 @@ async function srvBoot(){
   const j=await srv('me');if(!j.ok)return;
   ME=srvAcct(j.me);await srvRoster();sess.set({id:ME.id,at:Date.now()});route();
 }
-if(SRV){srvBoot();setInterval(()=>{if(ME)srvRoster().then(()=>{})},10*60*1000)}
+if(SRV){setTimeout(()=>srvBoot(),0);setInterval(()=>{if(ME)srvRoster().then(()=>{})},10*60*1000)}
 
 /* 계정 관리 (서버 연결 모드) */
 function tmpModal(list,title){
@@ -4077,13 +4081,13 @@ const isWd=d=>{const w=dow(d);return w>=1&&w<=5};
 function wdBefore(a,b,sk){const days=diffD(b,a);if(days<=0)return 0;const full=Math.floor(days/7);let n=full*5,d=addD(a,full*7);while(d<b){if(isWd(d))n++;d=addD(d,1)}
   if(sk)for(const s of sk)if(s>=a&&s<b&&isWd(s))n--;return n}
 function slotsOf(kind,date){
-  const r=rot[kind],seg=effSeg(kind,date);if(!seg||!seg.order.length)return[];
-  const L=seg.order.length,cn=r.cnt||{};
+  const r=rot&&rot[kind],seg=effSeg(kind,date);if(!r||!seg||!Array.isArray(seg.order)||!seg.order.length)return[];
+  const L=seg.order.length,cn=r.cnt||{},ov=r.ov||{};
   if(kind==='sec'){
     const sk=r.skip||[];if(!isWd(date)||sk.includes(date))return[];
     const n=wdBefore(seg.from,date,sk),c=Math.min(L,seg.per||1);
     return Array.from({length:c},(_,k)=>{
-      const orig=seg.order[(((seg.start+n*(seg.per||1)+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
+      const orig=seg.order[(((seg.start+n*(seg.per||1)+k)%L)+L)%L],key=date+'#'+k,chain=(r.ov&&r.ov[key])||[];
       return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
   }
   const sk=r.skip||[];if(sk.includes(date))return[];
@@ -4091,7 +4095,7 @@ function slotsOf(kind,date){
   let off=0;for(let i=0;i<n;i++){const dd=addD(seg.from,7*i);if(!sk.includes(dd))off+=Math.min(L,cn[dd]||seg.per)}
   const c=Math.min(L,cn[date]||seg.per);
   return Array.from({length:c},(_,k)=>{
-    const orig=seg.order[(((seg.start+off+k)%L)+L)%L],key=date+'#'+k,chain=r.ov[key]||[];
+    const orig=seg.order[(((seg.start+off+k)%L)+L)%L],key=date+'#'+k,chain=(r.ov&&r.ov[key])||[];
     return{key,date,k,orig,chain,cur:chain.length?chain[chain.length-1].to:orig,seg}});
 }
 
@@ -4226,7 +4230,7 @@ function sheetsBind(){
 
 /* ---------- 라우터 ---------- */
 const V={staff:[staffView,staffBind],acct:[SRV?acctViewS:acctView,SRV?acctBindS:acctBind],home:[homeView,homeBind],board:[boardView,boardBind],leave:[leaveView,leaveBind],draft:[draftView,draftBind],official:[offView,offBind],memo:[memoView,memoBind],roadbook:[rbView,rbBind],manual:[manView,manBind],vol:[volView,volBind],kiosk:[kioskView,kioskBind],appr:[apprView,apprBind],docledger:[docLedgerView,docLedgerBind],mkt:[mktView,mktBind],sheets:[sheetsView,sheetsBind]};
-function route(){if(!ME){renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);$('#main').innerHTML=groupBar(CUR)+v[0]();if(v[1])v[1]();}
+function route(){if(!ME){renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=groupBar(CUR)+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p></section>`;}}
 addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
 loadMe();
 route();
