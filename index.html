@@ -235,6 +235,17 @@ tr.dim td{opacity:.5}
 .cal td.z{color:var(--dim)}.cal td.hit{background:var(--accent-soft);color:var(--ok);font-weight:700}
 .cal th.z{background:var(--bg)}
 .kiosk{max-width:880px;margin:0 auto}
+body.kiosk-mode #side{display:none!important}
+body.kiosk-mode .app{grid-template-columns:1fr!important;padding:0!important;gap:0!important}
+body.kiosk-mode #main{padding:16px 18px 24px!important;max-width:100%!important;margin:0!important}
+body.kiosk-mode .kiosk{max-width:960px;min-height:calc(100vh - 40px);display:flex;flex-direction:column}
+body.kiosk-mode .kh{background:linear-gradient(135deg,#1d4d3e,#256350);color:#fff;padding:14px 18px;border-radius:16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+body.kiosk-mode .kh .kbrand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700}
+body.kiosk-mode .kh .kbrand img{height:30px;width:auto;background:#fff;padding:3px 6px;border-radius:6px}
+body.kiosk-mode .kh #kclock{font-size:20px;font-weight:700;opacity:.95}
+body.kiosk-mode .kbtns{gap:14px}
+body.kiosk-mode .kb{min-height:112px;font-size:24px;border-radius:18px}
+body.kiosk-mode .kfoot{margin-top:auto;padding-top:24px;display:flex;align-items:center;justify-content:space-between;gap:8px;opacity:.7;font-size:12px}
 .kh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-radius:14px;background:var(--side);color:#fff;margin-bottom:10px;font-size:18px}
 .kbtns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .kb{font-size:30px;font-weight:700;padding:46px 12px;border-radius:20px;border:2px solid var(--line);background:var(--panel);cursor:pointer;color:var(--ink)}
@@ -594,11 +605,11 @@ const SESS_MS=60*60*1000,FAILMAX=5,LOCK_MS=5*60*1000;
 let _mem=null;
 const sess={get(){try{const v=sessionStorage.getItem('gw_sess');return v?JSON.parse(v):_mem}catch(e){return _mem}},set(v){_mem=v;try{if(v)sessionStorage.setItem('gw_sess',JSON.stringify(v));else sessionStorage.removeItem('gw_sess')}catch(e){}}};
 function loadMe(){try{localStorage.removeItem('gw_sess');localStorage.removeItem('gw_me')}catch(e){}
-  const s=sess.get();ME=null;if(s&&Date.now()-s.at<SESS_MS)ME=ACCTS.find(a=>a.id===s.id&&!a.off)||null;if(ME)store.set('bname',ME.n)}
-function bump(){if(!ME)return;const s=sess.get();if(!s||Date.now()-s.at>SESS_MS){logout();toast('오래 쓰지 않아 자동으로 나갔습니다');return}if(Date.now()-s.at>15000)sess.set({id:ME.id,at:Date.now()})}
-setInterval(()=>{if(ME){const s=sess.get();if(!s||Date.now()-s.at>SESS_MS){logout();toast('오래 쓰지 않아 자동으로 나갔습니다')}}},30000);
+  const s=sess.get();ME=null;if(s&&(s.kiosk||Date.now()-s.at<SESS_MS))ME=ACCTS.find(a=>a.id===s.id&&!a.off)||null;if(ME)store.set('bname',ME.n)}
+function bump(){if(!ME)return;const k=typeof isKioskOnly==='function'&&isKioskOnly(ME);const s=sess.get();if(k){if(!s||Date.now()-s.at>15000)sess.set({id:ME.id,at:Date.now(),kiosk:1});return}if(!s||Date.now()-s.at>SESS_MS){logout();toast('오래 쓰지 않아 자동으로 나갔습니다');return}if(Date.now()-s.at>15000)sess.set({id:ME.id,at:Date.now()})}
+setInterval(()=>{if(ME){const k=typeof isKioskOnly==='function'&&isKioskOnly(ME);if(k){sess.set({id:ME.id,at:Date.now(),kiosk:1});return}const s=sess.get();if(!s||Date.now()-s.at>SESS_MS){logout();toast('오래 쓰지 않아 자동으로 나갔습니다')}}},30000);
 ['click','keydown','touchstart'].forEach(t=>document.addEventListener(t,bump,true));
-function setMe(a){ME=a;sess.set({id:a.id,at:Date.now()});store.set('bname',a.n);if(!/^#(home|leave|manual|staff|board|draft|official|memo|roadbook|acct)$/.test(location.hash))location.hash='#home';route()}
+function setMe(a){ME=a;const k=typeof isKioskOnly==='function'&&isKioskOnly(a);sess.set({id:a.id,at:Date.now(),...(k?{kiosk:1}:{})});store.set('bname',a.n);if(k){location.hash='#kiosk'}else if(!/^#(home|leave|manual|staff|board|draft|official|memo|roadbook|acct)$/.test(location.hash)){location.hash='#home'}route()}
 function logout(){ME=null;sess.set(null);route()}
 const lockLeft=k=>{const f=store.get('fail',{})[k];return f&&f.until>Date.now()?Math.ceil((f.until-Date.now())/60000):0};
 function failAdd(k){const f=store.get('fail',{}),c=f[k]||{n:0,until:0};c.n++;let left=FAILMAX-c.n;if(c.n>=FAILMAX){c.until=Date.now()+LOCK_MS;c.n=0;left=0}f[k]=c;store.set('fail',f);return left}
@@ -2562,10 +2573,13 @@ const todayAll=()=>VOL.logs.filter(l=>l.date===kDate()).sort((a,b)=>a.start.loca
 function openToday(){return todayAll().filter(l=>!l.end)}
 const keypad=()=>`<div class="kp">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join('')}<button data-n="del">지우기</button><button data-n="0">0</button><button data-n="ok" class="ok">확인</button></div>`;
 function kioskView(){
-  if(!canSee('vol'))return deniedCard();
+  if(!canSee('vol')&&!isKioskOnly(ME))return deniedCard();
   KDAY=kDate();
-  const adm=typeof KIOSK_APP==='undefined'&&!isKioskOnly(ME);
-  const hd=`<div class="kh"><b>굿윌스토어 밀알송파점 · 자원봉사</b><span id="kclock">${kTime().slice(0,5)}</span></div>`+(isKioskOnly(ME)?'':adm?`<div class="row" style="margin-bottom:10px"><span class="sample">관리자 미리보기 · 태블릿 전용 계정에서는 이 화면만 열립니다</span><a class="btn sm" href="#vol">관리 화면으로</a></div>`:`<div class="row" style="margin-bottom:10px"><span class="sample">시험 앱 · 가짜 샘플 데이터</span><span class="small">시험용 번호: 010-5550-0101 ~ 0108</span></div>`);
+  const kOnly=isKioskOnly(ME);
+  const adm=typeof KIOSK_APP==='undefined'&&!kOnly;
+  const hd=kOnly
+    ?`<div class="kh"><div class="kbrand"><img src="${IMG.s}" alt="굿윌스토어"><span>밀알송파점 · 자원봉사</span></div><span id="kclock">${kTime().slice(0,5)}</span></div>`
+    :`<div class="kh"><b>굿윌스토어 밀알송파점 · 자원봉사</b><span id="kclock">${kTime().slice(0,5)}</span></div>`+(adm?`<div class="row" style="margin-bottom:10px"><span class="sample">관리자 미리보기 · 태블릿 전용 계정에서는 이 화면만 열립니다</span><a class="btn sm" href="#vol">관리 화면으로</a></div>`:`<div class="row" style="margin-bottom:10px"><span class="sample">시험 앱 · 가짜 샘플 데이터</span><span class="small">시험용 번호: 010-5550-0101 ~ 0108</span></div>`);
   let body='';
   if(K.step==='home'){
     const T=todayAll(),o=T.filter(l=>!l.end);
@@ -2589,7 +2603,8 @@ function kioskView(){
   }else if(K.step==='sdone'||K.step==='edone'){
     body=`<div class="card kcard" style="text-align:center"><h2 style="font-size:28px">${K.step==='sdone'?'봉사가 시작되었습니다':'수고하셨습니다'}</h2><p style="font-size:20px;margin:8px 0">${esc(K.msg||'')}</p><p class="small">잠시 후 처음 화면으로 돌아갑니다.</p><button class="btn kbig" data-k="home">처음으로</button></div>`;
   }
-  return `<div class="kiosk" id="kw">${hd}${body}</div>`;
+  const ft=kOnly?`<div class="kfoot"><span>${esc(ME.n)} · 태블릿 전용</span><div class="row" style="gap:6px;flex:0 0 auto"><button type="button" class="btn sm" id="k_pw">비밀번호</button><button type="button" class="btn sm" id="k_lo">나가기</button></div></div>`:'';
+  return `<div class="kiosk" id="kw">${hd}${body}${ft}</div>`;
 }
 function mkPad(c){
   if(!c||!c.getContext)return;const x=c.getContext('2d');x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#111';c._dirty=false;let on=false;
@@ -2600,6 +2615,8 @@ function mkPad(c){
 }
 function kioskBind(){
   const w=$('#kw');if(!w)return;
+  if($('#k_pw'))$('#k_pw').onclick=()=>pinDialog();
+  if($('#k_lo'))$('#k_lo').onclick=()=>{if(confirm('태블릿 계정을 로그아웃할까요?'))logout()};
   KI=setInterval(()=>{const c=$('#kclock');if(c)c.textContent=kTime().slice(0,5);if(K.step==='home'&&KDAY&&KDAY!==kDate())route()},15000);
   const idle=()=>{clearTimeout(KIDLE);if(K.step!=='home')KIDLE=setTimeout(()=>kGo('home'),90000)};
   w.addEventListener('pointerdown',idle);w.addEventListener('keydown',idle);idle();
@@ -5525,10 +5542,10 @@ function logout(){
   srv('logout');srvSetTok('');ME=null;sess.set(null);ACCTS=[];rebuildStaff();kvClearLocal();route();
 }
 /* 새로고침 후 세션 복구 (깜박임 방지) */
-let srvBooting=!!(SRV&&srvTok()&&sess.get()&&(Date.now()-sess.get().at<SESS_MS));
+let srvBooting=!!(SRV&&srvTok()&&sess.get()&&(sess.get().kiosk||Date.now()-sess.get().at<SESS_MS));
 async function srvBoot(){
   const s=sess.get();
-  if(!srvTok()||!s||Date.now()-s.at>SESS_MS){srvBooting=false;srvSetTok('');kvClearLocal();route();return}
+  if(!srvTok()||!s||(!s.kiosk&&Date.now()-s.at>SESS_MS)){srvBooting=false;srvSetTok('');kvClearLocal();route();return}
   try{
     const j=await srv('me');
     if(!j.ok){srvBooting=false;srvSetTok('');sess.set(null);route();return}
@@ -5536,7 +5553,7 @@ async function srvBoot(){
     ME=ACCTS.find(x=>x.id===ME.id)||ME;
     KVL.uid=ME.id;
     await kvSync(true);
-    sess.set({id:ME.id,at:Date.now()});
+    sess.set({id:ME.id,at:Date.now(),...(isKioskOnly(ME)?{kiosk:1}:{})});
   }finally{srvBooting=false;route()}
 }
 if(SRV){setTimeout(()=>srvBoot(),0);setInterval(()=>{if(ME)srvRoster().then(()=>{})},10*60*1000)}
@@ -5909,7 +5926,7 @@ function sheetsBind(){
 
 /* ---------- 라우터 ---------- */
 const V={staff:[staffView,staffBind],acct:[SRV?acctViewS:acctView,SRV?acctBindS:acctBind],home:[homeView,homeBind],board:[boardView,boardBind],leave:[leaveView,leaveBind],draft:[draftView,draftBind],official:[offView,offBind],memo:[memoView,memoBind],roadbook:[rbView,rbBind],manual:[manView,manBind],vol:[volView,volBind],kiosk:[kioskView,kioskBind],appr:[apprView,apprBind],docledger:[docLedgerView,docLedgerBind],mkt:[mktView,mktBind],sheets:[sheetsView,sheetsBind]};
-function route(){try{if(!ME){if(typeof srvBooting!=='undefined'&&srvBooting){$('#side').innerHTML=brandHtml();$('#main').innerHTML='<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><b>불러오는 중…</b><p class="small" style="margin-bottom:0">로그인 정보를 확인하고 있습니다.</p></div>';return}renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if(isKioskOnly(ME)){r='kiosk'}else if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=(isKioskOnly(ME)?'':groupBar(CUR))+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p><div class="row" style="margin-top:10px"><button class="btn pri sm" onclick="_gwResetAndReload()">캐시 초기화 후 다시 열기</button></div></section>`;}}catch(err){console.error('fatal route error:',err);_showBootError(err);}}
+function route(){try{try{document.body.classList.toggle('kiosk-mode',!!(ME&&isKioskOnly(ME)))}catch(e){}if(!ME){if(typeof srvBooting!=='undefined'&&srvBooting){$('#side').innerHTML=brandHtml();$('#main').innerHTML='<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><b>불러오는 중…</b><p class="small" style="margin-bottom:0">로그인 정보를 확인하고 있습니다.</p></div>';return}renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if(isKioskOnly(ME)){r='kiosk'}else if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=(isKioskOnly(ME)?'':groupBar(CUR))+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p><div class="row" style="margin-top:10px"><button class="btn pri sm" onclick="_gwResetAndReload()">캐시 초기화 후 다시 열기</button></div></section>`;}}catch(err){console.error('fatal route error:',err);_showBootError(err);}}
 addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
 try{loadMe();route();boardInit();}catch(err){console.error('boot error:',err);_showBootError(err);}
 </script>
