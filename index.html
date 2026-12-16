@@ -62,6 +62,7 @@ a{color:var(--accent)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="shortcut icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#005bac"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"></head>
 <body>
 <style>
@@ -640,10 +641,33 @@ const sinfoOf=a=>(SINFO&&(SINFO[a.id]||SINFO[a.n]))||null;
 function staffDetailModal(id){
   const a=ACCTS.find(x=>x.id===id);if(!a)return;
   const info=sinfoOf(a)||{};
-  const gFields=[['사내 내선',info.ext||info['내선']],['이메일',info.email||info['이메일']],['입사일',info.joinDate||info['입사일']||(a.y?a.y+'년':'')],['비고',info.memo||info['비고']]].filter(([,v])=>v);
-  const pFields=[['전화번호',info.phone||info['전화번호']||info['연락처']],['주소',info.address||info['주소']],['비상연락처',info.emergency||info['비상연락처']],['생년월일',info.birth||info['생년월일']]].filter(([,v])=>v);
+  const gFields=[
+    ['사번',info.empNo||info['사번']],['세부업무',info.dutyDetail||info['세부업무']],['직위',info.pos||info['직위']],
+    ['정규직 구분',info.empType||info['정규직 구분']],['근무시간',info.workTime||info['근무시간']],['일근무시간',info.dailyHours||info['일근무시간']],
+    ['사내 내선',info.ext||info['내선']],['이메일',info.email||info['이메일']],
+    ['입사일',info.joinDate||info['입사일']||(a.y?a.y+'년':'')],['근로계약일',info.contractDate||info['근로계약일']],
+    ['국가자격증',info.cert||info['국가자격증']],['보조공학기기',info.assistPeriod||info['보조공학기기 기간']],['비고',info.memo||info['비고']]
+  ].filter(([,v])=>v);
+  const emList=[info.emergency||info['비상연락처'],info.em1,info.em2,info.em3].filter(Boolean);
+  const emStr=[...new Set(emList)].join(' / ');
+  const pFields=[
+    ['전화번호',info.phone||info['전화번호']||info['연락처']||info['본인연락처']],['비상연락처',emStr],
+    ['주소',info.address||info['주소']||info['새주소']],['생년월일',info.birth||info['생년월일']],
+    ['성별',info.gender||info['성별']],['혈액형',info.blood||info['혈액형']],
+    ['최종학력',info.edu||info['최종학력']],['특수교육졸업자',info.specEdu||info['특수교육졸업자']]
+  ].filter(([,v])=>v);
   const sObj=(info.sensitive&&typeof info.sensitive==='object')?info.sensitive:{};
-  const sFields=[['주민등록번호',info.rrn||info['주민등록번호']||sObj.rrn||sObj['주민등록번호']],['계좌번호',info.bank||info['계좌번호']||sObj.bank||sObj['계좌번호']],['장애유형·등급',info.disability||info['장애유형']||sObj.disability||sObj['장애유형']],['급여·수당',info.salary||info['급여']||sObj.salary||sObj['급여']],...Object.entries(sObj).filter(([k])=>!['rrn','주민등록번호','bank','계좌번호','disability','장애유형','salary','급여'].includes(k))].filter(([,v])=>v);
+  const sSkip=['rrn','주민등록번호','bank','계좌번호','disability','장애유형','disGrade','장애등급','disLevel','경증/중증','disRegDate','장애등록일','recipient','수급자여부','noGuardian','보호자 부재','salary','급여'];
+  const sFields=[
+    ['주민등록번호',info.rrn||info['주민등록번호']||sObj.rrn||sObj['주민등록번호']],
+    ['계좌번호',info.bank||info['계좌번호']||sObj.bank||sObj['계좌번호']],
+    ['장애유형',info.disability||info['장애유형']||sObj.disability||sObj['장애유형']],
+    ['장애등급',sObj.disGrade||info.disGrade||''],['경증/중증',sObj.disLevel||info.disLevel||''],
+    ['장애등록일',sObj.disRegDate||info.disRegDate||''],
+    ['수급자여부',sObj.recipient||info.recipient||''],['보호자 부재',sObj.noGuardian||info.noGuardian||''],
+    ['급여·수당',info.salary||info['급여']||sObj.salary||sObj['급여']],
+    ...Object.entries(sObj).filter(([k])=>!sSkip.includes(k))
+  ].filter(([,v])=>v);
   const canSens=canSee('sinfo_sens');
   const kvTbl=arr=>arr.length?`<table><tbody>${arr.map(([k,v])=>`<tr><th style="width:120px">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`:'<p class="small" style="margin:4px 0">등록된 정보가 없습니다.</p>';
   let unlockedP=false,unlockedS=false;
@@ -698,24 +722,121 @@ function staffAuditModal(){
    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" id="sac">닫기</button></div>`);
   m.querySelector('#sac').onclick=()=>m.close();
 }
+function _xlVal(v){
+  if(v===null||v===undefined)return '';
+  if(v instanceof Date&&!isNaN(v.getTime())){
+    const y=v.getFullYear(),m=String(v.getMonth()+1).padStart(2,'0'),d=String(v.getDate()).padStart(2,'0');
+    return (y>=1905&&y<=2100)?`${y}-${m}-${d}`:'';
+  }
+  const s=String(v).trim();
+  if(!s||/^#(VALUE|REF|NAME|DIV\/0|N\/A|NUM)!/.test(s))return '';
+  return s;
+}
+function _xlTime(v){
+  if(v instanceof Date&&!isNaN(v.getTime())){
+    return String(v.getHours()).padStart(2,'0')+':'+String(v.getMinutes()).padStart(2,'0');
+  }
+  if(typeof v==='number'&&v>=0&&v<1){
+    const mins=Math.round(v*1440),hh=Math.floor(mins/60)%24,mm=mins%60;
+    return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+  }
+  return _xlVal(v);
+}
+function _xlHeaderRow(rows,key){
+  for(let i=0;i<Math.min(rows.length,10);i++){
+    if((rows[i]||[]).some(c=>String(c||'').trim()===key))return i;
+  }
+  return -1;
+}
+function _xlGet(row,hdrs,names){
+  for(const nm of names){
+    for(let i=0;i<hdrs.length;i++){
+      if(hdrs[i]===nm){const v=_xlVal(row[i]);if(v)return v}
+    }
+  }
+  return '';
+}
 function staffInfoSampleDownload(){
-  const sample={};
-  ACCTS.filter(a=>!a.off).forEach(a=>{sample[a.n]={phone:'',address:'',emergency:'',email:'',ext:'',joinDate:a.y?a.y+'-01-01':'',memo:'',sensitive:{rrn:'',bank:'',disability:'',salary:''}}});
-  const u=URL.createObjectURL(new Blob([JSON.stringify(sample,null,2)],{type:'application/json'})),el=document.createElement('a');
-  el.href=u;el.download='직원상세정보_양식_'+TODAY_S+'.json';el.click();URL.revokeObjectURL(u);
+  if(!window.XLSX){toast('엑셀 도구를 불러오는 중입니다. 잠시 후 다시 눌러주세요');return}
+  const canSens=canSee('sinfo_sens');
+  const hdr=['연번','구분','소속','직급','이름','성별','수급자여부','보호자 부재','장애유형','장애등급','경증/중증','장애등록일','생년월일','주민등록번호','세부업무','보조공학기기 기간','특수교육졸업자','최종학력','혈액형','사번','본인연락처','기타연락처1(관계)','기타연락처2(관계)','기타연락처3(관계)','새주소','이메일','내선','근무시간','일근무시간','입사연도','입사일','근로계약일','국가자격증','정규직 구분','직위','계좌번호','급여','비고'];
+  const rows=[hdr];
+  ACCTS.filter(a=>!a.off).forEach((a,idx)=>{
+    const info=sinfoOf(a)||{},s=(info.sensitive&&typeof info.sensitive==='object')?info.sensitive:{};
+    rows.push([
+      idx+1,CAT[a.cat]||a.cat,a.t,a.rk,a.n,
+      info.gender||'',canSens?(s.recipient||''):'',canSens?(s.noGuardian||''):'',
+      canSens?(s.disability||info.disability||''):'',canSens?(s.disGrade||''):'',canSens?(s.disLevel||''):'',canSens?(s.disRegDate||''):'',
+      info.birth||'',canSens?(s.rrn||info.rrn||''):'',
+      info.dutyDetail||a.duty||'',info.assistPeriod||'',info.specEdu||'',info.edu||'',info.blood||'',
+      info.empNo||'',info.phone||'',info.em1||info.emergency||'',info.em2||'',info.em3||'',
+      info.address||'',info.email||'',info.ext||'',info.workTime||'',info.dailyHours||'',
+      a.y||'',info.joinDate||'',info.contractDate||'',info.cert||'',info.empType||'',info.pos||'',
+      canSens?(s.bank||info.bank||''):'',canSens?(s.salary||info.salary||''):'',info.memo||''
+    ]);
+  });
+  const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb,ws,'전직원');
+  XLSX.writeFile(wb,'직원상세정보_'+TODAY_S+'.xlsx');
+  if(!Array.isArray(SAUDIT))SAUDIT=[];
+  SAUDIT.unshift({at:NOW(),by:ME.n,byId:ME.id,target:'전체 직원',targetId:'*',tier:canSens?'완전 민감정보':'개인정보',reason:'엑셀 일괄 다운로드'});
+  SAUDIT=SAUDIT.slice(0,500);saveSAudit();
+  toast('직원 상세정보 엑셀을 다운로드했습니다');
 }
 function staffInfoUploadFile(file){
+  const isJson=/\.json$/i.test(file.name||'');
+  if(isJson){
+    const r=new FileReader();
+    r.onload=()=>{
+      let o;try{o=JSON.parse(String(r.result||''))}catch(e){toast('올바른 JSON 파일이 아닙니다');return}
+      if(!o||typeof o!=='object'||Array.isArray(o)){toast('직원 이름을 키로 하는 JSON 객체 형식이어야 합니다');return}
+      const keys=Object.keys(o);if(!keys.length){toast('등록할 데이터가 없습니다');return}
+      if(!confirm(keys.length+'명의 직원 상세·민감정보를 서버에 반영합니다. 계속할까요?'))return;
+      SINFO=Object.assign({},SINFO||{},o);saveSInfo();
+      toast(keys.length+'명의 직원 상세정보를 저장했습니다');route();
+    };
+    r.readAsText(file);return;
+  }
+  if(!window.XLSX){toast('엑셀 도구를 불러오지 못했습니다. 새로고침 후 다시 시도하세요');return}
   const r=new FileReader();
   r.onload=()=>{
-    let o;try{o=JSON.parse(String(r.result||''))}catch(e){toast('올바른 JSON 파일이 아닙니다');return}
-    if(!o||typeof o!=='object'||Array.isArray(o)){toast('직원 이름을 키로 하는 JSON 객체 형식이어야 합니다');return}
-    const keys=Object.keys(o);
-    if(!keys.length){toast('등록할 데이터가 없습니다');return}
-    if(!confirm(keys.length+'명의 직원 상세·민감정보를 서버에 반영합니다. 계속할까요?'))return;
-    SINFO=Object.assign({},SINFO||{},o);saveSInfo();
-    toast(keys.length+'명의 직원 상세정보를 저장했습니다');route();
+    let wb;try{wb=XLSX.read(new Uint8Array(r.result),{type:'array',cellDates:true})}catch(e){toast('엑셀 파일을 읽을 수 없습니다');return}
+    const sname=wb.SheetNames.includes('전직원')?'전직원':(wb.SheetNames.includes('직원상세정보')?'직원상세정보':wb.SheetNames[0]);
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sname],{header:1,raw:true,defval:''});
+    const hi=_xlHeaderRow(rows,'이름');
+    if(hi<0){toast('시트에서 "이름" 머리글을 찾을 수 없습니다');return}
+    const hdrs=rows[hi].map(h=>String(h||'').replace(/\s+/g,' ').trim());
+    const out={};let cnt=0;
+    for(let i=hi+1;i<rows.length;i++){
+      const row=rows[i]||[],nm=_xlGet(row,hdrs,['이름']);
+      if(!nm||nm.startsWith('[예시]'))continue;
+      const g=(...ns)=>_xlGet(row,hdrs,ns);
+      const item={},sens={};
+      const put=(obj,k,v)=>{if(v)obj[k]=v};
+      put(item,'empNo',g('사번'));put(item,'dutyDetail',g('세부업무'));put(item,'pos',g('직위'));
+      put(item,'empType',g('정규직 구분'));put(item,'workTime',g('근무시간'));put(item,'dailyHours',g('일근무시간','근무시간(하루)'));
+      put(item,'ext',g('내선','사내 내선'));put(item,'email',g('이메일'));
+      put(item,'joinDate',g('입사일'));put(item,'contractDate',g('근로계약일'));
+      put(item,'cert',g('국가자격증'));put(item,'assistPeriod',g('보조공학기기 기간'));put(item,'memo',g('비고'));
+      put(item,'phone',g('본인연락처','전화번호','연락처'));put(item,'address',g('새주소','주소'));
+      const e1=g('기타연락처1(관계)','비상연락처'),e2=g('기타연락처2(관계)'),e3=g('기타연락처3(관계)');
+      put(item,'em1',e1);put(item,'em2',e2);put(item,'em3',e3);
+      put(item,'emergency',[e1,e2,e3].filter(Boolean).join(' / '));
+      put(item,'birth',g('생년월일'));put(item,'gender',g('성별'));put(item,'blood',g('혈액형'));
+      put(item,'edu',g('최종학력'));put(item,'specEdu',g('특수교육졸업자'));
+      put(sens,'rrn',g('주민등록번호','주민번호'));put(sens,'bank',g('계좌번호'));
+      put(sens,'disability',g('장애유형'));put(sens,'disGrade',g('장애등급'));put(sens,'disLevel',g('경증/중증'));
+      put(sens,'disRegDate',g('장애등록일'));put(sens,'recipient',g('수급자여부'));put(sens,'noGuardian',g('보호자 부재'));
+      put(sens,'salary',g('급여','급여·수당'));
+      if(Object.keys(sens).length)item.sensitive=sens;
+      if(Object.keys(item).length){out[nm]=Object.assign({},(SINFO&&SINFO[nm])||{},item);if(sens&&Object.keys(sens).length)out[nm].sensitive=Object.assign({},((SINFO&&SINFO[nm]&&SINFO[nm].sensitive)||{}),sens);cnt++}
+    }
+    if(!cnt){toast('불러올 직원 상세정보가 없습니다');return}
+    if(!confirm(`${sname} 시트에서 ${cnt}명의 직원 상세·민감정보를 불러와 서버에 반영합니다. 계속할까요?`))return;
+    SINFO=Object.assign({},SINFO||{},out);saveSInfo();
+    toast(cnt+'명의 직원 상세정보를 엑셀에서 반영했습니다');route();
   };
-  r.readAsText(file);
+  r.readAsArrayBuffer(file);
 }
 function staffCards(){
   const act=ACCTS.filter(a=>!a.off);
@@ -727,7 +848,7 @@ function staffCards(){
 function staffView(){
   const act=ACCTS.filter(a=>!a.off),c=t=>act.filter(a=>a.t===t).length;
   return `<div class="page-h"><div><h1>직원 명단</h1><p>전체 ${act.length}명을 팀별로 봅니다. <b>이름을 클릭하면 상세 정보</b>를 볼 수 있으며, 민감정보는 사유를 기록한 뒤 열람합니다.</p></div>
-  ${isAdm()?`<div class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">상세정보 JSON 올리기<input type="file" id="siup" accept="application/json,.json" style="display:none"></label><button class="btn sm" id="sidl">양식 JSON 받기</button><button class="btn sm" id="sial">열람 기록</button><a class="btn sm" href="#acct">계정 관리</a></div>`:''}</div>
+  ${isAdm()?`<div class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="siup" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="sidl">엑셀(.xlsx) 받기</button><button class="btn sm" id="sial">열람 기록</button><a class="btn sm" href="#acct">계정 관리</a></div>`:''}</div>
   <div class="tabs" id="stt">${['전체',...TEAMS].map(t=>`<button class="tab" data-t="${t}" aria-selected="${t===sTeam}">${t} ${t==='전체'?act.length:c(t)}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><label class="f" style="flex:1 1 220px">이름·직급·직책 검색<input class="in" id="sq" value="${esc(sQ)}" placeholder="예: 팀장, 사무국장, 이름"></label></div>
   <div id="sres">${staffCards()}</div>`;
@@ -1732,7 +1853,7 @@ function volView(){
   if(!full)vTab='audit';else if(vTab==='audit'&&!canSee('volaudit'))vTab='apps';
   const tabs=VT.filter(t=>full?(t[0]!=='audit'||canSee('volaudit')):t[0]==='audit');
   const open=VOL.logs.filter(l=>!l.end&&l.date===TODAY_S).length;
-  return `<div class="page-h"><div><h1>자원봉사 관리</h1><p>${full?'신청 확인과 안내, 봉사자·활동 기록, 신청 캘린더를 한곳에서 관리합니다.':'누가 봉사자의 개인정보를 언제, 어떤 사유로 열람했는지 확인합니다.'} <span class="sample">가짜 샘플 데이터 · 실제 봉사자 정보를 입력하지 마세요</span></p></div>${full?`<div class="row"><span class="pill ok">지금 봉사 중 ${open}명</span><a class="btn" href="#kiosk">태블릿 화면 열어 보기</a></div>`:''}</div>
+  return `<div class="page-h"><div><h1>자원봉사 관리</h1><p>${full?'신청 확인과 안내, 봉사자·활동 기록, 신청 캘린더를 한곳에서 관리합니다.':'누가 봉사자의 개인정보를 언제, 어떤 사유로 열람했는지 확인합니다.'} <span class="sample">가짜 샘플 데이터 · 실제 봉사자 정보를 입력하지 마세요</span></p></div>${full?`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill ok">지금 봉사 중 ${open}명</span><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="volxup" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="volxdl">엑셀(.xlsx) 받기</button><a class="btn sm" href="#kiosk">태블릿 화면</a></div>`:''}</div>
   <section class="card" style="margin-bottom:14px;background:var(--info-soft);border-color:transparent"><div class="small" style="color:var(--ink)"><b>개인정보 보호:</b> 전화번호·생년월일·서명은 가려져 있습니다. 눌러서 보려면 사유를 적어야 하고, 누가 언제 무엇을 왜 봤는지 기록됩니다(60초 뒤 다시 가려집니다). 지금은 이 브라우저 안의 샘플 화면이며, 실제 봉사자 정보는 서버를 연결한 뒤에만 넣습니다.</div></section>
   <div class="tabs" id="vtb">${tabs.map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===vTab}">${t[1]}</button>`).join('')}</div>
   <div id="vw">${vBody()}</div>`;
@@ -1749,7 +1870,7 @@ function vApps(){
 function vPeople(){
   const q=vPQ.trim(),L=VOL.people.filter(p=>!q||p.name.includes(q));
   const stat=pid=>{const l=VOL.logs.filter(x=>x.pid===pid&&x.end);return [l.length,l.reduce((s,x)=>s+minsBetween(x.start,x.end),0)]};
-  return `<section class="card"><div class="row" style="margin-bottom:10px"><label class="f" style="flex:1 1 200px">이름 검색<input class="in" id="vpq" value="${esc(vPQ)}"></label></div><div class="tbl-wrap"><table><thead><tr><th>고유 ID</th><th>이름</th><th>전화번호</th><th>생년월일</th><th>이메일</th><th>소속</th><th>사이트 · ID</th><th>활동</th></tr></thead><tbody>${L.map(p=>{const[n,m]=stat(p.pid);return `<tr><td class="small">${p.pid}</td><td><b>${esc(p.name)}</b></td><td>${pii('phone',p.pid,p.name)}</td><td>${pii('birth',p.pid,p.name)}</td><td>${pii('email',p.pid,p.name)}</td><td>${esc(p.org||'-')}</td><td>${esc(p.site||'-')}${p.siteId?' · '+esc(p.siteId):''}</td><td>${n}회 · ${fmtMin(m)}</td></tr>`}).join('')||'<tr><td colspan="8" class="small">봉사자가 없습니다.</td></tr>'}</tbody></table></div><p class="small">봉사자는 태블릿에서 처음 방문 등록을 하면 여기에 자동으로 생깁니다.</p></section>`;
+  return `<section class="card"><div class="row" style="margin-bottom:10px"><label class="f" style="flex:1 1 200px">이름 검색<input class="in" id="vpq" value="${esc(vPQ)}"></label></div><div class="tbl-wrap"><table><thead><tr><th>고유 ID</th><th>등록일</th><th>이름</th><th>전화번호</th><th>생년월일</th><th>이메일</th><th>소속</th><th>사이트 · ID</th><th>활동</th></tr></thead><tbody>${L.map(p=>{const[n,m]=stat(p.pid);return `<tr><td class="small">${p.pid}</td><td class="small">${esc(p.regDate||'-')}</td><td><b>${esc(p.name)}</b></td><td>${pii('phone',p.pid,p.name)}</td><td>${pii('birth',p.pid,p.name)}</td><td>${pii('email',p.pid,p.name)}</td><td>${esc(p.org||'-')}</td><td>${esc(p.site||'-')}${p.siteId?' · '+esc(p.siteId):''}</td><td>${n}회 · ${fmtMin(m)}</td></tr>`}).join('')||'<tr><td colspan="9" class="small">봉사자가 없습니다.</td></tr>'}</tbody></table></div><p class="small">봉사자는 태블릿에서 처음 방문 등록을 하면 여기에 자동으로 생깁니다.</p></section>`;
 }
 function vLogs(){
   const L=VOL.logs.filter(l=>l.date.slice(0,7)===vLMonth).sort((a,b)=>(b.date+b.start).localeCompare(a.date+a.start));
@@ -1798,8 +1919,91 @@ function importModal(){
     if(!r.ok.length){toast(r.bad.length?'읽을 수 있는 줄이 없습니다 ('+r.bad.length+'줄 확인)':'붙여넣은 내용이 없습니다');return}
     r.ok.forEach(a=>VOL.apps.push(a));volChanged();m.close();toast(r.ok.length+'건 추가'+(r.bad.length?' · '+r.bad.join(', ')+'번째 줄은 건너뜀':''));route()};
 }
+
+function volExcelDownload(){
+  if(!window.XLSX){toast('엑셀 도구를 불러오는 중입니다. 잠시 후 다시 눌러주세요');return}
+  const wb=XLSX.utils.book_new();
+  const pRows=[['봉사자 고유 ID','날짜','이름','생년월일','전화번호','소속','VMS/1365/해당없음','VMS/1365 ID','주요 봉사활동 내용','시작시각','종료시각','개인정보 수집 동의 서명','이메일','사이트 등록여부']];
+  (VOL.people||[]).forEach(p=>{
+    pRows.push([p.pid||'',p.regDate||'',p.name||'',p.birth||'',fmtPhone(p.phone||''),p.org||'',p.site||'',p.siteId||'',p.mainWork||'',p.startTime||'',p.endTime||'',p.consent||'',p.email||'',p.siteReg||'']);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(pRows),'등록봉사자명단');
+  const lRows=[['사이트 등록여부','봉사 건별 ID','날짜','이름','봉사자 고유 ID','주민번호 앞6자리','전화번호','소속','VMS/1365','VMS/1365 ID','주요 봉사활동 내용','활동 시작시각','종료시각','봉사활동 만족도','만족 혹은 불만족 사유','서명','담당자 서명','이메일']];
+  (VOL.logs||[]).forEach(l=>{
+    const p=personOf(l.pid);
+    lRows.push([l.siteReg||'',l.id||'',l.date||'',p.name||'',l.pid||'',p.birth||'',fmtPhone(p.phone||''),p.org||'',p.site||'',p.siteId||'',(l.places||[]).join(', '),l.start||'',l.end||'',l.sat||'',l.satReason||'',l.sign?'서명됨':'',l.msign?'서명됨':'',p.email||'']);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(lRows),'자원봉사 활동 기록대장');
+  const aRows=[['완료여부','이름','봉사희망일','시작','종료','총시간','배치 활동','전화번호','생년월일','사이트','정기','안내문자','문자발송일','비고']];
+  (VOL.apps||[]).forEach(a=>{
+    const tot=(a.from&&a.to)?fmtMin(minsBetween(a.from,a.to)):'';
+    aRows.push([a.status||'신청',a.name||'',a.date||'',a.from||'',a.to||'',tot,a.place||'',fmtPhone(a.phone||''),a.birth||'',a.site||'',a.regular?'예':'',a.tpl?tplName(a.tpl):'',a.sentAt||'',a.note||'']);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aRows),'봉사신청_가져오기');
+  XLSX.writeFile(wb,'굿윌사무실_봉사자_'+TODAY_S+'.xlsx');
+  toast('봉사자 명단·활동기록·신청현황 엑셀을 다운로드했습니다');
+}
+function volExcelUpload(file){
+  if(!window.XLSX){toast('엑셀 도구를 불러오지 못했습니다. 새로고침 후 다시 시도하세요');return}
+  const r=new FileReader();
+  r.onload=()=>{
+    let wb;try{wb=XLSX.read(new Uint8Array(r.result),{type:'array',cellDates:true})}catch(e){toast('엑셀 파일을 읽을 수 없습니다');return}
+    let addP=0,addL=0,addA=0;
+    const findP=(pid,nm,ph)=>VOL.people.find(x=>(pid&&x.pid===pid)||(nm&&x.name===nm&&(!ph||dig(x.phone)===dig(ph))));
+    wb.SheetNames.forEach(sn=>{
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});
+      const hi=_xlHeaderRow(rows,'이름');if(hi<0)return;
+      const hdrs=rows[hi].map(h=>String(h||'').replace(/\s+/g,' ').trim());
+      const g=(row,...ns)=>_xlGet(row,hdrs,ns);
+      const gt=(row,...ns)=>{for(const nm of ns){for(let i=0;i<hdrs.length;i++){if(hdrs[i]===nm){const v=_xlTime(row[i]);if(v)return v}}}return ''};
+      if(sn.includes('등록봉사자')||hdrs.includes('개인정보 수집 동의 서명')||hdrs.includes('VMS/1365/해당없음')){
+        for(let i=hi+1;i<rows.length;i++){
+          const row=rows[i]||[],nm=g(row,'이름');if(!nm||nm.startsWith('[예시]'))continue;
+          const pid=g(row,'봉사자 고유 ID','고유 ID')||hex8(),ph=dig(g(row,'전화번호'));
+          const rec={pid,regDate:g(row,'날짜','등록일'),name:nm,birth:g(row,'생년월일','주민번호 앞6자리'),phone:ph,org:g(row,'소속'),site:g(row,'VMS/1365/해당없음','VMS/1365','사이트'),siteId:g(row,'VMS/1365 ID','사이트ID'),mainWork:g(row,'주요 봉사활동 내용'),startTime:gt(row,'시작시각'),endTime:gt(row,'종료시각'),consent:g(row,'개인정보 수집 동의 서명'),email:g(row,'이메일'),siteReg:g(row,'사이트 등록여부')};
+          const ex=findP(g(row,'봉사자 고유 ID','고유 ID'),nm,ph);
+          if(ex)Object.assign(ex,Object.fromEntries(Object.entries(rec).filter(([,v])=>v!=='')));
+          else VOL.people.push(rec);
+          addP++;
+        }
+      }else if(sn.includes('활동')||hdrs.includes('봉사 건별 ID')||hdrs.includes('활동 시작시각')){
+        for(let i=hi+1;i<rows.length;i++){
+          const row=rows[i]||[],nm=g(row,'이름'),dt=g(row,'날짜');if(!nm||nm.startsWith('[예시]')||!dt)continue;
+          const ph=dig(g(row,'전화번호')),rawPid=g(row,'봉사자 고유 ID','고유 ID');
+          let p=findP(rawPid,nm,ph);
+          if(!p){p={pid:rawPid||hex8(),regDate:dt,name:nm,birth:g(row,'주민번호 앞6자리','생년월일'),phone:ph,org:g(row,'소속'),site:g(row,'VMS/1365','사이트'),siteId:g(row,'VMS/1365 ID','사이트ID'),email:g(row,'이메일')};VOL.people.push(p)}
+          const lid=g(row,'봉사 건별 ID')||hex8(),st=gt(row,'활동 시작시각','시작시각'),en=gt(row,'종료시각');
+          const pl=g(row,'주요 봉사활동 내용').split(/[,/]/).map(s=>s.trim()).filter(Boolean);
+          const rec={id:lid,pid:p.pid,date:dt,start:st,end:en,places:pl,sign:g(row,'서명')?SIGN_SAMPLE:'',msign:g(row,'담당자 서명')?SIGN_SAMPLE:'',siteReg:g(row,'사이트 등록여부'),sat:g(row,'봉사활동 만족도'),satReason:g(row,'만족 혹은 불만족 사유')};
+          const ex=VOL.logs.find(x=>x.id===lid||(x.pid===p.pid&&x.date===dt&&x.start===st));
+          if(ex)Object.assign(ex,rec);else VOL.logs.push(rec);
+          addL++;
+        }
+      }else if(sn.includes('신청')||hdrs.includes('봉사희망일')||hdrs.includes('희망일')){
+        for(let i=hi+1;i<rows.length;i++){
+          const row=rows[i]||[],nm=g(row,'이름'),dt=g(row,'봉사희망일','희망일');if(!nm||nm.startsWith('[예시]')||!dt)continue;
+          const ph=dig(g(row,'전화번호')),stRaw=g(row,'완료여부','상태');
+          const status=STS.includes(stRaw)?stRaw:(stRaw==='완료'||stRaw==='O'||stRaw==='예'?'완료':'신청');
+          const regRaw=g(row,'정기');const regular=/^(예|O|o|1|정기|true)$/i.test(regRaw)?1:0;
+          const rec={id:hex8(),name:nm,phone:ph,birth:g(row,'생년월일'),date:dt,from:gt(row,'시작'),to:gt(row,'종료'),branch:g(row,'지점')||'송파',site:g(row,'사이트')||'1365',regular,place:g(row,'배치 활동'),note:g(row,'비고'),status,tpl:'',sentAt:g(row,'문자발송일')};
+          const ex=VOL.apps.find(x=>x.name===nm&&x.date===dt&&(!ph||dig(x.phone)===ph));
+          if(ex)Object.assign(ex,rec,{id:ex.id});else VOL.apps.push(rec);
+          addA++;
+        }
+      }
+    });
+    if(!addP&&!addL&&!addA){toast('불러올 봉사자 데이터가 없습니다 (시트 이름과 머리글을 확인하세요)');return}
+    volChanged();
+    const parts=[];if(addP)parts.push('등록봉사자 '+addP+'명');if(addL)parts.push('활동기록 '+addL+'건');if(addA)parts.push('봉사신청 '+addA+'건');
+    toast(parts.join(' · ')+'을 엑셀에서 반영했습니다');route();
+  };
+  r.readAsArrayBuffer(file);
+}
+
 function volBind0(){
   document.querySelectorAll('#vtb .tab').forEach(b=>b.onclick=()=>{vTab=b.dataset.t;route()});
+  const vxup=$('#volxup');if(vxup)vxup.onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)volExcelUpload(f)};
+  const vxdl=$('#volxdl');if(vxdl)vxdl.onclick=volExcelDownload;
   const w=$('#vw');if(!w)return;
   w.onclick=e=>{
     const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
