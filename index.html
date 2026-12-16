@@ -60,9 +60,9 @@ a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="shortcut icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#005bac"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"></head>
 <body>
 <style>
@@ -433,6 +433,11 @@ let CUR='home';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('gw_'+k);if(v==null)return d;const p=JSON.parse(v);return p==null?d:p}catch(e){return d}},set(k,v){try{localStorage.setItem('gw_'+k,JSON.stringify(v))}catch(e){}}};
+const _asArr=(v,fb=[])=>{if(Array.isArray(v))return v;if(typeof v==='string'){try{const p=JSON.parse(v);if(Array.isArray(p))return p}catch(e){}}return fb};
+const _asObj=(v,fb={})=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'){try{const p=JSON.parse(v);if(p&&typeof p==='object'&&!Array.isArray(p))return p}catch(e){}}return fb};
+function _gwResetAndReload(){try{Object.keys(localStorage).forEach(k=>{if(k.startsWith('gw_'))localStorage.removeItem(k)})}catch(e){}try{sessionStorage.clear()}catch(e){}const done=()=>location.reload();try{const p=[];if('caches' in window)p.push(caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))));if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)p.push(navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))));Promise.all(p).finally(done)}catch(e){done()}}
+function _showBootError(err){try{const s=$('#side'),m=$('#main');if(s&&!s.innerHTML)s.innerHTML='<div class="brand"><b class="ttl"><small>내손안의</small>굿윌 사무실</b><span>밀알송파점</span></div>';if(m){m.innerHTML='<section class="card" style="max-width:460px;margin:40px auto"><h2>화면을 불러오는 중 문제가 발생했습니다</h2><p class="small">이 기기에 남아 있던 이전 버전 임시 데이터 또는 캐시가 충돌했을 수 있습니다. 아래 버튼을 누르면 임시 캐시만 정리하고 다시 로그인합니다(서버 데이터는 안전합니다).</p><p class="small" style="color:var(--bad);word-break:break-all">'+esc(String(err&&err.message||err||'알 수 없는 오류'))+'</p><div class="row" style="margin-top:12px"><button class="btn pri" id="_gw_rst">캐시·임시 데이터 초기화 후 다시 열기</button></div></section>';const b=$('#_gw_rst');if(b)b.onclick=_gwResetAndReload}}catch(e){}}
+window.addEventListener('error',e=>{try{const m=$('#main');if(m&&!m.innerHTML.trim())_showBootError(e.error||e.message)}catch(_){}});
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2000)}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('복사했습니다')}catch(e){toast('복사하지 못했습니다. 미리보기를 직접 선택해 복사하세요')}}
 async function copyHTML(html,text){try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);toast('표 서식으로 복사했습니다')}catch(e){copy(text)}}
@@ -466,7 +471,7 @@ const DEF_ACCTS=[
  ['윤하람',2024,'영업팀','매니저','geun','',0],['배이현',2022,'영업팀','직원','jang','',0],['송하준',2024,'영업팀','직원','jong','',0],['노지후',2025,'영업팀','직원','jong','',0],
  ['장이든',2024,'기증전략팀','팀장','geun','',0],['임소율',2025,'기증전략팀','담당','jong','',0],['류서아',2023,'물류팀','대리','geun','',0],['문지안',2026,'물류팀','직원','jang','',0]
 ].map((a,i)=>({id:'a'+String(i+1).padStart(2,'0'),n:a[0],y:a[1],t:a[2],rk:a[3],cat:a[4],duty:a[5],adm:a[6],off:0,pin:'',uid:'gw'+String(i+1).padStart(2,'0'),tmp:''}));
-let ACCTS=store.get('accts',null)||DEF_ACCTS, ALOG=store.get('alog',[]), STAFF=[], SALES=[];
+let ACCTS=_asArr(store.get('accts',null),DEF_ACCTS), ALOG=_asArr(store.get('alog',[]),[]), STAFF=[], SALES=[];
 function rebuildStaff(){STAFF=ACCTS.filter(a=>!a.off);SALES=STAFF.filter(s=>s.t==='영업팀').map(s=>s.n)}
 rebuildStaff();
 const saveAccts=()=>{store.set('accts',ACCTS);rebuildStaff()};
@@ -479,8 +484,8 @@ const isHr=()=>hasPerm(ME,'hr');
 const isVolMgr=()=>hasPerm(ME,'vol');
 const canAcct=()=>isAdm();
 const FEAT={deadlines:{label:'다가오는 제출 기한',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||['재활행정팀','기증전략팀'].includes(a.t),ruleText:'원장 · 사무국장 · 재활행정팀 · 기증전략팀'}};
-let FG=store.get('fgrants',{deadlines:[]});
-const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;const d=(FG&&FG['!'+f])||[];if(d.includes(a.id))return false;const g=(FG&&FG[f])||[];if(g.includes(a.id))return true;return !!FEAT[f].rule(a)};
+let FG=_asObj(store.get('fgrants',{deadlines:[]}),{deadlines:[]});
+const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;const d=Array.isArray(FG&&FG['!'+f])?FG['!'+f]:[];if(d.includes(a.id))return false;const g=Array.isArray(FG&&FG[f])?FG[f]:[];if(g.includes(a.id))return true;return !!FEAT[f].rule(a)};
 const canSee=f=>hasPerm(ME,f);
 const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n,'ko');
 const rankLabel=a=>{const rk=a.rk||'',ct=CATSHORT[a.cat];if(!ct)return esc(rk);if(!rk||rk===ct)return '<span class="ctag c-'+a.cat+'" style="margin-left:0">'+ct+'</span>';return esc(rk)+'<span class="ctag c-'+a.cat+'">'+ct+'</span>'};
@@ -515,16 +520,17 @@ const nextWD=s=>{let d=s;while(dow(d)===0||dow(d)===6)d=addD(d,1);return d};
 const nextCad=(k,s)=>k==='sat'?satOn(s):nextWD(s);
 
 /* ---------- 상태 ---------- */
-let leave=store.get('leave',DEF_LEAVE), uses=store.get('uses',[]), rot=(store.get('rotv',0)===(CLEAN?3:0)?store.get('rot',null):null)||defaultRot();if(CLEAN)store.set('rotv',3);
-let man=store.get('man',DEF_MAN), rb=store.get('rbUrl',''), mTab=store.get('mTab','');
-let DUTIES=store.get('duties',null), GRANTS=store.get('grants',[]);
-if(!DUTIES){
+let leave=_asArr(store.get('leave',DEF_LEAVE),DEF_LEAVE), uses=_asArr(store.get('uses',[]),[]), rot=_asObj(store.get('rotv',0)===(CLEAN?3:0)?store.get('rot',null):null,null)||defaultRot();if(CLEAN)store.set('rotv',3);
+if(!rot.sat||!Array.isArray(rot.sat.segs))rot=defaultRot();
+let man=_asObj(store.get('man',DEF_MAN),DEF_MAN), rb=String(store.get('rbUrl','')||''), mTab=String(store.get('mTab','')||'');
+let DUTIES=_asArr(store.get('duties',null),null), GRANTS=_asArr(store.get('grants',[]),[]);
+if(!DUTIES||!DUTIES.length){
   const own={'사무국장':[],'재경':['a03'],'인사·인재개발':['a03'],'기획·마케팅':['a13'],'직업재활':['a04'],'시설관리':['a16'],'물류':['a15']};
   DUTIES=[];const nm={};
   Object.keys(man).filter(k=>k[0]!=='@').forEach((k,i)=>{const id='d'+String(i+1).padStart(2,'0');DUTIES.push({id,name:k,owners:own[k]||[],off:0});nm[id]=man[k]});
   man=nm;store.set('man',man);store.set('duties',DUTIES);
 }
-const DOC=Object.assign({},store.get('doc',{})||{});
+const DOC=Object.assign({},_asObj(store.get('doc',{}),{}));
 const TBL={draft:Array.isArray(DOC.draft&&DOC.draft.tables)?DOC.draft.tables:[],off:Array.isArray(DOC.off&&DOC.off.tables)?DOC.off.tables:[],memo:Array.isArray(DOC.memo&&DOC.memo.tables)?DOC.memo.tables:[]};
 let lTab='mine', wk=mondayOf(TODAY_S), sel=null, rKind='sat', rDraft=null, rPick=null, lFilter='';
 const saveRot=()=>store.set('rot',rot);
@@ -639,7 +645,7 @@ function renderLogin(){
 
 /* ---------- 직원 명단 & 상세·민감정보 ---------- */
 let sTeam='전체', sQ='';
-let SINFO=store.get('sinfo',{}), SAUDIT=store.get('saudit',[]);
+let SINFO=_asObj(store.get('sinfo',{}),{}), SAUDIT=_asArr(store.get('saudit',[]),[]);
 const saveSInfo=()=>store.set('sinfo',SINFO);
 const saveSAudit=()=>store.set('saudit',SAUDIT);
 const sinfoOf=a=>(SINFO&&(SINFO[a.id]||SINFO[a.n]))||null;
@@ -1781,9 +1787,10 @@ function volSeed(){
     contact:'(지점 연락처를 설정에서 입력)',autoPost:false,
     dayLabel:{1:'앞치마세탁',2:'식당청소',4:'자봉실청소',5:'식당청소'}};
 }
-let VOL=store.get('vol',null);
-if(!VOL||!VOL.people){VOL=volSeed();store.set('vol',VOL)}
-if(CLEAN){const smp=x=>/^0105550/.test((x&&x.phone)||'');const ids=new Set(VOL.people.filter(smp).map(x=>x.pid));VOL.people=VOL.people.filter(x=>!smp(x));VOL.apps=(VOL.apps||[]).filter(a=>!smp(a)&&!ids.has(a.pid));VOL.logs=(VOL.logs||[]).filter(l=>!ids.has(l.pid));VOL.sent=[];store.set('vol',VOL)}
+let VOL=_asObj(store.get('vol',null),null);
+if(!VOL||!Array.isArray(VOL.people)){VOL=volSeed();store.set('vol',VOL)}
+if(!Array.isArray(VOL.apps))VOL.apps=[];if(!Array.isArray(VOL.logs))VOL.logs=[];if(!Array.isArray(VOL.tpls))VOL.tpls=volSeed().tpls;if(!Array.isArray(VOL.places))VOL.places=volSeed().places;if(!Array.isArray(VOL.sent))VOL.sent=[];
+if(CLEAN){try{const smp=x=>/^0105550/.test((x&&x.phone)||'');const ids=new Set(VOL.people.filter(smp).map(x=>x.pid));VOL.people=VOL.people.filter(x=>!smp(x));VOL.apps=VOL.apps.filter(a=>!smp(a)&&!ids.has(a.pid));VOL.logs=VOL.logs.filter(l=>!ids.has(l.pid));VOL.sent=[];store.set('vol',VOL)}catch(e){}}
 const volPut=()=>store.set('vol',VOL);
 const tplName=id=>(VOL.tpls.find(t=>t.id===id)||{name:'-'}).name;
 const personOf=pid=>VOL.people.find(p=>p.pid===pid)||{name:'(삭제됨)',phone:'',birth:'',org:'',site:'',siteId:'',email:''};
@@ -2240,10 +2247,10 @@ if(!FG.salesedit)FG.salesedit=['a05'];
 })();
 
 /* ---------- 결재 (연가·대휴 사용: 팀장 → 국장 → 원장 / 대휴 발생: 인사담당자) ---------- */
-let earns=store.get('earns',[]);
+let earns=_asArr(store.get('earns',[]),[]);
 const acctOf=n=>ACCTS.find(a=>a.n===n);
 const accId=id=>ACCTS.find(a=>a.id===id);
-const hrIds=()=>{const d=DUTIES.find(x=>x.name==='인사·인재개발');return d?d.owners:[]};
+const hrIds=()=>{const d=Array.isArray(DUTIES)?DUTIES.find(x=>x&&x.name==='인사·인재개발'):null;return (d&&Array.isArray(d.owners))?d.owners:[]};
 const KINDS={leave:{arr:()=>leave,key:'leave'},use:{arr:()=>uses,key:'uses'},earn:{arr:()=>earns,key:'earns'}};
 function _findTeamLeader(act,p){
   let tl=act.find(a=>a.t===p.t&&a.rk==='팀장'&&a.id!==p.id);
@@ -2289,11 +2296,11 @@ function chainFor0(kind,rec){
   add('국장',gukjang);add('원장',wonjang);
   return out;
 }
-function ensureChain(kind,rec){if(!rec.chain){rec.chain=chainFor(kind,rec);rec.aps=rec.aps||[]}return rec}
+function ensureChain(kind,rec){if(!rec)return rec;if(!Array.isArray(rec.chain)){rec.chain=chainFor(kind,rec);rec.aps=Array.isArray(rec.aps)?rec.aps:[]}else if(!Array.isArray(rec.aps))rec.aps=[];return rec}
 function submitRec(kind,rec){rec.at=NOW();rec.aps=[];rec.chain=chainFor(kind,rec);rec.st=rec.chain.length?'대기':'승인';return rec}
-const curStep=(kind,rec)=>{if(rec.st!=='대기'||rec.x)return null;ensureChain(kind,rec);return rec.chain[(rec.aps||[]).length]||null};
+const curStep=(kind,rec)=>{if(!rec||rec.st!=='대기'||rec.x)return null;ensureChain(kind,rec);return (Array.isArray(rec.chain)?rec.chain[(rec.aps||[]).length]:null)||null};
 const canApprove=(kind,rec)=>{if(rec.g&&!rec.lead)return false;const s=curStep(kind,rec);return !!(ME&&s&&s.id===ME.id&&rec.n!==ME.n)};
-function apprList(f){const out=[];Object.keys(KINDS).forEach(k=>KINDS[k].arr().forEach((r,i)=>{if(canApprove(k,r)&&(!f||f(r)))out.push({k,i,r})}));return out.sort((a,b)=>a.r.d.localeCompare(b.r.d))}
+function apprList(f){const out=[];Object.keys(KINDS).forEach(k=>{const arr=KINDS[k].arr();if(Array.isArray(arr))arr.forEach((r,i)=>{if(r&&canApprove(k,r)&&(!f||f(r)))out.push({k,i,r})})});return out.sort((a,b)=>String(a.r.d||'').localeCompare(String(b.r.d||'')))}
 const recLabel0=(k,r)=>k==='leave'?lvText(r):k==='use'?'대휴 사용':'대휴 발생'+(r.note?' · '+r.note:'');
 function chainText(kind,rec){ensureChain(kind,rec);const done=(rec.aps||[]).length;return rec.chain.map((s,j)=>{const a=accId(s.id);return esc(s.role)+' '+esc(a?a.n:'?')+(j<done?' ✓':'')}).join(' → ')}
 function apprCard(f,title){
@@ -2313,8 +2320,8 @@ const stPill=(k,r)=>r.x?'<span class="pill bad">취소</span>':r.st==='대기'?'
 I.check='<path d="M4 12l5 5L20 6"/>';
 function histOf(me){
   const out=[];
-  Object.keys(KINDS).forEach(k=>KINDS[k].arr().forEach(r=>(r.aps||[]).forEach(x=>{if(x.id===me.id)out.push({k,r,x})})));
-  return out.sort((a,b)=>b.x.at.localeCompare(a.x.at));
+  Object.keys(KINDS).forEach(k=>{const arr=KINDS[k].arr();if(Array.isArray(arr))arr.forEach(r=>{if(r&&Array.isArray(r.aps))r.aps.forEach(x=>{if(x&&x.id===me.id)out.push({k,r,x})})})});
+  return out.sort((a,b)=>String(b.x.at||'').localeCompare(String(a.x.at||'')));
 }
 const isApprover=()=>!!ME&&(['팀장','국장','사무국장','원장'].includes(ME.rk)||ME.duty==='국장'||ME.duty==='사무국장'||ME.cat==='jong'||hrIds().includes(ME.id)||isAdm()||apprList().length>0||histOf(ME).length>0);
 const apprCount=()=>ME?apprList().length:0;
@@ -2378,7 +2385,7 @@ function mineBind0(){
 }
 
 /* ---------- 영업팀 주간 근무 편성표 ---------- */
-let SCH=store.get('sch',null)||{br:{},wk:{},log:[]};
+const _sch0=_asObj(store.get('sch',null),null);let SCH=_sch0?{br:_asObj(_sch0.br,{}),wk:_asObj(_sch0.wk,{}),log:_asArr(_sch0.log,[])}:{br:{},wk:{},log:[]};
 const saveSch=()=>store.set('sch',SCH);
 let schEdit=false,schDraft=null,schInit='',schBr='송파',schTeam='영업팀',_schM=null;
 const BRS=['송파','오금'];
@@ -2578,7 +2585,7 @@ function renderNav(r){
 }
 
 /* ---------- 문서대장 ---------- */
-let DL=store.get('dledger',null);
+let DL=_asArr(store.get('dledger',null),null);
 if(!DL){DL=CLEAN?[]:[
  {id:'dl1',kind:'내부기안',no:'굿윌송파2026-12-001',title:'12월 비품 구입 지출 기안',party:'내부결재',by:'박다솜',at:'2026-12-03 10:20',st:'시행'},
  {id:'dl2',kind:'발송공문',no:'굿윌송파2026-12-002',title:'송파구청 협조 요청 공문',party:'송파구청 복지정책과',by:'박다솜',at:'2026-12-05 14:05',st:'결재중'},
@@ -2794,20 +2801,19 @@ function rotBind(){
     saveRot();toast(`${dl(d)}은 ${n}명이 섭니다. 이후 순번을 자동으로 조정했습니다`);route()});
 }
 if(!store.get('seed_satper1',0)){
-  const r=rot.sat,nc=nextCad('sat',TODAY_S),sg=effSeg('sat',nc);
-  if(sg&&sg.per>1){
+  try{const r=rot&&rot.sat,nc=nextCad('sat',TODAY_S),sg=effSeg('sat',nc);
+  if(r&&sg&&sg.per>1){
     if(nc>sg.from){const sl=slotsOf('sat',nc);
-      r.segs.push({from:nc,order:[...sg.order],per:1,start:Math.max(0,sg.order.indexOf(sl[0].orig)),comp:sg.comp||1,at:NOW()});
-      r.log.push({at:NOW(),text:`순번 변경 (${md(nc)}부터): 토요당직 ${sg.per}명 → 1명 (보통 1명, 필요한 날만 추가)`,reason:'순번 설정'})}
+      if(sl.length){r.segs.push({from:nc,order:[...sg.order],per:1,start:Math.max(0,sg.order.indexOf(sl[0].orig)),comp:sg.comp||1,at:NOW()});
+      r.log.push({at:NOW(),text:`순번 변경 (${md(nc)}부터): 토요당직 ${sg.per}명 → 1명 (보통 1명, 필요한 날만 추가)`,reason:'순번 설정'})}}
     else sg.per=1;
-    saveRot()}
+    saveRot()}}catch(e){}
   store.set('seed_satper1',1);
 }
 
 /* ======== 공휴일 근무: 칸마다 이름 수정 · 직원별 횟수 그래프 ======== */
 if(CLEAN&&store.get('holiv',0)!==1){store.set('holov',{});store.set('hollog',[]);store.set('holiv',1)}
-const _asArr=(v,fb=[])=>{if(Array.isArray(v))return v;if(typeof v==='string'){try{const p=JSON.parse(v);if(Array.isArray(p))return p}catch(e){}}return fb};
-const _asObj=(v,fb={})=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'){try{const p=JSON.parse(v);if(p&&typeof p==='object'&&!Array.isArray(p))return p}catch(e){}}return fb};
+/* _asArr / _asObj defined at top */
 var HOV=_asObj(store.get('holov',{}),{}),HLOG=_asArr(store.get('hollog',[]),[]);
 function holiAssign(){return holiAssign0().map(h=>({...h,who:h.who.map((w,j)=>(HOV&&HOV[h.d+'|'+j])||w)}))}
 const canHoli=()=>!!ME&&(canSee('holi_edit')||hrIds().includes(ME.id));
@@ -2901,7 +2907,7 @@ function vSet(){
 }
 
 /* ---------- 계산 도구 ---------- */
-const MKT_KEY='mkt',MKT=store.get(MKT_KEY,{log:[],optout:''});
+const MKT_KEY='mkt',MKT=_asObj(store.get(MKT_KEY,{log:[],optout:''}),{log:[],optout:''});if(!Array.isArray(MKT.log))MKT.log=[];
 const mktPut=()=>store.set(MKT_KEY,MKT);
 let mgTab='compose',mgSel='',mgCh='문자',mgTid='',mgBody='',mgNums='',mgEdit=null;
 function smsBytes(s){let n=0;for(const c of s){n+=c.charCodeAt(0)>127?2:1}return n}
@@ -3155,7 +3161,7 @@ function tileGo(k){
 
 /* ======== 초과근무 명령서 (근무상황 탭) ======== */
 LTABS_ALL.splice(1,0,['ot','초과근무 명령서']);
-let OTE=store.get('ote',[]),OTM=store.get('otm',[]),RBT=store.get('rbtrips',null);
+let OTE=_asArr(store.get('ote',[]),[]),OTM=_asArr(store.get('otm',[]),[]),RBT=_asArr(store.get('rbtrips',null),null);
 const otPut=()=>store.set('ote',OTE),otmPut=()=>store.set('otm',OTM);
 let otYM=TODAY_S.slice(0,7),otTeam='';
 KINDS.ot={arr:()=>OTM,key:'otm'};
@@ -3501,7 +3507,7 @@ const lvLab=l=>{const k=lvKind(l);return k==='연차'?(l.half?l.half+'반차':(l
 const lvText=r=>{const k=lvKind(r),tot=r.gd||r.days,per=r.d2&&r.d2!==r.d?md(r.d)+'~'+md(r.d2):md(r.d);
   const nm=k==='연차'?(r.half?r.half+'반차':(r.days<1?'반차':'연가')):k;
   return nm+' '+tot+'일'+(r.g?' ('+per+')':'')+(r.r&&k!=='연차'?' · '+r.r:'')};
-function lvSync(){leave.forEach(l=>{if(l.g&&!l.lead){const h=leave.find(x=>x.g===l.g&&x.lead);if(h){l.st=h.st;l.x=h.x}}})}
+function lvSync(){leave=Array.isArray(leave)?leave.filter(x=>x&&typeof x==='object'&&x.n&&x.d):[];leave.forEach(l=>{if(l.g&&!l.lead){const h=leave.find(x=>x.g===l.g&&x.lead);if(h){l.st=h.st;l.x=h.x}}})}
 (function(){const o=store.set;store.set=function(k){if(k==='leave')lvSync();return o.apply(this,arguments)}})();
 lvSync();
 const entY=(Y,y)=>{const k=Y-y;return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
@@ -4727,7 +4733,7 @@ function hydrateState(){
   try{earns=_asArr(store.get('earns',[]),[])}catch(e){}
   try{const r=_asObj(store.get('rot',null),null);if(r)rot=r}catch(e){}
   try{HOV=_asObj(store.get('holov',{}),{});HLOG=_asArr(store.get('hollog',[]),[])}catch(e){}
-  try{const dt=_asObj(store.get('duties',null),null);if(dt)DUTIES=dt}catch(e){}
+  try{const dt=_asArr(store.get('duties',null),null);if(dt&&dt.length)DUTIES=dt}catch(e){}
   try{GRANTS=_asArr(store.get('grants',[]),[])}catch(e){}
   try{FG=_asObj(store.get('fgrants',{deadlines:[]}),{deadlines:[]})}catch(e){}
   try{const mn=_asObj(store.get('man',null),null);if(mn)man=mn}catch(e){}
@@ -4900,11 +4906,9 @@ function sheetsBind(){
 
 /* ---------- 라우터 ---------- */
 const V={staff:[staffView,staffBind],acct:[SRV?acctViewS:acctView,SRV?acctBindS:acctBind],home:[homeView,homeBind],board:[boardView,boardBind],leave:[leaveView,leaveBind],draft:[draftView,draftBind],official:[offView,offBind],memo:[memoView,memoBind],roadbook:[rbView,rbBind],manual:[manView,manBind],vol:[volView,volBind],kiosk:[kioskView,kioskBind],appr:[apprView,apprBind],docledger:[docLedgerView,docLedgerBind],mkt:[mktView,mktBind],sheets:[sheetsView,sheetsBind]};
-function route(){if(!ME){if(typeof srvBooting!=='undefined'&&srvBooting){$('#side').innerHTML=brandHtml();$('#main').innerHTML='<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><b>불러오는 중…</b><p class="small" style="margin-bottom:0">로그인 정보를 확인하고 있습니다.</p></div>';return}renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=groupBar(CUR)+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p></section>`;}}
+function route(){try{if(!ME){if(typeof srvBooting!=='undefined'&&srvBooting){$('#side').innerHTML=brandHtml();$('#main').innerHTML='<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><b>불러오는 중…</b><p class="small" style="margin-bottom:0">로그인 정보를 확인하고 있습니다.</p></div>';return}renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=groupBar(CUR)+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p><div class="row" style="margin-top:10px"><button class="btn pri sm" onclick="_gwResetAndReload()">캐시 초기화 후 다시 열기</button></div></section>`;}}catch(err){console.error('fatal route error:',err);_showBootError(err);}}
 addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
-loadMe();
-route();
-boardInit();
+try{loadMe();route();boardInit();}catch(err){console.error('boot error:',err);_showBootError(err);}
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(function(){});</script></body>
 </html>
