@@ -765,7 +765,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v36';
+const APP_VER='v37';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -1216,7 +1216,7 @@ const ltabs=()=>LTABS_ALL.filter(t=>!t[2]||isAdm());
 function leaveView0(){
   const LG=ledger();
   if(!ltabs().some(t=>t[0]===lTab))lTab='mine';
-  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),led:()=>ledTab(LG)}[lTab]();
+  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rb:rbTab,led:()=>ledTab(LG)}[lTab]();
   if(!isAdm()&&(lTab==='rot'||lTab==='holi'))body='<p class="small">보기 전용입니다. 순번 변경과 교체 기록은 관리자 계정에서 합니다.</p><fieldset class="ro" disabled>'+body+'</fieldset>';
   return `<div class="page-h"><div><h1>근무상황</h1><p>연가·공가·대휴의 발생·사용과 근무 편성, 당직, 초과근무를 한곳에서 관리합니다. 영업팀은 주간 근무 편성표로 직원별 근무·휴무·연가를 한눈에 봅니다. 연가는 결재권자의 승인 뒤에 표에 나타납니다.</p></div></div>
   <div class="tabs" id="lt">${ltabs().map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===lTab}">${t[1]}</button>`).join('')}</div>${body}`;
@@ -1401,7 +1401,7 @@ function ledBind(){
 }
 function leaveBind0(){
   document.querySelectorAll('#lt .tab').forEach(b=>b.onclick=()=>{lTab=b.dataset.t;sel=null;schEdit=false;schDraft=null;route()});
-  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,led:ledBind})[lTab]();
+  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rb:rbBind,led:ledBind})[lTab]();
   if(!isAdm())document.querySelectorAll('fieldset.ro .tab,fieldset.ro #ex,fieldset.ro .hn-btn').forEach(b=>b.disabled=false);
 }
 
@@ -7607,6 +7607,68 @@ const V={staff:[staffView,staffBind],acct:[SRV?acctViewS:acctView,SRV?acctBindS:
 function route(){try{try{document.body.classList.toggle('kiosk-mode',!!(ME&&isKioskOnly(ME)))}catch(e){}if(!ME){if(typeof srvBooting!=='undefined'&&srvBooting){$('#side').innerHTML=brandHtml();$('#main').innerHTML='<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><b>불러오는 중…</b><p class="small" style="margin-bottom:0">로그인 정보를 확인하고 있습니다.</p></div>';return}renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if(isKioskOnly(ME)){r='kiosk'}else if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol'))||(r==='field'&&!canSee('field')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=(isKioskOnly(ME)?'':groupBar(CUR))+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p><div class="row" style="margin-top:10px"><button class="btn pri sm" onclick="_gwResetAndReload()">캐시 초기화 후 다시 열기</button></div></section>`;}}catch(err){console.error('fatal route error:',err);_showBootError(err);}}
 addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
 try{loadMe();route();boardInit();}catch(err){console.error('boot error:',err);_showBootError(err);}
+
+/* ======== 로드북 연동 (근무상황부 · 출장명령서 · 초과근무명령서 · 운행일지) ======== */
+LTABS_ALL.splice(LTABS_ALL.findIndex(t=>t[0]==='worklog')+1,0,['rb','로드북 연동']);
+const RBX={d:null,at:0,busy:false,err:'',noacct:false,m:'ot'};
+async function rbxLoad(force){
+  if(!SRV||!ME||RBX.busy)return;
+  if(!force&&RBX.d&&Date.now()-RBX.at<60000)return;
+  RBX.busy=true;
+  try{const j=await srv('rb',{fn:'api_bootstrap',args:{}});
+    if(j.ok){RBX.d=j.data;RBX.at=Date.now();RBX.err='';RBX.noacct=false}
+    else{RBX.err=j.error||'불러오지 못했습니다';RBX.noacct=!!j.noacct}
+  }finally{RBX.busy=false}
+  if(typeof lTab!=='undefined'&&lTab==='rb')route();
+}
+const rbxSlots={work:['tl','dir','ceo'],order:['hr','tl','dir','ceo'],otm:['hr','tl','dir','ceo']};
+const rbxSlotName={hr:'인사',tl:'팀장',dir:'국장',ceo:'원장'};
+function rbxSig(kind,r){
+  const sl=rbxSlots[kind]||[],g=r.sig||{};
+  const done=sl.filter(s=>g[s]&&g[s].n).length;
+  const pill=done===sl.length?'<span class="pill ok">결재 완료</span>':done?`<span class="pill warn">결재 중 ${done}/${sl.length}</span>`:'<span class="pill">결재 전</span>';
+  return pill+`<div class="small">${sl.map(s=>`${rbxSlotName[s]} ${g[s]&&g[s].n?'✓':'-'}`).join(' · ')}</div>`;
+}
+function rbxScope(who,team){
+  if(!ME)return false;
+  if(isAdm()||ME.rk==='사무국장'||ME.rk==='원장'||ME.rk==='국장')return true;
+  if(who===ME.n)return true;
+  if(ME.rk==='팀장'){const a=acctOf(who);return (team||(a&&a.t))===ME.t}
+  return false;
+}
+function rbxTable(heads,rows,empty){
+  return `<div class="tbl-wrap"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}" class="small">${empty}</td></tr>`}</tbody></table></div>`;
+}
+function rbTab(){
+  setTimeout(()=>rbxLoad(false),30);
+  const D=RBX.d;
+  const top=`<div class="row" style="margin-bottom:10px"><span class="small" style="flex:1 1 320px">굿윌 로드북에 적힌 운행일지·근무상황부·출장명령서·초과근무명령서를 그대로 보여 줍니다. 로드북과 같은 자료이므로 어느 쪽에서 적어도 한곳에만 저장됩니다. (현재는 보기 전용)</span>
+   <button class="btn" id="rbxre" style="flex:0 0 auto;width:auto"${RBX.busy?' disabled':''}>${RBX.busy?'불러오는 중…':'새로 불러오기'}</button></div>`;
+  if(!SRV)return top+'<p class="small">서버 연결 후 사용할 수 있습니다.</p>';
+  if(RBX.noacct)return top+'<section class="card"><p>로드북 계정이 없어 연결되지 않았습니다. 관리자에게 로드북 계정 추가를 요청해 주세요.</p></section>';
+  if(RBX.err&&!D)return top+`<section class="card"><p style="color:var(--bad)">${esc(RBX.err)}</p></section>`;
+  if(!D)return top+'<p class="small">불러오는 중입니다…</p>';
+  const ots=(D.ots||[]).filter(o=>rbxScope(o.who,o.team)).sort((a,b)=>(b.d+b.t1).localeCompare(a.d+a.t1)).slice(0,60);
+  const otms=(D.otms||[]).filter(o=>rbxScope(o.who,o.team)).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,60);
+  const ords=(D.orders||[]).filter(o=>rbxScope(o.who)).sort((a,b)=>b.d1.localeCompare(a.d1)).slice(0,60);
+  const wks=(D.works||[]).filter(o=>rbxScope(o.who)).sort((a,b)=>b.d1.localeCompare(a.d1)).slice(0,80);
+  const trips=(D.trips||[]).filter(t=>rbxScope(t.drv)||(t.pax||[]).includes(ME.n)).sort((a,b)=>(b.d+b.t1).localeCompare(a.d+a.t1)).slice(0,40);
+  const rg=(a,b)=>a===b||!b?md(a):md(a)+'~'+md(b);
+  const secs={
+   ot:['초과근무명령서',rbxTable(['날짜','팀','대상','시간(분)','결재'],otms.map(o=>`<tr><td>${md(o.d)}(${KD[dow(o.d)]})</td><td>${esc(o.team||'')}</td><td>${esc(o.who||'')}</td><td class="num">${o.mins||0}</td><td>${rbxSig('otm',o)}</td></tr>`),'초과근무명령서가 없습니다.')+
+      `<h3 style="margin:14px 0 6px">개인 초과근무 기록</h3>`+rbxTable(['날짜','성명','시간','구분','내용'],ots.map(o=>`<tr><td>${md(o.d)}(${KD[dow(o.d)]})</td><td>${esc(o.who||'')}</td><td>${o.t1}~${o.t2}</td><td>${esc(o.cls||'')}${o.auto?' <span class="pill ok">운행일지</span>':''}</td><td>${esc(o.work||'')}</td></tr>`),'초과근무 기록이 없습니다.')],
+   work:['근무상황부',rbxTable(['기간','성명','구분','내용','결재'],wks.map(o=>`<tr><td>${rg(o.d1,o.d2)}${o.t1?`<div class="small">${o.t1}~${o.t2||''}</div>`:''}</td><td>${esc(o.who||'')}</td><td>${esc(o.kind||'')}</td><td>${esc(o.why||'')}</td><td>${rbxSig('work',o)}</td></tr>`),'근무상황부가 없습니다.')],
+   order:['출장명령서',rbxTable(['번호','기간','출장자','목적지·목적','결재'],ords.map(o=>`<tr><td>${o.no||''}</td><td>${rg(o.d1,o.d2)}<div class="small">${o.t1||''}~${o.t2||''}</div></td><td>${esc(o.who||'')}${(o.comp||[]).filter(x=>x!==o.who).length?`<div class="small">동행 ${esc((o.comp||[]).filter(x=>x!==o.who).join(', '))}</div>`:''}</td><td>${esc(o.dest||'')}<div class="small">${esc(o.purp||'')}</div></td><td>${rbxSig('order',o)}</td></tr>`),'출장명령서가 없습니다.')],
+   trip:['운행일지',rbxTable(['날짜','시각','차량','운전','동승','행선지·목적','주행'],trips.map(t=>`<tr><td>${md(t.d)}</td><td>${t.t1||''}~${t.t2||''}</td><td>${esc(t.v||'')}</td><td>${esc(t.drv||'')}</td><td>${esc((t.pax||[]).join(', ')||'-')}</td><td>${esc(t.dest||'')}<div class="small">${esc(t.purp||'')}</div></td><td class="num">${t.dist!=null?t.dist+'km':''}</td></tr>`),'운행일지가 없습니다.')]
+  };
+  const m=secs[RBX.m]?RBX.m:'ot';
+  return top+`<div class="tabs" id="rbxt" style="margin-bottom:10px">${Object.keys(secs).map(k=>`<button class="tab" data-k="${k}" aria-selected="${k===m}">${secs[k][0]}</button>`).join('')}</div>
+   <section class="card"><h2>${secs[m][0]} <span class="small">로드북 · ${new Date(RBX.at).toTimeString().slice(0,5)} 기준</span></h2>${secs[m][1]}</section>`;
+}
+function rbBind(){
+  const b=document.getElementById('rbxre');if(b)b.onclick=()=>{rbxLoad(true);route()};
+  document.querySelectorAll('#rbxt .tab').forEach(x=>x.onclick=()=>{RBX.m=x.dataset.k;route()});
+}
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(function(){});</script></body>
 </html>
