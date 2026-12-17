@@ -1216,7 +1216,7 @@ const ltabs=()=>LTABS_ALL.filter(t=>!t[2]||isAdm());
 function leaveView0(){
   const LG=ledger();
   if(!ltabs().some(t=>t[0]===lTab))lTab='mine';
-  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rb:rbTab,led:()=>ledTab(LG)}[lTab]();
+  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rbx:rbxTab,led:()=>ledTab(LG)}[lTab]();
   if(!isAdm()&&(lTab==='rot'||lTab==='holi'))body='<p class="small">보기 전용입니다. 순번 변경과 교체 기록은 관리자 계정에서 합니다.</p><fieldset class="ro" disabled>'+body+'</fieldset>';
   return `<div class="page-h"><div><h1>근무상황</h1><p>연가·공가·대휴의 발생·사용과 근무 편성, 당직, 초과근무를 한곳에서 관리합니다. 영업팀은 주간 근무 편성표로 직원별 근무·휴무·연가를 한눈에 봅니다. 연가는 결재권자의 승인 뒤에 표에 나타납니다.</p></div></div>
   <div class="tabs" id="lt">${ltabs().map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===lTab}">${t[1]}</button>`).join('')}</div>${body}`;
@@ -1401,7 +1401,7 @@ function ledBind(){
 }
 function leaveBind0(){
   document.querySelectorAll('#lt .tab').forEach(b=>b.onclick=()=>{lTab=b.dataset.t;sel=null;schEdit=false;schDraft=null;route()});
-  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rb:rbBind,led:ledBind})[lTab]();
+  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rbx:rbxBind,led:ledBind})[lTab]();
   if(!isAdm())document.querySelectorAll('fieldset.ro .tab,fieldset.ro #ex,fieldset.ro .hn-btn').forEach(b=>b.disabled=false);
 }
 
@@ -7609,7 +7609,7 @@ addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
 try{loadMe();route();boardInit();}catch(err){console.error('boot error:',err);_showBootError(err);}
 
 /* ======== 로드북 연동 (근무상황부 · 출장명령서 · 초과근무명령서 · 운행일지) ======== */
-LTABS_ALL.splice(LTABS_ALL.findIndex(t=>t[0]==='worklog')+1,0,['rb','로드북 연동']);
+LTABS_ALL.splice(LTABS_ALL.findIndex(t=>t[0]==='worklog')+1,0,['rbx','로드북 연동']);
 const RBX={d:null,at:0,busy:false,err:'',noacct:false,m:'ot'};
 async function rbxLoad(force){
   if(!SRV||!ME||RBX.busy)return;
@@ -7619,7 +7619,7 @@ async function rbxLoad(force){
     if(j.ok){RBX.d=j.data;RBX.at=Date.now();RBX.err='';RBX.noacct=false}
     else{RBX.err=j.error||'불러오지 못했습니다';RBX.noacct=!!j.noacct}
   }finally{RBX.busy=false}
-  if(typeof lTab!=='undefined'&&lTab==='rb')route();
+  if(typeof lTab!=='undefined'&&lTab==='rbx')route();
 }
 const rbxSlots={work:['tl','dir','ceo'],order:['hr','tl','dir','ceo'],otm:['hr','tl','dir','ceo']};
 const rbxSlotName={hr:'인사',tl:'팀장',dir:'국장',ceo:'원장'};
@@ -7639,7 +7639,7 @@ function rbxScope(who,team){
 function rbxTable(heads,rows,empty){
   return `<div class="tbl-wrap"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}" class="small">${empty}</td></tr>`}</tbody></table></div>`;
 }
-function rbTab(){
+function rbxTab(){
   setTimeout(()=>rbxLoad(false),30);
   const D=RBX.d;
   const top=`<div class="row" style="margin-bottom:10px"><span class="small" style="flex:1 1 320px">굿윌 로드북에 적힌 운행일지·근무상황부·출장명령서·초과근무명령서를 그대로 보여 줍니다. 로드북과 같은 자료이므로 어느 쪽에서 적어도 한곳에만 저장됩니다. (현재는 보기 전용)</span>
@@ -7665,10 +7665,13 @@ function rbTab(){
   return top+`<div class="tabs" id="rbxt" style="margin-bottom:10px">${Object.keys(secs).map(k=>`<button class="tab" data-k="${k}" aria-selected="${k===m}">${secs[k][0]}</button>`).join('')}</div>
    <section class="card"><h2>${secs[m][0]} <span class="small">로드북 · ${new Date(RBX.at).toTimeString().slice(0,5)} 기준</span></h2>${secs[m][1]}</section>`;
 }
-function rbBind(){
+function rbxBind(){
   const b=document.getElementById('rbxre');if(b)b.onclick=()=>{rbxLoad(true);route()};
   document.querySelectorAll('#rbxt .tab').forEach(x=>x.onclick=()=>{RBX.m=x.dataset.k;route()});
 }
+
+/* v36 오류 수정: 초과근무 시간 계산 함수가 빠져 있었음 */
+if(typeof otDurMin==='undefined'){var otDurMin=function(a,b,brk){return otSpanMins(a,b,brk||0)}}
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(function(){});</script></body>
 </html>
