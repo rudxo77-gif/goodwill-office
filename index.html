@@ -115,6 +115,12 @@ a{color:var(--accent)}
 .pill.bad{background:var(--bad-soft);color:var(--bad)}
 .pill.info{background:var(--info-soft);color:var(--info)}
 .tbl-wrap{overflow-x:auto}
+.sticky-tbl{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.sticky-tbl table{border-collapse:separate;border-spacing:0;width:100%}
+.sticky-tbl thead th{position:sticky;top:0;z-index:3;background:#f8faf9;box-shadow:0 1px 0 var(--line)}
+.sticky-tbl th:first-child,.sticky-tbl td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line)}
+.sticky-tbl thead th:first-child{z-index:4;background:#f8faf9}
+.sticky-tbl tbody tr[data-ed="1"] td:first-child{background:var(--accent-soft)}
 table{border-collapse:collapse;width:100%}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12.5px;color:var(--dim);font-weight:600;white-space:nowrap}
@@ -521,13 +527,15 @@ function genTmp(){const u=new Uint32Array(1);try{crypto.getRandomValues(u)}catch
 ACCTS.forEach(a=>{if(!a.uid)a.uid='gw'+a.id.slice(1);if(!a.pin&&!a.tmp)a.tmp=genTmp()});store.set('accts',ACCTS);
 const acctLog=t=>{ALOG.unshift({at:NOW(),by:ME?ME.n:'-',text:t});ALOG=ALOG.slice(0,200);store.set('alog',ALOG)};
 let ME=null;
-const isAdm=()=>!!(ME&&ME.adm);
+const isJang=a=>!!(a&&a.cat==='jang');
+const JANG_ALLOWED_PERMS=['mkt'];
+const isAdm=()=>!!(ME&&ME.adm&&!isJang(ME));
 const isHr=()=>hasPerm(ME,'hr');
 const isVolMgr=()=>hasPerm(ME,'vol');
 const canAcct=()=>isAdm();
 const FEAT={deadlines:{label:'다가오는 제출 기한',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||['재활행정팀','기증전략팀'].includes(a.t),ruleText:'원장 · 사무국장 · 재활행정팀 · 기증전략팀'}};
 let FG=_asObj(store.get('fgrants',{deadlines:[]}),{deadlines:[]});
-const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;const d=Array.isArray(FG&&FG['!'+f])?FG['!'+f]:[];if(d.includes(a.id))return false;const g=Array.isArray(FG&&FG[f])?FG[f]:[];if(g.includes(a.id))return true;return !!FEAT[f].rule(a)};
+const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;if(isJang(a)&&!JANG_ALLOWED_PERMS.includes(f))return false;const d=Array.isArray(FG&&FG['!'+f])?FG['!'+f]:[];if(d.includes(a.id))return false;const g=Array.isArray(FG&&FG[f])?FG[f]:[];if(g.includes(a.id))return true;return !!FEAT[f].rule(a)};
 const canSee=f=>hasPerm(ME,f);
 const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n,'ko');
 const rankLabel=a=>{const rk=a.rk||'',ct=CATSHORT[a.cat];if(!ct)return esc(rk);if(!rk||rk===ct)return '<span class="ctag c-'+a.cat+'" style="margin-left:0">'+ct+'</span>';return esc(rk)+'<span class="ctag c-'+a.cat+'">'+ct+'</span>'};
@@ -757,7 +765,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v34';
+const APP_VER='v35';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -1088,7 +1096,7 @@ function acctView(){
    <p class="small">직원 명단 등 화면에서는 직급 옆에 구분 배지(종사자·근로인·직원)가 함께 표시됩니다. 구분의 정식 이름(비장애근로인, 장애직원)은 이 화면에서만 씁니다.</p></section>
   <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">계정 목록</h2>
    <select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${t}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div>
-   <div class="tbl-wrap"><table class="at"><thead><tr><th>이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th>관리자</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
+   <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr><th style="min-width:110px">이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th>관리자</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
    <p class="small">이름은 휴가·당직 기록과 연결되는 열쇠라서 만든 뒤에는 바꾸지 않습니다. 직원은 이름과 임시 비밀번호로 처음 들어와 본인 비밀번호를 정하고, 그 뒤에는 관리자도 비밀번호를 볼 수 없습니다(분실하면 임시로 재발급). 퇴사·휴직은 '사용 중지'로 두면 기존 기록은 그대로 남고 목록과 선택지에서만 빠집니다. 칸을 바꾸면 바로 저장됩니다. 이 화면의 관리자 구분과 비밀번호는 이 브라우저 안에서만 확인되며, 직원들이 각자 기기에서 같은 데이터를 보려면 공유 데이터베이스와 실제 로그인이 필요합니다.</p></section>
   ${featCard()}
   <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th style="width:150px">일시</th><th style="width:90px">처리자</th><th>내용</th></tr></thead><tbody>${log}</tbody></table></div></section>`;
@@ -2840,11 +2848,11 @@ function featCard(){
   const cols=PM_ORDER.filter(k=>FEAT[k]).concat(Object.keys(FEAT).filter(k=>!PM_ORDER.includes(k)));
   const act=ACCTS.filter(a=>!a.off&&(!pmTeam||a.t===pmTeam)&&(!pmQ||(a.n+a.t+a.rk+(a.duty||'')).includes(pmQ))).sort((a,b)=>TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
   const ths=cols.map(k=>`<th style="text-align:center;white-space:nowrap;font-size:12px" title="${esc(FEAT[k].label+' — 기본: '+FEAT[k].ruleText)}">${esc(PM_SHORT[k]||FEAT[k].short||FEAT[k].label)}</th>`).join('');
-  const rows=act.map(a=>`<tr><td style="white-space:nowrap"><b>${esc(a.n)}</b>${a.adm?' <span class="pill ok" style="font-size:10px;padding:1px 5px">관리자</span>':''}<div class="small">${esc(a.t)} · ${esc(a.rk)}</div></td>`+
-    cols.map(k=>{const on=hasPerm(a,k);return `<td style="text-align:center"><input type="checkbox" class="pmcb" data-id="${a.id}" data-f="${k}" ${on?'checked':''} aria-label="${esc(a.n)} ${esc(PM_SHORT[k]||FEAT[k].label)}"></td>`}).join('')+`</tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="small">해당하는 직원이 없습니다.</td></tr>`;
-  return `<section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><div><h2 style="margin:0">인원별 기능 · 조회 권한 설정</h2><p class="small" style="margin:4px 0 0">각 직원의 기능 및 개인·민감정보 조회 권한을 체크박스로 바로 넣고 뺄 수 있습니다. 체크 즉시 서버에 저장됩니다.</p></div>
+  const rows=act.map(a=>{const jg=isJang(a);return `<tr><td style="white-space:nowrap"><b>${esc(a.n)}</b>${(!jg&&a.adm)?' <span class="pill ok" style="font-size:10px;padding:1px 5px">관리자</span>':''}<div class="small">${esc(a.t)} · ${esc(a.rk)}${jg?' · 장애직원':''}</div></td>`+
+    cols.map(k=>{if(jg&&!JANG_ALLOWED_PERMS.includes(k))return `<td style="text-align:center" title="장애직원은 부여할 수 없는 권한입니다"><span class="small" style="color:var(--muted)">-</span></td>`;const on=hasPerm(a,k);return `<td style="text-align:center"><input type="checkbox" class="pmcb" data-id="${a.id}" data-f="${k}" ${on?'checked':''} aria-label="${esc(a.n)} ${esc(PM_SHORT[k]||FEAT[k].label)}"></td>`}).join('')+`</tr>`}).join('')||`<tr><td colspan="${cols.length+1}" class="small">해당하는 직원이 없습니다.</td></tr>`;
+  return `<section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><div><h2 style="margin:0">인원별 기능 · 조회 권한 설정</h2><p class="small" style="margin:4px 0 0">각 직원의 기능 및 개인·민감정보 조회 권한을 체크박스로 바로 넣고 뺄 수 있습니다. 장애직원은 인사·봉사·관리 권한에서 제외되며 필요 시 문자·카톡 발송만 허용할 수 있습니다.</p></div>
   <div class="row" style="gap:6px"><select class="in" id="pmt" style="width:auto" aria-label="권한 팀 필터"><option value="">전체 팀</option>${TEAMS.map(t=>`<option ${pmTeam===t?'selected':''}>${esc(t)}</option>`).join('')}</select><input class="in" id="pmq" value="${esc(pmQ)}" placeholder="이름 검색" style="width:130px"></div></div>
-  <div class="tbl-wrap" style="max-height:520px;overflow:auto"><table class="at"><thead><tr><th style="min-width:120px">직원</th>${ths}</tr></thead><tbody id="pmtb">${rows}</tbody></table></div></section>`;
+  <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr><th style="min-width:130px">직원</th>${ths}</tr></thead><tbody id="pmtb">${rows}</tbody></table></div></section>`;
 }
 
 /* ======== 영업팀 주간 근무 편성 · 연가 승인 (가짜 샘플 데이터) ======== */
@@ -2864,7 +2872,7 @@ let earns=_asArr(store.get('earns',[]),[]);
 const acctOf=n=>ACCTS.find(a=>a.n===n);
 const accId=id=>ACCTS.find(a=>a.id===id);
 const hrIds=()=>{
-  const fromFg=Array.isArray(FG&&FG.hr)?FG.hr.filter(id=>ACCTS.some(a=>a.id===id&&!a.off)):[];
+  const fromFg=Array.isArray(FG&&FG.hr)?FG.hr.filter(id=>ACCTS.some(a=>a.id===id&&!a.off&&!isJang(a))):[];
   if(fromFg.length)return fromFg;
   const fromDuty=ACCTS.filter(a=>!a.off&&/인사|노무/.test(a.duty||'')).map(a=>a.id);
   if(fromDuty.length)return fromDuty;
@@ -6267,17 +6275,17 @@ function acctViewS(){
   const opt=(arr,v,f)=>arr.map(x=>{const val=f?x[0]:x,lab=f?x[1]:x;return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`}).join('');
   const catArr=Object.entries(CAT),pend=ACCTS.filter(a=>!a.off&&a.pending).length;
   const urls=store.get('sheeturls',{}),acctSheet=urls._accts||'';
-  const body=rows.map(a=>{const w=t=>a.off?'<s>'+t+'</s>':t,ed=acctEditId===a.id;
+  const body=rows.map(a=>{const w=t=>a.off?'<s>'+t+'</s>':t,ed=acctEditId===a.id,jg=isJang(a);
     const pw=a.pending?`<span class="pill warn">미발급</span>`:a.mc?`<span class="pill warn">임시 발급됨</span>`:`<span class="pill ok">설정됨</span>`;
-    return `<tr data-id="${a.id}" style="${ed?'background:var(--accent-soft)':''}">
+    return `<tr data-id="${a.id}" data-ed="${ed?1:0}" style="${ed?'background:var(--accent-soft)':''}">
     <td>${w('<b>'+esc(a.n)+'</b>')}<div class="small">${a.y}년 입사${a.off?' · 중지':''}</div></td>
     <td>${ed?`<select class="in" data-f="t" aria-label="${esc(a.n)} 팀">${opt(TEAMS,a.t)}</select>`:esc(a.t)}</td>
     <td>${ed?`<select class="in" data-f="rk" aria-label="${esc(a.n)} 직급">${opt(RANKS,a.rk)}</select>`:esc(a.rk)}</td>
     <td>${ed?`<select class="in" data-f="cat" aria-label="${esc(a.n)} 구분">${opt(catArr,a.cat,1)}</select>`:esc(CAT[a.cat]||a.cat)}</td>
     <td>${ed?`<input class="in" data-f="duty" value="${esc(a.duty||'')}" placeholder="예: 사무국장" aria-label="${esc(a.n)} 직책">`:esc(a.duty||'-')}</td>
-    <td style="text-align:center">${ed?`<input type="checkbox" data-f="adm" ${a.adm?'checked':''} ${isAdm()?'':'disabled'} aria-label="${esc(a.n)} 관리자">`:(a.adm?'<span class="pill ok">관리자</span>':'-')}</td>
-    <td style="text-align:center">${ed?`<input type="checkbox" data-f="hr" ${((FG&&FG.hr)||[]).includes(a.id)||a.adm?'checked':''} ${a.adm?'disabled':''} aria-label="${esc(a.n)} 직원정보 관리">`:(((FG&&FG.hr)||[]).includes(a.id)?'<span class="pill info">직원정보</span>':(a.adm?'<span class="small">포함</span>':'-'))}</td>
-    <td style="text-align:center">${ed?`<input type="checkbox" data-f="vol" ${((FG&&FG.vol)||[]).includes(a.id)||a.adm?'checked':''} ${a.adm?'disabled':''} aria-label="${esc(a.n)} 자원봉사 관리">`:(((FG&&FG.vol)||[]).includes(a.id)?'<span class="pill ok">자원봉사</span>':(a.adm?'<span class="small">포함</span>':'-'))}</td>
+    <td style="text-align:center">${ed?`<input type="checkbox" data-f="adm" ${(!jg&&a.adm)?'checked':''} ${(isAdm()&&!jg)?'':'disabled'} title="${jg?'장애직원은 지정할 수 없습니다':''}" aria-label="${esc(a.n)} 관리자">`:((!jg&&a.adm)?'<span class="pill ok">관리자</span>':(jg?'<span class="small" style="color:var(--muted)" title="장애직원은 지정할 수 없습니다">제한</span>':'-'))}</td>
+    <td style="text-align:center">${ed?`<input type="checkbox" data-f="hr" ${(!jg&&(((FG&&FG.hr)||[]).includes(a.id)||a.adm))?'checked':''} ${(a.adm||jg)?'disabled':''} title="${jg?'장애직원은 지정할 수 없습니다':''}" aria-label="${esc(a.n)} 직원정보 관리">`:(jg?'<span class="small" style="color:var(--muted)" title="장애직원은 지정할 수 없습니다">제한</span>':(((FG&&FG.hr)||[]).includes(a.id)?'<span class="pill info">직원정보</span>':(a.adm?'<span class="small">포함</span>':'-')))}</td>
+    <td style="text-align:center">${ed?`<input type="checkbox" data-f="vol" ${(!jg&&(((FG&&FG.vol)||[]).includes(a.id)||a.adm))?'checked':''} ${(a.adm||jg)?'disabled':''} title="${jg?'장애직원은 지정할 수 없습니다':''}" aria-label="${esc(a.n)} 자원봉사 관리">`:(jg?'<span class="small" style="color:var(--muted)" title="장애직원은 지정할 수 없습니다">제한</span>':(((FG&&FG.vol)||[]).includes(a.id)?'<span class="pill ok">자원봉사</span>':(a.adm?'<span class="small">포함</span>':'-')))}</td>
     <td>${ed?`<button class="btn pri sm asv" data-id="${a.id}">저장</button> <button class="btn sm acx">취소</button>`:`<button class="btn sm aed" data-id="${a.id}">수정</button>`}</td>
     <td>${pw} <button class="btn sm pr" data-id="${a.id}">${a.pending?'임시 발급':'재발급'}</button></td>
     <td>${a.off?`<button class="btn sm on" data-id="${a.id}">다시 사용</button>`:`<button class="btn sm of" data-id="${a.id}">사용 중지</button>`}</td></tr>`}).join('');
@@ -6302,7 +6310,7 @@ function acctViewS(){
   <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">계정 목록</h2>
    <div class="row" style="gap:8px"><button class="btn sm" id="bulk" ${pend?'':'disabled'}>임시 비밀번호 미발급 ${pend}명 한꺼번에 발급</button>
    <select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${esc(t)}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div></div>
-   <div class="tbl-wrap"><table class="at"><thead><tr><th>이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th>관리자</th><th>직원정보 관리</th><th>자원봉사 관리</th><th>편집</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
+   <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr><th style="min-width:110px">이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th style="text-align:center">관리자</th><th style="text-align:center">직원정보 관리</th><th style="text-align:center">자원봉사 관리</th><th>편집</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
    <p class="small"><b>수정</b> 버튼을 눌러 팀·직급·구분·직책·관리자 여부를 바꾼 뒤 <b>저장</b>을 눌러야 반영됩니다. ${urls._acct_hook?'저장 시 연결된 구글 시트 자동 반영(웹훅)도 함께 실행됩니다.':'구글 시트 자동 반영을 쓰려면 「구글 시트 연동」에서 시트 자동반영 웹훅 주소를 연결하세요.'}</p></section>
   ${featCard()}
   <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th style="width:150px">일시</th><th style="width:90px">처리자</th><th>내용</th></tr></thead><tbody id="alogs"><tr><td colspan="3" class="small">불러오는 중…</td></tr></tbody></table></div></section>`;
@@ -6312,14 +6320,18 @@ function acctBindS(){
   const re=async()=>{await srvRoster();route()};
   srv('admin_log').then(j=>{const t=$('#alogs');if(!t)return;t.innerHTML=(j.ok&&j.log.length?j.log.slice(0,20).map(l=>`<tr><td class="small">${esc(String(l.at).slice(0,16).replace('T',' '))}</td><td>${esc(l.by||'')}</td><td>${esc(l.text)}</td></tr>`).join(''):'<tr><td colspan="3" class="small">아직 변경 이력이 없습니다.</td></tr>')});
   $('#af2').onchange=e=>{aFilt=e.target.value;acctEditId=null;route()};
+  const syncAddJang=()=>{const jg=$('#ac')&&$('#ac').value==='jang';['#aa','#ahr','#avol'].forEach(sel=>{const el=$(sel);if(!el)return;if(jg){el.checked=false;el.disabled=true}else{el.disabled=(sel==='#aa'&&!isAdm())}})};
+  if($('#ac'))$('#ac').onchange=syncAddJang;
+  syncAddJang();
   $('#af').onsubmit=async e=>{e.preventDefault();const n=$('#an').value.trim();if(!n)return;
-    const acc={n,y:+$('#ay').value||undefined,t:$('#at').value,rk:$('#ar').value,cat:$('#ac').value,duty:$('#ad2').value.trim(),adm:$('#aa').checked?1:0};
+    const cat=$('#ac').value,jg=cat==='jang';
+    const acc={n,y:+$('#ay').value||undefined,t:$('#at').value,rk:$('#ar').value,cat,duty:$('#ad2').value.trim(),adm:(!jg&&$('#aa').checked)?1:0};
     const j=await srv('admin_save',{account:acc});
     if(!j.ok){toast(j.error||'저장하지 못했습니다');return}
     acctPushSheetHook(acc);
     await srvRoster();
     const added=ACCTS.find(x=>x.n===n&&!x.off);
-    if(added){
+    if(added&&!jg){
       const hrOn=$('#ahr')&&$('#ahr').checked,volOn=$('#avol')&&$('#avol').checked;
       if(hrOn){FG.hr=[...new Set([...(FG.hr||[]),added.id])]}
       if(volOn){FG.vol=[...new Set([...(FG.vol||[]),added.id])];FG.volaudit=[...new Set([...(FG.volaudit||[]),added.id])]}
@@ -6347,16 +6359,35 @@ function acctBindS(){
     await srvRoster();route();tmpModal(j.list,'임시 비밀번호 '+j.list.length+'명')};
   document.querySelectorAll('#atb .aed').forEach(b=>b.onclick=()=>{acctEditId=b.dataset.id;route()});
   document.querySelectorAll('#atb .acx').forEach(b=>b.onclick=()=>{acctEditId=null;route()});
+  document.querySelectorAll('#atb select[data-f="cat"]').forEach(sel=>sel.onchange=()=>{
+    const tr=sel.closest('tr');if(!tr)return;
+    const jg=sel.value==='jang';
+    const admEl=tr.querySelector('[data-f="adm"]'),hrEl=tr.querySelector('[data-f="hr"]'),volEl=tr.querySelector('[data-f="vol"]');
+    if(jg){
+      if(admEl){admEl.checked=false;admEl.disabled=true}
+      if(hrEl){hrEl.checked=false;hrEl.disabled=true}
+      if(volEl){volEl.checked=false;volEl.disabled=true}
+    }else{
+      if(admEl)admEl.disabled=!isAdm();
+      if(hrEl)hrEl.disabled=!!(admEl&&admEl.checked);
+      if(volEl)volEl.disabled=!!(admEl&&admEl.checked);
+    }
+  });
   document.querySelectorAll('#atb .asv').forEach(b=>b.onclick=async()=>{
     const tr=b.closest('tr'),id=b.dataset.id,a=ACCTS.find(x=>x.id===id);if(!a||!tr)return;
-    const admOn=tr.querySelector('[data-f="adm"]').checked?1:0;
+    const cat=tr.querySelector('[data-f="cat"]').value,jg=cat==='jang';
+    const admOn=jg?0:(tr.querySelector('[data-f="adm"]').checked?1:0);
     const hrEl=tr.querySelector('[data-f="hr"]'),volEl=tr.querySelector('[data-f="vol"]');
-    const hrOn=hrEl?hrEl.checked:false,volOn=volEl?volEl.checked:false;
-    const payload={id,t:tr.querySelector('[data-f="t"]').value,rk:tr.querySelector('[data-f="rk"]').value,cat:tr.querySelector('[data-f="cat"]').value,duty:tr.querySelector('[data-f="duty"]').value.trim(),adm:isAdm()?admOn:(a.adm?1:0)};
+    const hrOn=jg?false:(hrEl?hrEl.checked:false),volOn=jg?false:(volEl?volEl.checked:false);
+    const payload={id,t:tr.querySelector('[data-f="t"]').value,rk:tr.querySelector('[data-f="rk"]').value,cat,duty:tr.querySelector('[data-f="duty"]').value.trim(),adm:jg?0:(isAdm()?admOn:(a.adm?1:0))};
     b.disabled=true;
-    FG.hr=(FG.hr||[]).filter(v=>v!==id);if(hrOn&&!payload.adm)FG.hr.push(id);
-    FG.vol=(FG.vol||[]).filter(v=>v!==id);FG.volaudit=(FG.volaudit||[]).filter(v=>v!==id);
-    if(volOn&&!payload.adm){FG.vol.push(id);FG.volaudit.push(id)}
+    if(jg){
+      Object.keys(FEAT).forEach(fk=>{if(!JANG_ALLOWED_PERMS.includes(fk)&&Array.isArray(FG[fk]))FG[fk]=FG[fk].filter(v=>v!==id)});
+    }else{
+      FG.hr=(FG.hr||[]).filter(v=>v!==id);if(hrOn&&!payload.adm)FG.hr.push(id);
+      FG.vol=(FG.vol||[]).filter(v=>v!==id);FG.volaudit=(FG.volaudit||[]).filter(v=>v!==id);
+      if(volOn&&!payload.adm){FG.vol.push(id);FG.volaudit.push(id)}
+    }
     store.set('fgrants',FG);
     const j=await srv('admin_save',{account:payload});
     if(!j.ok){b.disabled=false;toast(j.error||'계정 기본정보는 전체 관리자 권한이 필요합니다 (직원정보·자원봉사 권한은 저장됨)');acctEditId=null;route();return}
@@ -6373,6 +6404,7 @@ function acctBindS(){
   const pmq=$('#pmq');if(pmq)pmq.oninput=e=>{pmQ=e.target.value.trim();const p=e.target.selectionStart,y=window.scrollY;route();window.scrollTo(0,y);const n=$('#pmq');if(n){n.focus();n.setSelectionRange(p,p)}};
   document.querySelectorAll('.pmcb').forEach(cb=>cb.onchange=()=>{
     const id=cb.dataset.id,f=cb.dataset.f,on=cb.checked,a=ACCTS.find(x=>x.id===id);if(!a||!FEAT[f])return;
+    if(isJang(a)&&!JANG_ALLOWED_PERMS.includes(f)){cb.checked=false;toast('장애직원은 해당 권한을 부여할 수 없습니다');return}
     const base=!!FEAT[f].rule(a);
     FG[f]=(FG[f]||[]).filter(v=>v!==id);
     FG['!'+f]=(FG['!'+f]||[]).filter(v=>v!==id);
