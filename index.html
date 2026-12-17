@@ -483,7 +483,9 @@ const GH=(()=>{try{return (location.protocol.startsWith('http')&&/\.github\.io$/
 const CLEAN=GH||(typeof location!=='undefined'&&String(location.protocol||'').startsWith('http'));
 if(CLEAN){try{const D=new Set(['김가온','이나래','박다솜','최라온','정마루','한바다','서도윤','오서윤','윤하람','배이현','송하준','노지후','장이든','임소율','류서아','문지안']);const fl=(k,f)=>{const v=localStorage.getItem('gw_'+k);if(v){try{const a=JSON.parse(v);if(Array.isArray(a))localStorage.setItem('gw_'+k,JSON.stringify(a.filter(f)))}catch(e){}}};fl('leave',l=>!D.has(l.n));fl('dledger',l=>!D.has(l.by));if(GH){localStorage.removeItem('gw_accts');localStorage.removeItem('gw_alog')}else{fl('accts',a=>!D.has(a.n))}}catch(e){}}
 const RANKS=['직원','선임','담당','매니저','대리','과장','팀장','국장','사무국장','원장'];
-const TEAMS=['총괄','재활행정팀','영업팀','기증전략팀','물류팀'];
+const TEAMS=['총괄','재활행정팀','영업팀(송파)','영업팀(오금)','기증전략팀','물류팀'];
+const isSalesTeam=t=>!!(t&&(t==='영업팀'||t==='오금팀'||String(t).startsWith('영업팀')));
+const normTeam=t=>t==='오금팀'?'영업팀(오금)':t==='영업팀'?'영업팀(송파)':(t||'');
 const CAT={jong:'종사자',geun:'비장애근로인',jang:'장애직원'};
 const CATSHORT={jong:'종사자',geun:'근로인',jang:'직원',part:'파트'};
 const DEF_ACCTS=[
@@ -493,7 +495,7 @@ const DEF_ACCTS=[
  ['장이든',2024,'기증전략팀','팀장','geun','',0],['임소율',2025,'기증전략팀','담당','jong','',0],['류서아',2023,'물류팀','대리','geun','',0],['문지안',2026,'물류팀','직원','jang','',0]
 ].map((a,i)=>({id:'a'+String(i+1).padStart(2,'0'),n:a[0],y:a[1],t:a[2],rk:a[3],cat:a[4],duty:a[5],adm:a[6],off:0,pin:'',uid:'gw'+String(i+1).padStart(2,'0'),tmp:''}));
 let ACCTS=_asArr(store.get('accts',null),DEF_ACCTS), ALOG=_asArr(store.get('alog',[]),[]), STAFF=[], SALES=[];
-function rebuildStaff(){STAFF=ACCTS.filter(a=>!a.off);SALES=STAFF.filter(s=>s.t==='영업팀').map(s=>s.n)}
+function rebuildStaff(){ACCTS.forEach(a=>{if(a&&a.t)a.t=normTeam(a.t)});STAFF=ACCTS.filter(a=>!a.off);SALES=STAFF.filter(s=>isSalesTeam(s.t)).map(s=>s.n)}
 rebuildStaff();
 const saveAccts=()=>{store.set('accts',ACCTS);rebuildStaff()};
 function genTmp(){const u=new Uint32Array(1);try{crypto.getRandomValues(u)}catch(e){u[0]=Math.floor(Math.random()*4e9)}return String(100000+u[0]%900000)}
@@ -535,7 +537,7 @@ function defaultRot(){
         log:[{at:'2026-12-03 09:10',text:'12/05(토) 1번: '+SALES[4]+' → 노지후',reason:'병가 대체 (예시)'}]},
    sec:{segs:[{from:'2026-11-02',order:STAFF.slice(0,6).map(s=>s.n),per:1,start:0,comp:0,at:'2026-11-01 09:00'}],ov:{},plan:{},log:[]}};
 }
-const DUTYP=()=>STAFF.filter(s=>s.cat==='jong'&&s.t!=='영업팀').map(s=>s.n);
+const DUTYP=()=>STAFF.filter(s=>s.cat==='jong'&&!isSalesTeam(s.t)).map(s=>s.n);
 const RMETA={sat:{label:'토요당직',unit:'토요일',pool:()=>DUTYP()},sec:{label:'보안당직',unit:'평일',pool:()=>DUTYP()}};
 const nextWD=s=>{let d=s;while(dow(d)===0||dow(d)===6)d=addD(d,1);return d};
 const nextCad=(k,s)=>k==='sat'?satOn(s):nextWD(s);
@@ -570,7 +572,7 @@ const chainHTML=s=>s.chain.length?'<s>'+esc(s.orig)+'</s> → '+s.chain.slice(0,
 /* ---------- 대휴 장부 (발생·사용을 한 곳에서 계산) ---------- */
 function ledger(){
   const rows=[];
-  holiAssign().forEach(h=>(h.who||[]).forEach(w=>{if(w)rows.push({n:w,type:'발생',src:'공휴일근무 · '+h.name,date:h.d,note:''})}));
+  holiAssign().forEach(h=>{if(dow(h.d)===6)(h.who||[]).forEach(w=>{if(w)rows.push({n:w,type:'발생',src:'토요 공휴일근무 · '+h.name,date:h.d,note:'토요 공휴일 (대휴 1일 + 수당)'})})});
   const rSat=(rot&&rot.sat)||null,segs=(rSat&&Array.isArray(rSat.segs))?rSat.segs.filter(g=>g&&/^\d{4}-\d{2}-\d{2}$/.test(g.from)):[];
   if(segs.length){
     const first=segs.reduce((m,g)=>g.from<m?g.from:m,segs[0].from),end=addD(TODAY_S,63);
@@ -1327,8 +1329,8 @@ function rotBind0(){
 function holiTab(){
   const H=holiAssign();
   const head='<th>날짜</th><th>구분</th>'+hHeadHtml();
-  const body=H.map(h=>`<tr><td><b>${h.d.slice(5)}</b></td><td>${esc(h.name)}</td>${h.who.map(w=>`<td>${esc(w)}</td>`).join('')}</tr>`).join('');
-  return `<section class="card"><h2>2027년 공휴일 근무 편성</h2><div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="small">공휴일에 근무하면 대휴가 1일 생깁니다. 영업담당 9:00-19:00, 당직 9:00-18:00, 오금 당직6은 오후에 송파 10:00-19:00 근무입니다.</p><button class="btn" id="ex">편성표 복사</button></section>`;
+  const body=H.map(h=>{const isSat=dow(h.d)===6;return `<tr><td><b>${h.d.slice(5)}</b> (${KD[dow(h.d)]})</td><td>${esc(h.name)}${isSat?' <span class="pill info" title="토요일이 공휴일인 경우 대휴 1일 + 수당 지급">대휴1+수당</span>':''}</td>${h.who.map(w=>`<td>${esc(w)}</td>`).join('')}</tr>`}).join('');
+  return `<section class="card"><h2>2027년 공휴일 근무 편성</h2><div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="small">공휴일 근무는 <b>수당 지급이 우선</b>입니다. 다만 <b>토요일이 공휴일인 날</b> 근무할 경우에는 <b>대휴 1일 발생과 수당 지급이 함께 적용</b>되어 대휴 대장에 자동 반영됩니다. 기본 근무시간은 영업담당 09:00~19:00, 당직 09:00~18:00, 송파 당직6(오후) 10:00~19:00입니다.</p><button class="btn" id="ex">편성표 복사</button></section>`;
 }
 function holiBind(){$('#ex').onclick=()=>copy(holiAssign().map(h=>h.d+' '+h.name+'\t'+h.who.join('\t')).join('\n'))}
 
@@ -1342,7 +1344,7 @@ function ledTab(LG){
    <label class="f">대휴 사용일<input class="in" id="ud" type="date" value="${TODAY_S}"></label>
    <button class="btn pri" id="ub" style="flex:0 0 auto">대휴 사용 기록</button></div>
   <div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>직원</th><th>구분</th><th>출처</th><th>상태</th><th>비고</th><th></th></tr></thead><tbody>${rows.map(r=>{const w=t=>r.cancel?'<s>'+t+'</s>':t;return `<tr><td>${w(dl(r.date))}</td><td>${w(esc(r.n))}</td><td>${w(r.type)}</td><td>${w(esc(r.src))}</td><td><span class="pill ${stp[r.state]}">${r.state}</span></td><td class="small">${esc(r.note||'')}</td><td>${r.ui!=null&&!r.cancel?`<button class="btn sm uc" data-i="${r.ui}">취소</button>`:''}</td></tr>`}).join('')}</tbody></table></div>
-  <p class="small">발생은 공휴일 근무와 토요당직(대휴 선택 시)에서 쌓이고, 토요당직 대휴 사용일은 본인이 직접 지정합니다(초과근무로 전환 시 초과근무 명령서에 반영). 교체나 취소된 기록은 취소선으로 남습니다. 최근 80건까지 표시합니다.</p></section>`;
+  <p class="small">발생은 <b>토요 공휴일 근무(대휴 1일 + 수당)</b>와 토요당직(대휴 선택 시)에서 자동 쌓입니다. 일반 공휴일 근무는 수당 지급이 우선이며, 예외 대휴 발생은 내 휴가 탭에서 신청할 수 있습니다. 최근 80건까지 표시합니다.</p></section>`;
 }
 function ledBind(){
   $('#lfl').onchange=()=>{lFilter=$('#lfl').value;route()};
@@ -2063,7 +2065,7 @@ const APV_ROLES=[['dr','기안자'],['mg','종사자 담당'],['tl','팀장'],['
 const apm=(o,k)=>o.ap&&o.ap[k]?`<div style="color:#b3261e;font-weight:700;font-size:12px;line-height:1.3">결재<br>${esc(o.ap[k].at.slice(5,10).replace('-','/'))}</div>`:'';
 
 /* ---------- 게시판 ---------- */
-const BCATS=['공지','업무요청','자료','일반'];
+const BCATS=['공지','업무요청','자료','일반','할일'];
 const BOARD={posts:[],cmts:[],mode:'loading',db:null,me:{id:null,isOwner:false,canEdit:false}};
 let bCat='전체',bQ='',bEdit=null,bOpen=false,BTBL=[],bLinks=[];
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2123,7 +2125,8 @@ function postHTML(p){
    ${links?`<div class="chips">${links}</div>`:''}
    <div class="cmts">${cm.map(c=>`<div class="cmt"><b>${esc(c.by||'이름 없음')}</b> <span class="small">${esc(c.at)}</span> ${canMod(c)?`<button class="btn sm" data-a="cdel" data-c="${c.id}">삭제</button>`:''}<div>${esc(c.t)}</div></div>`).join('')}
     <div class="row" style="flex-wrap:nowrap;margin-top:6px"><input class="in" id="c_${p.id}" placeholder="댓글 쓰기" aria-label="댓글"><button class="btn sm" data-a="cmt" data-id="${p.id}" style="flex:0 0 auto">등록</button></div></div>
-   <div class="tools" style="display:flex;gap:6px;margin-top:8px">${canMod(p)?`<button class="btn sm" data-a="edit" data-id="${p.id}">수정</button><button class="btn sm" data-a="del" data-id="${p.id}">삭제</button>`:''}${canAdmin()?`<button class="btn sm" data-a="pin" data-id="${p.id}">${p.pin?'고정 해제':'상단 고정'}</button>`:''}</div></article>`;
+   ${p.cat==='할일'?`<div style="margin-top:8px;padding:8px 10px;background:var(--accent-soft);border-radius:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" data-a="tododone" data-id="${p.id}" ${p.done?'checked':''} style="width:16px;height:16px">${p.done?'<s style="color:var(--ok)">완료됨</s>'+(p.doneBy?' <span class="small" style="font-weight:400">('+esc(p.doneBy)+' · '+esc((p.doneAt||'').slice(5,16))+')</span>':''):'진행 중 (완료 시 체크)'}</label><span class="small">${p.due?'기한: <b>'+esc(p.due)+'</b> · ':''}${Array.isArray(p.coops)&&p.coops.length?'협조: <b>'+esc(p.coops.join(', '))+'</b>':'나만 보기'}</span></div>`:''}
+   <div class="tools" style="display:flex;gap:6px;margin-top:8px">${canMod(p)?`<button class="btn sm" data-a="edit" data-id="${p.id}">수정</button><button class="btn sm" data-a="del" data-id="${p.id}">삭제</button>`:''}${canAdmin()&&p.cat!=='할일'?`<button class="btn sm" data-a="pin" data-id="${p.id}">${p.pin?'고정 해제':'상단 고정'}</button>`:''}</div></article>`;
 }
 const SAMPLE_POSTS=()=>[
  {id:newId('p'),cat:'공지',title:'2027년 사업계획·예산 제출 일정 안내 (예시)',body:'## 제출 순서\n1. 자체 운영위원회 통과\n2. 법인 이사회 의결\n3. 구청 보고\n\n**12월 25일 이전**에 구청 제출을 마칩니다. 팀별 자료는 이번 주 금요일까지 공유드라이브에 올려 주세요.\n\n| 단계 | 담당 | 기한 |\n|---|---|---|\n| 팀별 자료 | 각 팀장 | 12/11 |\n| 운영위원회 | 사무국장 | 12/15 |\n| 이사회 | 법인 | 12/18 |',links:[{l:'사회복지시설정보시스템',u:'https://www.ssis.go.kr'}],tables:[],pin:true,by:'예시',aid:null,at:NOW()},
@@ -2142,6 +2145,14 @@ function composerHTML(){
    <div class="row"><label class="f">분류<select class="in" id="bcat">${BCATS.map(c=>`<option ${p&&p.cat===c?'selected':''}>${c}</option>`).join('')}</select></label>
     <label class="f">작성자 이름<input class="in" id="bby" value="${esc(p?p.by:store.get('bname',''))}" placeholder="이름"></label>
     ${canAdmin()?`<label class="small" style="flex:0 0 auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="bpin" style="width:auto" ${p&&p.pin?'checked':''}> 상단 고정</label>`:''}</div>
+   <div id="btodo_box" style="padding:10px 12px;background:var(--accent-soft);border-radius:10px;display:${(p&&p.cat==='할일')||bCat==='할일'?'block':'none'}">
+     <div class="row" style="gap:8px;align-items:flex-end">
+       <label class="f" style="flex:0 0 150px">마감일 (선택)<input class="in" type="date" id="bdue" value="${esc(p&&p.due||'')}" ></label>
+       <div class="f" style="flex:1">협조자 (비워두면 나만 보입니다 · 선택 시 협조자도 함께 보고 완료 체크 가능)
+         <div id="bcoops_wrap" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${STAFF.filter(s=>!ME||s.id!==ME.id).map(s=>{const on=p&&Array.isArray(p.coops)&&p.coops.includes(s.n);return `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:99px;background:#fff;border:1px solid var(--line);cursor:pointer"><input type="checkbox" class="bcoop" value="${esc(s.n)}" ${on?'checked':''} style="width:auto">${esc(s.n)}</label>`}).join('')}</div>
+       </div>
+     </div>
+   </div>
    <label class="f">제목<input class="in" id="btitle" value="${esc(p?p.title:'')}"></label>
    <label class="f">본문<textarea class="in" id="bbody" style="min-height:150px" placeholder="내용을 적으세요">${esc(p?p.body:'')}</textarea></label>
    <details class="small"><summary style="cursor:pointer">글 서식 도움말</summary><div style="margin-top:6px;line-height:1.8">**굵게** · [글자](https://주소) · https://주소 는 자동으로 링크 · 줄 앞에 ## 제목 · - 목록 · 1. 번호 목록 · &gt; 인용<br>표: 첫 줄 | 항목 | 항목 |, 둘째 줄 |---|---|, 이어서 내용 줄. 표 편집기를 쓰면 더 쉽습니다.</div></details>
@@ -2159,6 +2170,9 @@ function renderLinks(){
 function composerBind(){
   renderLinks();
   const pv=()=>{const h=$('#bpv');if(h)h.innerHTML=md2html(gv('bbody'))+tablesHTML(BTBL)};
+  if(!bEdit&&bCat==='할일'&&$('#bcat'))$('#bcat').value='할일';
+  const tgTodo=()=>{const b=$('#btodo_box');if(b)b.style.display=gv('bcat')==='할일'?'block':'none'};
+  if($('#bcat'))$('#bcat').onchange=tgTodo;tgTodo();
   tbWidget($('#btb'),BTBL,pv);$('#bbody').addEventListener('input',pv);pv();
   $('#bcancel').onclick=()=>{bOpen=false;bEdit=null;renderComposer()};
   $('#bsave').onclick=async()=>{
@@ -2166,7 +2180,9 @@ function composerBind(){
     const by=gv('bby').trim();store.set('bname',by);
     const links=bLinks.map(k=>({l:k.l.trim(),u:(/^https?:\/\//.test(k.u.trim())?k.u.trim():'https://'+k.u.trim())})).filter(k=>/^https:\/\/\S+\.\S+/.test(k.u));
     const o=bEdit?{...bEdit}:{id:newId('p'),at:NOW(),aid:BOARD.me.id||null,cmtn:0};
-    Object.assign(o,{cat:gv('bcat'),title,body:gv('bbody'),links,tables:JSON.parse(JSON.stringify(BTBL)),by,pin:$('#bpin')?$('#bpin').checked:!!(bEdit&&bEdit.pin)});
+    const isTodo=gv('bcat')==='할일';
+    const coops=isTodo?[...document.querySelectorAll('.bcoop:checked')].map(c=>c.value):[];
+    Object.assign(o,{cat:gv('bcat'),title,body:gv('bbody'),links,tables:JSON.parse(JSON.stringify(BTBL)),by,ownerId:o.ownerId||(ME&&ME.id)||'',coops,due:isTodo?gv('bdue'):'',done:isTodo?!!o.done:false,pin:isTodo?false:($('#bpin')?$('#bpin').checked:!!(bEdit&&bEdit.pin))});
     if(bEdit)o.upd=NOW();
     bOpen=false;bEdit=null;renderComposer();await boardPut('board',o);toast('게시판에 올렸습니다');
   };
@@ -2175,7 +2191,8 @@ function renderComposer(){const h=$('#bform');if(!h)return;h.innerHTML=bOpen?com
 function renderBoardList(){
   const el=$('#bl');if(!el)return;
   const q=bQ.toLowerCase();
-  const ps=BOARD.posts.filter(p=>!p.x&&(bCat==='전체'||p.cat===bCat)&&(!q||(p.title+' '+p.body).toLowerCase().includes(q))).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.at.localeCompare(a.at));
+  const canSeePost=p=>{if(p.cat!=='할일')return true;if(!ME)return false;if(p.ownerId&&p.ownerId===ME.id)return true;if(p.by&&p.by===ME.n)return true;if(Array.isArray(p.coops)&&p.coops.includes(ME.n))return true;return false};
+  const ps=BOARD.posts.filter(p=>!p.x&&canSeePost(p)&&(bCat==='전체'?p.cat!=='할일':p.cat===bCat)&&(!q||(p.title+' '+p.body).toLowerCase().includes(q))).sort((a,b)=>(b.cat==='할일'?(a.done?1:0)-(b.done?1:0):0)||(b.pin?1:0)-(a.pin?1:0)||b.at.localeCompare(a.at));
   el.innerHTML=ps.map(postHTML).join('')||`<div class="card"><b>${BOARD.mode==='loading'?'불러오는 중입니다.':'아직 글이 없습니다.'}</b>${BOARD.mode==='loading'?'':'<p class="small">첫 글을 올리거나 예시 글로 어떻게 보이는지 확인해 보세요.</p><button class="btn" id="bsamp">예시 글 만들기</button>'}</div>`;
   const sm=$('#bsamp');if(sm)sm.onclick=async()=>{for(const p of SAMPLE_POSTS())await boardPut('board',p)};
 }
@@ -2186,6 +2203,7 @@ function boardBind(){
   const el=$('#bl');
   el.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,p=BOARD.posts.find(x=>x.id===id);
     if(a==='edit'&&p){bEdit=p;bOpen=true;BTBL=JSON.parse(JSON.stringify(p.tables||[]));bLinks=(p.links||[]).map(k=>({...k}));renderComposer();window.scrollTo(0,0)}
+    else if(a==='tododone'&&p){const on=!p.done;await boardPut('board',{...p,done:on,doneBy:on?(ME&&ME.n||''):'',doneAt:on?NOW():''});toast(on?'할 일을 완료 처리했습니다':'할 일을 진행 중으로 되돌렸습니다')}
     else if(a==='pin'&&p){await boardPut('board',{...p,pin:!p.pin})}
     else if(a==='del'&&p){if(b.dataset.s){await boardPut('board',{...p,x:true});toast('글을 삭제했습니다')}else{b.dataset.s='1';b.textContent='한 번 더 눌러 삭제';setTimeout(()=>{b.dataset.s='';b.textContent='삭제'},3000)}}
     else if(a==='cmt'){const inp=document.getElementById('c_'+id),t=(inp&&inp.value||'').trim();if(!t)return;inp.value='';await boardPut('bcmt',{id:newId('c'),pid:id,t,by:store.get('bname','')||'이름 없음',aid:BOARD.me.id||null,at:NOW()})}
@@ -2572,16 +2590,43 @@ function kGo(step,extra){K=Object.assign({step},extra||{});route()}
 const todayAll=()=>VOL.logs.filter(l=>l.date===kDate()).sort((a,b)=>a.start.localeCompare(b.start));
 function openToday(){return todayAll().filter(l=>!l.end)}
 const keypad=()=>`<div class="kp">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join('')}<button data-n="del">지우기</button><button data-n="0">0</button><button data-n="ok" class="ok">확인</button></div>`;
+let kMode='vol',kFSel='',kFT=1,kFS=5;
+function fieldInit(){
+  if(!Array.isArray(VOL.fieldSchools))VOL.fieldSchools=[];
+  if(!Array.isArray(VOL.fieldLogs))VOL.fieldLogs=[];
+}
 function kioskView(){
   if(!canSee('vol')&&!isKioskOnly(ME))return deniedCard();
+  fieldInit();
   KDAY=kDate();
   const kOnly=isKioskOnly(ME);
   const adm=typeof KIOSK_APP==='undefined'&&!kOnly;
   const hd=kOnly
     ?`<div class="kh"><div class="kbrand"><img src="${IMG.s}" alt="굿윌스토어"><span>밀알송파점 · 자원봉사</span></div><span id="kclock">${kTime().slice(0,5)}</span></div>`
     :`<div class="kh"><b>굿윌스토어 밀알송파점 · 자원봉사</b><span id="kclock">${kTime().slice(0,5)}</span></div>`+(adm?`<div class="row" style="margin-bottom:10px"><span class="sample">관리자 미리보기 · 태블릿 전용 계정에서는 이 화면만 열립니다</span><a class="btn sm" href="#vol">관리 화면으로</a></div>`:`<div class="row" style="margin-bottom:10px"><span class="sample">시험 앱 · 가짜 샘플 데이터</span><span class="small">시험용 번호: 010-5550-0101 ~ 0108</span></div>`);
+  const modeTabs=K.step==='home'||kMode==='field'?`<div class="row" style="gap:10px;margin-bottom:14px"><button type="button" class="btn ${kMode==='vol'?'pri':''}" data-km="vol" style="flex:1;min-height:54px;font-size:17px;font-weight:700">자원봉사 참여</button><button type="button" class="btn ${kMode==='field'?'pri':''}" data-km="field" style="flex:1;min-height:54px;font-size:17px;font-weight:700">특수학교 현장실습</button></div>`:'';
   let body='';
-  if(K.step==='home'){
+  if(kMode==='field'){
+    const todayFL=VOL.fieldLogs.filter(x=>x.date===kDate()).sort((a,b)=>String(b.time||'').localeCompare(String(a.time||'')));
+    if(K.step==='fdone'){
+      body=`<div class="card kcard" style="text-align:center"><h2 style="font-size:26px">현장실습 참여가 등록되었습니다</h2><p style="font-size:19px;margin:10px 0">${esc(K.msg||'')}</p><p class="small">잠시 후 처음 화면으로 돌아갑니다.</p><button class="btn kbig" data-k="fhome">처음으로</button></div>`;
+    }else{
+      const schs=VOL.fieldSchools.slice().sort((a,b)=>String(b.lastAt||'').localeCompare(String(a.lastAt||'')));
+      body=`<section class="card kcard">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">특수학교 현장실습 참여 체크</h2><span class="pill info">${kDate()} · ${kTime().slice(0,5)}</span></div>
+        <p class="small" style="margin-top:0">자주 오는 학교를 누르면 지난번 인솔교사·학생 수가 자동으로 불러와집니다. 인원이 바뀌었으면 ± 버튼으로 조정 후 등록해 주세요.</p>
+        ${schs.length?`<div style="margin-bottom:12px"><b style="font-size:13px">저장된 참여학교 선택</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${schs.map(s=>`<button type="button" class="btn ${kFSel===s.name?'pri':''}" data-fsch="${esc(s.name)}" style="min-height:46px;font-size:15px">${esc(s.name)} <span class="small" style="opacity:.85">(교사 ${s.teachers} · 학생 ${s.students})</span></button>`).join('')}</div></div>`:''}
+        <label class="f">참여학교명 (직접 입력 또는 위에서 선택)<input class="in kin" id="kfs_name" value="${esc(kFSel)}" placeholder="예: 서울○○학교" style="font-size:18px;padding:12px"></label>
+        <div class="grid g2" style="gap:12px;margin-top:12px">
+          <div class="card" style="padding:12px;text-align:center"><div style="font-weight:700;margin-bottom:8px">인솔교사 수</div><div class="row" style="justify-content:center;align-items:center;gap:12px"><button type="button" class="btn" data-fstep="t:-1" style="width:48px;height:48px;font-size:22px">-</button><input class="in" id="kfs_t" type="number" min="0" value="${kFT}" style="width:74px;text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn" data-fstep="t:1" style="width:48px;height:48px;font-size:22px">+</button></div></div>
+          <div class="card" style="padding:12px;text-align:center"><div style="font-weight:700;margin-bottom:8px">참여학생 수</div><div class="row" style="justify-content:center;align-items:center;gap:12px"><button type="button" class="btn" data-fstep="s:-1" style="width:48px;height:48px;font-size:22px">-</button><input class="in" id="kfs_s" type="number" min="0" value="${kFS}" style="width:74px;text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn" data-fstep="s:1" style="width:48px;height:48px;font-size:22px">+</button></div></div>
+        </div>
+        <button type="button" class="btn pri kbig" id="kfs_save" style="width:100%;margin-top:16px;min-height:60px;font-size:20px">현장실습 참여 등록</button>
+      </section>
+      <h2 style="margin:18px 0 6px">오늘 참여 학교 (${todayFL.length}건)</h2>
+      <div class="plist">${todayFL.map(x=>`<div class="kc done"><span class="nm">${esc(x.school)}</span><span>${esc(x.time)} · 인솔교사 ${x.teachers}명 · 학생 ${x.students}명</span></div>`).join('')||'<span class="small">오늘 등록된 현장실습 참여 기록이 없습니다.</span>'}</div>`;
+    }
+  }else if(K.step==='home'){
     const T=todayAll(),o=T.filter(l=>!l.end);
     body=`<div class="kbtns"><button class="kb pri" data-k="start">봉사 시작</button><button class="kb" data-k="end">봉사 종료</button></div><h2 style="margin:18px 0 4px">오늘 봉사 (${T.length}명) <span class="small">봉사 중 ${o.length} · 완료 ${T.length-o.length}</span></h2><p class="small" style="margin-top:0">끝낼 때는 "봉사 중"인 본인 이름을 눌러 주세요. 오늘 봉사하신 분은 끝난 뒤에도 이 목록에 남고, 내일은 사라집니다.</p><div class="plist" id="kopen">${T.map(l=>{const p=personOf(l.pid);return l.end?`<div class="kc done"><span class="nm">${esc(mk.name(p.name))}</span><span>${l.start.slice(0,5)}~${l.end.slice(0,5)} · ${fmtMin(minsBetween(l.start,l.end))} <b class="okc">완료</b></span></div>`:`<button class="kc" data-k="pick" data-id="${l.id}"><span class="nm">${esc(mk.name(p.name))}</span><span>${l.start.slice(0,5)} 시작 · <b>봉사 중</b></span></button>`}).join('')||'<span class="small">오늘 봉사를 시작한 분이 없습니다.</span>'}</div>`;
   }else if(K.step==='phone'){
@@ -2604,7 +2649,7 @@ function kioskView(){
     body=`<div class="card kcard" style="text-align:center"><h2 style="font-size:28px">${K.step==='sdone'?'봉사가 시작되었습니다':'수고하셨습니다'}</h2><p style="font-size:20px;margin:8px 0">${esc(K.msg||'')}</p><p class="small">잠시 후 처음 화면으로 돌아갑니다.</p><button class="btn kbig" data-k="home">처음으로</button></div>`;
   }
   const ft=kOnly?`<div class="kfoot"><span>${esc(ME.n)} · 태블릿 전용</span><div class="row" style="gap:6px;flex:0 0 auto"><button type="button" class="btn sm" id="k_pw">비밀번호</button><button type="button" class="btn sm" id="k_lo">나가기</button></div></div>`:'';
-  return `<div class="kiosk" id="kw">${hd}${body}${ft}</div>`;
+  return `<div class="kiosk" id="kw">${hd}${modeTabs}${body}${ft}</div>`;
 }
 function mkPad(c){
   if(!c||!c.getContext)return;const x=c.getContext('2d');x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#111';c._dirty=false;let on=false;
@@ -2617,6 +2662,30 @@ function kioskBind(){
   const w=$('#kw');if(!w)return;
   if($('#k_pw'))$('#k_pw').onclick=()=>pinDialog();
   if($('#k_lo'))$('#k_lo').onclick=()=>{if(confirm('태블릿 계정을 로그아웃할까요?'))logout()};
+  if(K.step==='fdone')KT=setTimeout(()=>{K={step:'home'};route()},4500);
+  w.querySelectorAll('[data-km]').forEach(b=>b.onclick=()=>{kMode=b.dataset.km;K={step:'home'};route()});
+  w.querySelectorAll('[data-fsch]').forEach(b=>b.onclick=()=>{
+    const nm=b.dataset.fsch,sc=VOL.fieldSchools.find(x=>x.name===nm);
+    kFSel=nm;if(sc){kFT=sc.teachers;kFS=sc.students}route();
+  });
+  w.querySelectorAll('[data-fstep]').forEach(b=>b.onclick=()=>{
+    const [who,d]=b.dataset.fstep.split(':');
+    const inp=who==='t'?$('#kfs_t'):$('#kfs_s');
+    const v=Math.max(0,(+inp.value||0)+(+d));
+    inp.value=v;if(who==='t')kFT=v;else kFS=v;
+  });
+  if($('#kfs_save'))$('#kfs_save').onclick=()=>{
+    fieldInit();
+    const nm=($('#kfs_name').value||'').trim(),t=Math.max(0,+$('#kfs_t').value||0),s=Math.max(0,+$('#kfs_s').value||0);
+    if(!nm){toast('참여학교명을 입력하거나 선택해 주세요');return}
+    const dt=kDate(),tm=kTime().slice(0,5);
+    VOL.fieldLogs.push({id:'fl'+Date.now().toString(36),date:dt,school:nm,teachers:t,students:s,time:tm,at:NOW()});
+    const ex=VOL.fieldSchools.find(x=>x.name===nm);
+    if(ex){ex.teachers=t;ex.students=s;ex.lastAt=NOW()}
+    else VOL.fieldSchools.push({id:'fs'+Date.now().toString(36),name:nm,teachers:t,students:s,lastAt:NOW()});
+    volPut();kFSel='';K={step:'fdone',msg:nm+' · 인솔교사 '+t+'명 · 참여학생 '+s+'명 ('+tm+')'};route();
+  };
+  w.querySelectorAll('[data-k="fhome"]').forEach(b=>b.onclick=()=>{K={step:'home'};route()});
   KI=setInterval(()=>{const c=$('#kclock');if(c)c.textContent=kTime().slice(0,5);if(K.step==='home'&&KDAY&&KDAY!==kDate())route()},15000);
   const idle=()=>{clearTimeout(KIDLE);if(K.step!=='home')KIDLE=setTimeout(()=>kGo('home'),90000)};
   w.addEventListener('pointerdown',idle);w.addEventListener('keydown',idle);idle();
@@ -2691,7 +2760,7 @@ function kEndSave(){
 /* ----- 기능 공개 설정 카드 (기능마다 따로) ----- */
 let pmTeam='',pmQ='';
 const PM_ORDER=['hr','sinfo_pers','sinfo_sens','vol','volaudit','salesedit','holi_edit','mkt','deadlines'];
-const PM_SHORT={hr:'직원정보 관리',sinfo_pers:'개인정보 조회',sinfo_sens:'민감정보 조회',vol:'자원봉사 관리',volaudit:'봉사 열람기록',salesedit:'영업 스케줄',holi_edit:'공휴일·당직',mkt:'문자·카톡',deadlines:'제출 기한'};
+const PM_SHORT={hr:'직원정보 관리',sinfo_pers:'개인정보 조회',sinfo_sens:'민감정보 조회',vol:'자원봉사 관리',volaudit:'봉사 열람기록',field:'현장실습 관리',salesedit:'영업 스케줄',holi_edit:'공휴일·당직',mkt:'문자·카톡',deadlines:'제출 기한'};
 function featCard(){
   const cols=PM_ORDER.filter(k=>FEAT[k]).concat(Object.keys(FEAT).filter(k=>!PM_ORDER.includes(k)));
   const act=ACCTS.filter(a=>!a.off&&(!pmTeam||a.t===pmTeam)&&(!pmQ||(a.n+a.t+a.rk+(a.duty||'')).includes(pmQ))).sort((a,b)=>TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
@@ -2704,7 +2773,7 @@ function featCard(){
 }
 
 /* ======== 영업팀 주간 근무 편성 · 연가 승인 (가짜 샘플 데이터) ======== */
-FEAT.salesedit={label:'영업팀 근무 편성표 편집',rule:a=>a.t==='영업팀'&&a.cat==='jong',ruleText:'영업팀 종사자'};
+FEAT.salesedit={label:'영업팀 근무 편성표 편집',rule:a=>isSalesTeam(a.t)&&a.cat==='jong',ruleText:'영업팀(송파·오금) 종사자'};
 if(!FG.salesedit)FG.salesedit=['a05'];
 (function(){
   /* 보안 조치: 특정 실명 계정 시드 제거됨 */
@@ -2785,6 +2854,7 @@ function apprBind(){
   document.querySelectorAll('.dl-open').forEach(b=>b.onclick=e=>{e.preventDefault();openDocModal(b.dataset.id)});
   document.querySelectorAll('.dl-apv').forEach(b=>b.onclick=()=>{if(docApproveById(b.dataset.id))route()});
 }
+const canRecall=r=>!!(ME&&r&&!r.x&&r.n===ME.n&&r.st==='대기'&&(!Array.isArray(r.aps)||r.aps.length===0));
 const stPill=(k,r)=>r.x?'<span class="pill bad">취소</span>':r.st==='대기'?'<span class="pill warn">결재 중</span> <span class="small">'+chainText(k,r)+'</span>':r.st==='반려'?'<span class="pill bad">반려</span>'+((r.aps||[]).length?' <span class="small">'+esc(r.aps[r.aps.length-1].role+' '+r.aps[r.aps.length-1].n)+'</span>':''):'<span class="pill ok">승인</span>'+((r.aps||[]).length?' <span class="small">'+esc(r.aps[r.aps.length-1].role+' '+r.aps[r.aps.length-1].n+' · '+r.aps[r.aps.length-1].at)+'</span>':'');
 
 /* ---------- 결재함 ---------- */
@@ -3069,10 +3139,10 @@ function schedBind(){
 }
 
 /* ======== 메뉴 구조: 홈 · 게시판 · 근무상황 · 문서관리 · 자원봉사 관리 · 직원관리 · 매뉴얼 · 굿윌 로드북 ======== */
-const NAVG={leave:'work',draft:'docs',official:'docs',memo:'docs',docledger:'docs',staff:'people',acct:'admin',sheets:'admin'};
+const NAVG={leave:'work',draft:'docs',official:'docs',memo:'docs',docledger:'docs',forms:'docs',staff:'people',acct:'admin',sheets:'admin'};
 const GTABS={
   work:()=>[['leave','휴가관리대장']],
-  docs:()=>[['draft','내부기안'],['official','발송공문'],['memo','업무연락서'],['docledger','문서대장']],
+  docs:()=>[['draft','내부기안'],['official','발송공문'],['memo','업무연락서'],['docledger','문서대장'],['forms','양식 자료실']],
   people:()=>[['staff','직원 명단']],
   admin:()=>isAdm()?[['acct','계정 관리'],['sheets','구글 시트 연동']]:[]};
 function groupBar(r){
@@ -3085,6 +3155,7 @@ function navItems(){
   if(isApprover())it.push(['appr','#appr','결재함','check']);
   it.push(['board','#board','게시판','board'],['work','#leave','근무상황','leave'],['docs','#draft','문서관리','draft']);
   if(canVolPage())it.push(['vol','#vol','자원봉사 관리','heart']);
+  if(canSee('field'))it.push(['field','#field','현장실습 관리','book']);
   if(canSee('mkt'))it.push(['mkt','#mkt','문자 및 카톡 발송','official']);
   it.push(['people','#staff','직원관리','people'],['manual','#manual','매뉴얼','book']);
   if(isAdm())it.push(['admin','#acct','계정관리','gear']);
@@ -3774,7 +3845,7 @@ function holiTab(){
   HLOG=_asArr(HLOG,[]);const log=HLOG.slice(0,8).map(l=>`<li class="small">${esc(l&&l.at)} · ${esc(l&&l.by)} · ${esc(l&&l.text)}</li>`).join('');
   return `<section class="card"><h2>2027년 공휴일 근무 편성</h2><p class="small" style="margin-top:0">${ed?'칸마다 종사자·비장애근로인 중에서 골라 바꿀 수 있습니다. 같은 날 같은 사람을 두 칸에 넣을 수는 없습니다.':'편성 변경은 관리자·인사담당자·사무국장만 할 수 있습니다.'}</p>
   <div class="legend" style="margin:0 0 8px"><span><i style="background:#cfe4f7;border:1px solid #9dc3e6"></i>송파 영업담당</span><span><i style="background:#edf5fc;border:1px solid #c5dcf3"></i>송파 당직</span><span><i style="background:#f9dfb8;border:1px solid #e8b974"></i>오금 영업담당</span><span><i style="background:#fdf4e6;border:1px solid #f0d7b2"></i>오금 당직</span></div>
-  <div class="tbl-wrap"><table class="hol"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="small">공휴일에 근무하면 대휴가 1일 생깁니다. 영업담당 9:00-19:00, 당직 9:00-18:00, 오금 당직6은 오후에 송파 10:00-19:00 근무입니다.</p><button class="btn" id="ex">편성표 복사</button>${log?`<details style="margin-top:10px"><summary class="small">변경 이력</summary><ul style="margin:6px 0 0;padding-left:18px">${log}</ul></details>`:''}</section>${holiChart()}`;
+  <div class="tbl-wrap"><table class="hol"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="small">공휴일 근무는 <b>수당 지급이 우선</b>입니다. 다만 <b>토요일이 공휴일인 날</b> 근무할 경우에는 <b>대휴 1일 발생과 수당 지급이 함께 적용</b>되어 대휴 대장에 자동 반영됩니다. 기본 근무시간은 영업담당 09:00~19:00, 당직 09:00~18:00, 송파 당직6(오후) 10:00~19:00입니다.</p><button class="btn" id="ex">편성표 복사</button>${log?`<details style="margin-top:10px"><summary class="small">변경 이력</summary><ul style="margin:6px 0 0;padding-left:18px">${log}</ul></details>`:''}</section>${holiChart()}`;
 }
 function holiBind(){
   const ex=$('#ex');if(ex)ex.onclick=()=>copy(holiAssign().map(h=>h.d+' '+h.name+'\t'+h.who.join('\t')).join('\n'));
@@ -3791,10 +3862,11 @@ function holiBind(){
 }
 
 /* ======== 문구 보관함 · 마케팅 관리 ======== */
-FEAT.mkt={label:'문자 및 카톡 발송 · 문구 보관함',rule:a=>a.rk==='사무국장'||a.rk==='원장'||(a.rk==='팀장'&&(a.t==='기증전략팀'||a.t==='영업팀')),ruleText:'원장·사무국장·영업팀장·기증전략팀장'};
+FEAT.mkt={label:'문자 및 카톡 발송 · 문구 보관함',rule:a=>a.rk==='사무국장'||a.rk==='원장'||(a.rk==='팀장'&&(a.t==='기증전략팀'||isSalesTeam(a.t))),ruleText:'원장·사무국장·영업팀장·기증전략팀장'};
 FEAT.sinfo_pers={label:'직원 개인정보 조회',short:'개인정보',rule:()=>true,ruleText:'전체 직원 (사유 기록 후 열람)'};
 FEAT.sinfo_sens={label:'직원 민감정보 조회',short:'민감정보',rule:a=>!!a.adm||a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장',ruleText:'관리자 · 원장 · 사무국장'};
 FEAT.holi_edit={label:'공휴일·당직 편성',short:'공휴일·당직',rule:a=>!!a.adm||a.duty==='사무국장',ruleText:'관리자 · 사무국장'};
+FEAT.field={label:'특수학교 현장실습 관리',short:'현장실습',rule:a=>!!a.adm||(a.t==='재활행정팀'&&(a.rk==='팀장'||/직업|훈련|재활/.test((a.duty||'')+(a.rk||'')))),ruleText:'재활행정팀 직업재활 팀장·직업훈련교사 · 관리자'};
 (function(){
   /* 보안 조치: 특정 계정 시드 제거됨 */
 })();
@@ -4134,7 +4206,7 @@ function tripTab(){
   ${apprCard(r=>TRIPS.includes(r),'내가 결재할 출장명령서')}
   <section class="card" style="margin-top:14px"><h2>출장명령서 목록</h2>
     <div class="tbl-wrap"><table><thead><tr><th>출장일</th><th>신청자</th><th>출장지</th><th>출장 목적</th><th>결재 상태</th><th></th></tr></thead><tbody>
-      ${mine.map(({r,i})=>`<tr><td style="white-space:nowrap">${esc(r.d)}${r.d2&&r.d2!==r.d?'~'+esc(r.d2.slice(5)):''}${r.t1?`<div class="small">${esc(r.t1)}</div>`:''}</td><td><b>${esc(r.n)}</b></td><td>${esc(r.dest||'')}</td><td>${esc(r.purp||'')}</td><td>${stPill('trip',r)}</td><td style="white-space:nowrap"><button class="btn sm trpv" data-i="${i}">미리보기·출력</button>${r.n===ME.n&&r.st==='대기'?` <button class="btn sm trcx" data-i="${i}">취소</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="small">등록된 출장명령서가 없습니다.</td></tr>'}
+      ${mine.map(({r,i})=>`<tr><td style="white-space:nowrap">${esc(r.d)}${r.d2&&r.d2!==r.d?'~'+esc(r.d2.slice(5)):''}${r.t1?`<div class="small">${esc(r.t1)}</div>`:''}</td><td><b>${esc(r.n)}</b></td><td>${esc(r.dest||'')}</td><td>${esc(r.purp||'')}</td><td>${stPill('trip',r)}</td><td style="white-space:nowrap"><button class="btn sm trpv" data-i="${i}">미리보기·출력</button>${canRecall(r)?` <button class="btn sm trrc" data-i="${i}">회수·수정</button>`:''}${r.n===ME.n&&r.st==='대기'?` <button class="btn sm trcx" data-i="${i}">취소</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="small">등록된 출장명령서가 없습니다.</td></tr>'}
     </tbody></table></div></section>`;
 }
 function tripBind(){
@@ -4149,6 +4221,22 @@ function tripBind(){
     toast(rec.st==='승인'?'출장명령서를 등록했습니다':'출장명령서를 신청했습니다 (결재선에 자동 상신)');route();
   };
   document.querySelectorAll('.trcx').forEach(b=>b.onclick=()=>{const r=TRIPS[+b.dataset.i];if(!r||r.n!==ME.n)return;if(!confirm('이 출장명령서 신청을 취소할까요?'))return;r.x=true;tripPut();toast('취소했습니다');route()});
+  document.querySelectorAll('.trrc').forEach(b=>b.onclick=()=>{
+    const r=TRIPS[+b.dataset.i];if(!canRecall(r))return;
+    const m=modal(`<h2>출장명령서 회수·수정</h2><p class="small" style="margin-top:0">첫 결재 전이므로 수정 후 다시 상신할 수 있습니다. 회수 이력은 남습니다.</p>
+      <div class="row" style="gap:8px"><label class="f">시작일<input class="in" type="date" id="trcd1" value="${esc(r.d)}"></label><label class="f">종료일<input class="in" type="date" id="trcd2" value="${esc(r.d2||r.d)}"></label><label class="f">시간<input class="in" id="trct" value="${esc(r.t1||'')}"></label></div>
+      <div class="row" style="gap:8px;margin-top:8px"><label class="f">출장지<input class="in" id="trcdest" value="${esc(r.dest||'')}"></label><label class="f" style="flex:2">출장 목적<input class="in" id="trcpurp" value="${esc(r.purp||'')}"></label></div>
+      <div class="row" style="gap:8px;margin-top:8px"><label class="f">교통수단<input class="in" id="trcveh" value="${esc(r.veh||'')}"></label><label class="f">동행자<input class="in" id="trcw" value="${esc(r.with||'')}"></label><label class="f">여비<input class="in" id="trcc" value="${esc(r.cost||'실비')}"></label></div>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="btn sm" id="trcx2">닫기</button><button type="button" class="btn sm pri" id="trcok">수정 후 재상신</button></div>`);
+    m.querySelector('#trcx2').onclick=()=>m.close();
+    m.querySelector('#trcok').onclick=()=>{
+      r.hist=Array.isArray(r.hist)?r.hist:[];r.hist.push({at:NOW(),by:ME.n,prev:r.d+' '+r.dest});
+      r.d=m.querySelector('#trcd1').value||r.d;r.d2=m.querySelector('#trcd2').value||r.d;r.t1=m.querySelector('#trct').value.trim();
+      r.dest=m.querySelector('#trcdest').value.trim();r.purp=m.querySelector('#trcpurp').value.trim();
+      r.veh=m.querySelector('#trcveh').value.trim();r.with=m.querySelector('#trcw').value.trim();r.cost=m.querySelector('#trcc').value.trim()||'실비';
+      submitRec('trip',r);tripPut();toast('출장명령서를 수정하여 다시 상신했습니다');m.close();route();
+    };
+  });
   document.querySelectorAll('.trpv').forEach(b=>b.onclick=()=>{
     const r=TRIPS[+b.dataset.i];if(!r)return;
     const pages=tripPages(r);
@@ -4318,6 +4406,43 @@ async function otPDF(pages,fn){
   finally{host.remove()}
 }
 /* ---- 화면 ---- */
+/* ---- v30 초과근무 시간 계산 · 포맷(18:00-22:00(4:00)) · 주/월 누계 ---- */
+function otSpanMins(t1,t2,brk){
+  if(!t1||!t2)return 0;
+  let m=Math.round(tmin(t2)-tmin(t1));
+  if(m<0)m+=24*60;
+  return Math.max(0,m-(brk||0));
+}
+function otRecMins(e){
+  if(!e)return 0;
+  const a=e.c1&&e.c2?e.c1:e.t1,b=e.c1&&e.c2?e.c2:e.t2;
+  return otSpanMins(a,b,e.brk||0);
+}
+function fmtHM(m){
+  const n=Math.max(0,Math.round(m||0));
+  return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+}
+function fmtOtSpan(t1,t2,brk){
+  if(!t1||!t2)return '-';
+  return t1+'-'+t2+'('+fmtHM(otSpanMins(t1,t2,brk))+')';
+}
+function otSummaryHTML(list,title){
+  if(!list||!list.length)return '';
+  const byPerson={};
+  list.forEach(e=>{
+    const m=otRecMins(e),w=mondayOf(e.d);
+    if(!byPerson[e.n])byPerson[e.n]={tot:0,wks:{}};
+    byPerson[e.n].tot+=m;
+    byPerson[e.n].wks[w]=(byPerson[e.n].wks[w]||0)+m;
+  });
+  const names=Object.keys(byPerson).sort((a,b)=>a.localeCompare(b,'ko'));
+  const weeks=[...new Set(list.map(e=>mondayOf(e.d)))].sort();
+  return `<div style="margin:10px 0;padding:10px 12px;background:var(--accent-soft);border-radius:10px">
+    <div style="font-size:13px;font-weight:700;margin-bottom:6px">${esc(title)} <span class="small" style="font-weight:400">(주간 기준: 월~일 · 주 12시간 초과 시 강조)</span></div>
+    <div class="tbl-wrap"><table style="margin:0;background:#fff"><thead><tr><th>성명</th>${weeks.map(w=>`<th class="num">${w.slice(5)}주</th>`).join('')}<th class="num">월 누계</th></tr></thead><tbody>
+    ${names.map(n=>{const p=byPerson[n];return `<tr><td><b>${esc(n)}</b></td>${weeks.map(w=>{const wm=p.wks[w]||0;return `<td class="num"${wm>720?' style="color:var(--bad);font-weight:700"':''}>${wm?fmtHM(wm):'-'}</td>`}).join('')}<td class="num"><b>${fmtHM(p.tot)}</b></td></tr>`}).join('')}
+    </tbody></table></div></div>`;
+}
 function otTab(){
   const synced=otSync();if(synced)setTimeout(()=>toast('운행일지에서 초과근무 '+synced+'건을 자동으로 연결했습니다'),50);
   const mt=otTeams();if(!otTeam||(!mt.includes(otTeam)&&otTeam!==otT(ME)))otTeam=otT(ME);
@@ -4341,17 +4466,19 @@ function otTab(){
    <label class="f">처리시한<input class="in" type="date" id="otdu"></label>
    <button class="btn pri" style="flex:0 0 auto">추가</button></form>
    <p class="small" id="otm1" style="margin:6px 0 0"></p>
-   <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>명령 시간</th><th>구분</th><th>해야 할 일</th><th>처리시한</th><th>변경된 시간</th><th></th></tr></thead><tbody>
-   ${mine.map(e=>{const lk=myLocked(e),i=OTE.indexOf(e);const brkTxt=e.brk?`<div class="small">휴게 ${e.brk/60}시간 제외 · ${e.hrs||8}시간</div>`:'';return `<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td>${e.t1}~${e.t2}${brkTxt}</td><td>${e.cls}${e.auto===2?' <span class="pill ok" title="토요당직에서 자동 연결">토요당직</span>':e.auto?' <span class="pill info" title="운행일지에서 자동 연결">운행일지</span>':''}</td>
+   ${otSummaryHTML(mine,'내 초과근무 주·월 누계')}
+   <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>명령 시간 (소요)</th><th>구분</th><th>해야 할 일</th><th>처리시한</th><th>변경된 시간</th><th></th></tr></thead><tbody>
+   ${mine.map(e=>{const lk=myLocked(e),i=OTE.indexOf(e);const brkTxt=e.brk?`<div class="small">휴게 ${e.brk/60}시간 제외</div>`:'';return `<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td style="white-space:nowrap"><b>${fmtOtSpan(e.t1,e.t2,e.brk)}</b>${brkTxt}</td><td>${e.cls}${e.auto===2?' <span class="pill ok" title="토요당직에서 자동 연결">토요당직</span>':e.auto?' <span class="pill info" title="운행일지에서 자동 연결">운행일지</span>':''}</td>
    <td><input class="in oted" data-i="${i}" data-f="work" value="${esc(e.work)}"${lk?' disabled':''}></td><td>${e.due?md(e.due):'-'}</td>
    <td style="white-space:nowrap"><input class="in oted" data-i="${i}" data-f="c1" type="time" value="${e.c1||''}" style="width:92px"${lk?' disabled':''}> ~ <input class="in oted" data-i="${i}" data-f="c2" type="time" value="${e.c2||''}" style="width:92px"${lk?' disabled':''}></td>
    <td>${lk?'':`<button class="btn sm otdel" data-i="${i}" style="flex:0 0 auto;width:auto">삭제</button>`}</td></tr>`}).join('')||'<tr><td colspan="7" class="small">이번 달 작성한 초과근무가 없습니다.</td></tr>'}</tbody></table></div>
    <p class="small" style="margin:6px 0 0">실제로 근무한 시간이 명령 시간과 다르면 “변경된 시간”에 적습니다.</p></section>
   <section class="card" style="margin-top:14px"><h2>${esc(team)} · 월 결재</h2>${chainRow}
-   <div class="row">${mng&&(!B||B.st==='반려')?`<button class="btn pri" id="otsub" style="flex:0 0 auto"${all.length?'':' disabled'}>월 결재 올리기 (${all.length}건)</button>`:''}
+   <div class="row">${mng&&(!B||B.st==='반려'||B.st==='회수')?`<button class="btn pri" id="otsub" style="flex:0 0 auto"${all.length?'':' disabled'}>월 결재 올리기 (${all.length}건)</button>`:''}
+   ${mng&&B&&B.st==='대기'&&(!B.aps||B.aps.length===0)?`<button class="btn" id="otrc" style="flex:0 0 auto">결재 회수(수정)</button>`:''}
    ${canAp?`<button class="btn pri" id="otap" style="flex:0 0 auto">승인</button><button class="btn" id="otrj" style="flex:0 0 auto">반려</button>`:''}
    ${last?`<button class="btn" id="otcn" style="flex:0 0 auto">내 서명 취소</button>`:''}</div>${lockMsg(locked&&false)}
-   ${mng?`<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>성명</th><th>시간</th><th>구분</th><th>해야 할 일</th><th>변경된 시간</th></tr></thead><tbody>${all.map(e=>`<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td>${esc(e.n)}</td><td>${e.t1}~${e.t2}${e.brk?`<div class="small">휴게 ${e.brk/60}h 제외 · ${e.hrs||8}h</div>`:''}</td><td>${e.cls}${e.auto===2?' <span class="pill ok">토요당직</span>':''}</td><td>${esc(e.work)}</td><td>${e.c1?e.c1+'~'+e.c2:'-'}</td></tr>`).join('')||'<tr><td colspan="6" class="small">작성된 초과근무가 없습니다.</td></tr>'}</tbody></table></div>`:'<p class="small">팀 전체 내용은 팀장·인사담당·국장·원장이 볼 수 있습니다.</p>'}</section>
+   ${mng?otSummaryHTML(all,team+' 직원별 주·월 누계')+`<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>성명</th><th>시간 (소요)</th><th>구분</th><th>해야 할 일</th><th>변경된 시간</th></tr></thead><tbody>${all.map(e=>`<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td>${esc(e.n)}</td><td style="white-space:nowrap"><b>${fmtOtSpan(e.t1,e.t2,e.brk)}</b>${e.brk?`<div class="small">휴게 ${e.brk/60}h 제외</div>`:''}</td><td>${e.cls}${e.auto===2?' <span class="pill ok">토요당직</span>':''}</td><td>${esc(e.work)}</td><td>${e.c1&&e.c2?fmtOtSpan(e.c1,e.c2,e.brk):'-'}</td></tr>`).join('')||'<tr><td colspan="6" class="small">작성된 초과근무가 없습니다.</td></tr>'}</tbody></table></div>`:'<p class="small">팀 전체 내용은 팀장·인사담당·국장·원장이 볼 수 있습니다.</p>'}</section>
   <section class="card" style="margin-top:14px"><h2>일별 명령서 출력 <span class="small">A4 · 서식 고정</span></h2>
    ${ok?'':'<p class="small" style="margin:0 0 8px">월 결재가 모두 끝나면 인쇄와 PDF 저장이 열립니다. 지금은 미리보기만 됩니다.</p>'}
    ${mng||ok?`<div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>인원</th><th></th></tr></thead><tbody>${days.map(d=>`<tr><td>${md(d)}(${KD[dow(d)]})</td><td>${new Set(OTE.filter(e=>e.team===team&&e.d===d).map(e=>e.n)).size}명</td><td class="row" style="gap:6px"><button class="btn sm otpv" data-d="${d}" style="flex:0 0 auto;width:auto">미리보기</button><button class="btn sm otpr" data-d="${d}" style="flex:0 0 auto;width:auto"${ok?'':' disabled'}>인쇄</button><button class="btn sm otpd" data-d="${d}" style="flex:0 0 auto;width:auto"${ok?'':' disabled'}>PDF</button></td></tr>`).join('')||'<tr><td colspan="3" class="small">출력할 날짜가 없습니다.</td></tr>'}</tbody></table></div>
@@ -4391,6 +4518,12 @@ function otBind(){
   };
   const act=v=>{const B=otB(team,ym);if(!B||!canApprove('ot',B))return;const s=curStep('ot',B);const sg=v==='승인'?(sigOf(ME.id)||''):'';B.aps.push({role:s.role,id:ME.id,n:ME.n,at:NOW(),v,sig:sg});if(v==='반려')B.st='반려';else if(B.aps.length>=B.chain.length)B.st='승인';otmPut();toast(v==='반려'?'반려했습니다':B.st==='승인'?'최종 승인했습니다. 이제 출력할 수 있습니다':'승인했습니다');rr()};
   const ap=$('#otap');if(ap)ap.onclick=()=>act('승인');const rj=$('#otrj');if(rj)rj.onclick=()=>act('반려');
+  if($('#otrc'))$('#otrc').onclick=()=>{
+    const B=otB(otTeam,otYM);if(!B||B.st!=='대기'||(B.aps&&B.aps.length))return;
+    if(!confirm('첫 결재 전이므로 월 결재를 회수합니다. 수정 후 다시 올릴 수 있으며 회수 이력은 남습니다. 회수할까요?'))return;
+    B.hist=Array.isArray(B.hist)?B.hist:[];B.hist.push({at:NOW(),by:ME.n,action:'회수'});
+    B.st='회수';otmPut();toast('월 결재를 회수했습니다. 수정 후 다시 올려 주세요');rr();
+  };
   const cn=$('#otcn');if(cn)cn.onclick=()=>{const B=otB(team,ym);if(!B||!B.aps.length||B.aps[B.aps.length-1].id!==ME.id)return;B.aps.pop();B.st='대기';otmPut();toast('서명을 취소했습니다');rr()};
   const pagesFor=d=>d==='*'?otAllPages(team,ym):otPages(team,d,otB(team,ym));
   document.querySelectorAll('.otpv').forEach(b=>b.onclick=()=>{
@@ -4517,7 +4650,7 @@ function mineTab(LG){
   const h=mineTab0(LG);
   const mine=leave.filter(l=>l.n===ME.n&&(!l.g||l.lead)).sort((x,y)=>y.d.localeCompare(x.d)).slice(0,12);
   const rows=mine.map(l=>{const i=leave.indexOf(l);
-    return `<tr><td>${l.x?'<s>'+lvSpan(l)+'</s>':lvSpan(l)}</td><td>${esc(lvLab(l))}</td><td class="num">${l.x?'<s>'+(l.gd||l.days)+'</s>':(l.gd||l.days)}</td><td class="small">${esc(l.r||'')}</td><td>${stPill('leave',l)}</td><td>${l.x||l.st==='반려'?'':`<button class="btn sm lc" data-i="${i}">취소</button>`}</td></tr>`}).join('');
+    return `<tr><td>${l.x?'<s>'+lvSpan(l)+'</s>':lvSpan(l)}</td><td>${esc(lvLab(l))}</td><td class="num">${l.x?'<s>'+(l.gd||l.days)+'</s>':(l.gd||l.days)}</td><td class="small">${esc(l.r||'')}${Array.isArray(l.hist)&&l.hist.length?' <span class="pill info" title="회수 후 재상신 이력 있음">수정됨</span>':''}</td><td>${stPill('leave',l)}</td><td style="white-space:nowrap">${canRecall(l)?`<button class="btn sm lrc" data-i="${i}">회수·수정</button> `:''}${l.x||l.st==='반려'?'':`<button class="btn sm lc" data-i="${i}">취소</button>`}</td></tr>`}).join('');
   const sec=`<section class="card" style="margin-top:14px"><h2>내 휴가 신청·기록</h2>
    <form id="mf" class="row" style="align-items:flex-end">
     <label class="f">구분<select class="in" id="lvk"><option>연차</option><option>오전반차</option><option>오후반차</option><option>공가</option><option>기타</option></select></label>
@@ -4648,6 +4781,25 @@ function mineBind(){
   $('#lvcm').onclick=()=>lvDoPrint(ME.n,'cm');
   mySatBind();
   $('#lvme').onclick=()=>{lPerson=ME.n;pYM=TODAY_S.slice(0,7);route()};
+  document.querySelectorAll('.lrc').forEach(b=>b.onclick=()=>{
+    const l=leave[+b.dataset.i];if(!canRecall(l))return;
+    const m=modal(`<h2>휴가 신청 회수·수정</h2><p class="small" style="margin-top:0">첫 결재가 처리되기 전이므로 내용을 고쳐 다시 상신할 수 있습니다. 회수·수정 이력은 기록에 남습니다.</p>
+      <div class="row" style="gap:8px"><label class="f">구분<select class="in" id="rck">${['연차','오전반차','오후반차','공가','기타'].map(k=>`<option ${lvLab(l)===k?'selected':''}>${k}</option>`).join('')}</select></label>
+      <label class="f">시작일<input class="in" type="date" id="rcd1" value="${esc(l.d)}"></label>
+      <label class="f">종료일<input class="in" type="date" id="rcd2" value="${esc(l.d2||l.d)}"></label></div>
+      <label class="f" style="margin-top:8px">사유<input class="in" id="rcr" value="${esc(l.r||'')}"></label>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="btn sm" id="rcx">닫기</button><button type="button" class="btn sm pri" id="rcok">수정 후 재상신</button></div>`);
+    m.querySelector('#rcx').onclick=()=>m.close();
+    m.querySelector('#rcok').onclick=()=>{
+      const k=m.querySelector('#rck').value,d1=m.querySelector('#rcd1').value,d2=m.querySelector('#rcd2').value||d1,r=m.querySelector('#rcr').value.trim();
+      if(!d1)return;
+      const half=k==='오전반차'||k==='오후반차';
+      l.hist=Array.isArray(l.hist)?l.hist:[];
+      l.hist.push({at:NOW(),by:ME.n,prev:l.d+(l.d2&&l.d2!==l.d?'~'+l.d2:'')+' '+lvLab(l)});
+      l.d=d1;l.d2=half?d1:(d2<d1?d1:d2);l.k=k;l.r=r;l.days=half?0.5:Math.max(1,diffD(l.d2,l.d)+1);if(l.gd)l.gd=l.days;
+      submitRec('leave',l);store.set('leave',leave);toast('회수 후 수정하여 다시 상신했습니다');m.close();route();
+    };
+  });
 }
 
 /* ---- 개인 현황 페이지 ---- */
@@ -5493,7 +5645,8 @@ const srvAcct=a=>({id:a.id,n:a.n,y:a.y||+TODAY_S.slice(0,4),t:a.t||'',rk:a.rk||'
 async function srvRoster(){
   const j=await srv('roster');if(!j.ok)return false;
   ACCTS=j.accounts.map(srvAcct);
-  const ts=[...new Set(ACCTS.map(a=>a.t).filter(Boolean))];ts.forEach(t=>{if(!TEAMS.includes(t))TEAMS.push(t)});
+  ACCTS.forEach(a=>{if(a&&a.t)a.t=normTeam(a.t)});
+  const ts=[...new Set(ACCTS.map(a=>a.t).filter(Boolean))];ts.forEach(t=>{if(t&&!TEAMS.includes(t))TEAMS.push(t)});
   const rk=[...new Set(ACCTS.map(a=>a.rk).filter(Boolean))];try{rk.forEach(r=>{if(!RANKS.includes(r)){const k=RANKS.indexOf('원장');RANKS.splice(k<0?RANKS.length:k,0,r)}})}catch(e){}
   try{FG.vol=ACCTS.filter(a=>a.vol).map(a=>a.id);store.set('fgrants',FG)}catch(e){}
   rebuildStaff();
@@ -5924,9 +6077,119 @@ function sheetsBind(){
   });
 }
 
+
+/* ---------- #9 양식 자료실 (구글 드라이브 링크형 · docx.forms KV 동기화) ---------- */
+const FORM_CATS=['인사·노무','총무·행정','재무·회계','직업재활','자원봉사','기타'];
+let frmCat='',frmQ='';
+function formsGet(){const x=dxGet();return Array.isArray(x.forms)?x.forms:[]}
+function formsSave(arr){dxSet('forms',arr)}
+const canManageForms=()=>!!(ME&&(isAdm()||isHr()||['팀장','국장','사무국장','원장'].includes(ME.rk)||ME.duty==='사무국장'));
+function formsView(){
+  const list=formsGet(),q=frmQ.toLowerCase();
+  const rows=list.filter(f=>!f.x&&(!frmCat||f.cat===frmCat)&&(!q||(f.title+' '+f.cat+' '+(f.note||'')+' '+(f.fmt||'')).toLowerCase().includes(q))).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
+  const mgr=canManageForms();
+  return `<div class="page-h"><div><h1>양식 자료실</h1><p>업무에 필요한 각종 신청서·보고서 양식을 내려받아 작성합니다. 구글 드라이브 공유 링크로 연결되어 용량 제한 없이 최신 양식을 공유합니다.</p></div></div>
+  ${mgr?`<section class="card" style="margin-bottom:14px"><h2>양식 등록 <span class="small">관리자·팀장·담당자</span></h2>
+   <form id="frmf" class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap">
+     <label class="f" style="flex:0 0 120px">분류<select class="in" id="fr_cat">${FORM_CATS.map(c=>`<option>${c}</option>`).join('')}</select></label>
+     <label class="f" style="flex:0 0 95px">형식<select class="in" id="fr_fmt"><option>HWP</option><option>XLSX</option><option>DOCX</option><option>PDF</option><option>구글문서</option><option>기타</option></select></label>
+     <label class="f" style="flex:1 1 180px">양식명<input class="in" id="fr_t" placeholder="예: 지출결의서 양식" required></label>
+     <label class="f" style="flex:2 1 240px">다운로드 링크 (구글 드라이브 등)<input class="in" id="fr_u" type="url" placeholder="https://drive.google.com/..." required></label>
+     <label class="f" style="flex:1 1 160px">간단 설명<input class="in" id="fr_n" placeholder="선택"></label>
+     <button class="btn pri" style="flex:0 0 auto">등록</button>
+   </form></section>`:''}
+  <section class="card">
+   <div class="row" style="gap:8px;margin-bottom:10px;align-items:flex-end;flex-wrap:wrap">
+     <label class="f" style="flex:2 1 200px">양식 검색<input class="in" id="frq" value="${esc(frmQ)}" placeholder="양식명·설명 검색…"></label>
+     <label class="f" style="flex:0 0 130px">분류<select class="in" id="frcf"><option value="">전체</option>${FORM_CATS.map(c=>`<option ${frmCat===c?'selected':''}>${c}</option>`).join('')}</select></label>
+   </div>
+   <div class="tbl-wrap"><table><thead><tr><th>분류</th><th>양식명</th><th>형식</th><th>설명</th><th>등록자·일시</th><th></th></tr></thead><tbody>
+   ${rows.map(f=>`<tr><td><span class="pill info">${esc(f.cat)}</span></td><td><b>${esc(f.title)}</b></td><td class="small">${esc(f.fmt||'')}</td><td class="small">${esc(f.note||'-')}</td><td class="small">${esc(f.by||'')} · ${esc((f.at||'').slice(0,10))}</td><td style="white-space:nowrap"><a class="btn sm pri" href="${esc(f.url)}" target="_blank" rel="noopener">다운로드 ↗</a>${mgr?` <button type="button" class="btn sm frdel" data-id="${esc(f.id)}">삭제</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="small">등록된 양식이 없습니다.</td></tr>'}
+   </tbody></table></div></section>`;
+}
+function formsBind(){
+  if($('#frmf'))$('#frmf').onsubmit=e=>{
+    e.preventDefault();
+    const title=($('#fr_t').value||'').trim(),url=($('#fr_u').value||'').trim();
+    if(!title||!/^https?:\/\//.test(url)){toast('양식명과 올바른 https:// 링크를 입력해 주세요');return}
+    const arr=formsGet();
+    arr.push({id:'fm'+Date.now().toString(36),cat:$('#fr_cat').value,fmt:$('#fr_fmt').value,title,url,note:($('#fr_n').value||'').trim(),by:ME.n,at:NOW()});
+    formsSave(arr);toast('양식을 자료실에 등록했습니다');route();
+  };
+  $('#frq').oninput=e=>{frmQ=e.target.value;const pos=e.target.selectionStart;route();const inp=$('#frq');if(inp){inp.focus();inp.setSelectionRange(pos,pos)}};
+  $('#frcf').onchange=()=>{frmCat=$('#frcf').value;route()};
+  document.querySelectorAll('.frdel').forEach(b=>b.onclick=()=>{
+    if(!confirm('이 양식을 자료실에서 삭제할까요?'))return;
+    const arr=formsGet().filter(x=>x.id!==b.dataset.id);formsSave(arr);toast('삭제했습니다');route();
+  });
+}
+
+/* ---------- #10 특수학교 현장실습 관리 (재활행정팀 직업재활 담당 전용) ---------- */
+let fldYM=TODAY_S.slice(0,7),fldSch='';
+function fieldView(){
+  if(!canSee('field'))return deniedCard();
+  fieldInit();
+  const logs=VOL.fieldLogs.filter(x=>!x.x&&(!fldYM||String(x.date||'').startsWith(fldYM))&&(!fldSch||x.school===fldSch)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||'')));
+  const schs=VOL.fieldSchools.slice().sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  const totT=logs.reduce((s,x)=>s+(+x.teachers||0),0),totS=logs.reduce((s,x)=>s+(+x.students||0),0);
+  return `<div class="page-h"><div><h1>특수학교 현장실습 관리</h1><p>태블릿에서 특수학교 인솔교사가 체크한 현장실습 참여 기록과 자주 오는 학교(기본 인원)를 관리합니다. 재활행정팀 직업재활 담당자만 열람할 수 있습니다.</p></div>
+   <div class="row" style="gap:6px;flex:0 0 auto"><button type="button" class="btn sm pri" id="fl_xlsx">엑셀 다운로드</button></div></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:14px">
+    <div class="card tile"><span class="k">참여 건수 (${fldYM||'전체'})</span><span class="v">${logs.length}건</span></div>
+    <div class="card tile"><span class="k">인솔교사 합계</span><span class="v">${totT}명</span></div>
+    <div class="card tile"><span class="k">참여학생 합계</span><span class="v">${totS}명</span></div>
+    <div class="card tile"><span class="k">등록 학교</span><span class="v">${schs.length}개교</span></div>
+  </div>
+  <section class="card"><h2>참여 기록 조회·직접 추가</h2>
+   <div class="row" style="gap:8px;margin-bottom:10px;align-items:flex-end;flex-wrap:wrap">
+     <label class="f" style="flex:0 0 150px">월 필터<input class="in" type="month" id="fl_ym" value="${esc(fldYM)}"></label>
+     <label class="f" style="flex:0 0 180px">학교 필터<select class="in" id="fl_sf"><option value="">전체 학교</option>${schs.map(s=>`<option ${fldSch===s.name?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+     <button type="button" class="btn sm" id="fl_all" style="flex:0 0 auto">전체 기간</button>
+   </div>
+   <form id="fl_add" class="row" style="gap:8px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
+     <label class="f" style="flex:0 0 135px">날짜<input class="in" type="date" id="fla_d" value="${TODAY_S}" required></label>
+     <label class="f" style="flex:0 0 100px">등록시간<input class="in" type="time" id="fla_tm" value="${kTime().slice(0,5)}"></label>
+     <label class="f" style="flex:1 1 160px">참여학교명<input class="in" id="fla_sc" list="fl_slist" placeholder="학교명 입력" required><datalist id="fl_slist">${schs.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist></label>
+     <label class="f" style="flex:0 0 90px">인솔교사수<input class="in" type="number" min="0" id="fla_t" value="1"></label>
+     <label class="f" style="flex:0 0 90px">참여학생수<input class="in" type="number" min="0" id="fla_s" value="5"></label>
+     <button class="btn pri" style="flex:0 0 auto">직접 추가</button>
+   </form>
+   <div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>등록시간</th><th>참여학교명</th><th class="num">인솔교사수</th><th class="num">참여학생수</th><th></th></tr></thead><tbody>
+   ${logs.map(x=>`<tr><td>${esc(x.date)} (${KD[dow(x.date)]})</td><td class="small">${esc(x.time||'')}</td><td><b>${esc(x.school)}</b></td><td class="num">${x.teachers}명</td><td class="num">${x.students}명</td><td><button type="button" class="btn sm fldel" data-id="${esc(x.id)}">삭제</button></td></tr>`).join('')||'<tr><td colspan="6" class="small">해당 기간의 현장실습 참여 기록이 없습니다.</td></tr>'}
+   </tbody></table></div></section>
+  <section class="card" style="margin-top:14px"><h2>참여학교 프리셋 관리 <span class="small">태블릿 선택 버튼 및 기본 인원수</span></h2>
+   <div class="tbl-wrap"><table><thead><tr><th>학교명</th><th class="num">기본 인솔교사</th><th class="num">기본 참여학생</th><th>최근 참여</th><th></th></tr></thead><tbody>
+   ${schs.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="num">${s.teachers}명</td><td class="num">${s.students}명</td><td class="small">${esc((s.lastAt||'').slice(0,10)||'-')}</td><td><button type="button" class="btn sm fsdel" data-id="${esc(s.id)}">삭제</button></td></tr>`).join('')||'<tr><td colspan="5" class="small">등록된 학교가 없습니다. 태블릿이나 위 폼에서 한 번 입력하면 자동 저장됩니다.</td></tr>'}
+   </tbody></table></div></section>`;
+}
+function fieldBind(){
+  if(!canSee('field'))return;
+  $('#fl_ym').onchange=e=>{fldYM=e.target.value;route()};
+  $('#fl_sf').onchange=e=>{fldSch=e.target.value;route()};
+  $('#fl_all').onclick=()=>{fldYM='';fldSch='';route()};
+  $('#fla_sc').onchange=()=>{const sc=VOL.fieldSchools.find(x=>x.name===$('#fla_sc').value.trim());if(sc){$('#fla_t').value=sc.teachers;$('#fla_s').value=sc.students}};
+  $('#fl_add').onsubmit=e=>{
+    e.preventDefault();fieldInit();
+    const nm=($('#fla_sc').value||'').trim(),d=$('#fla_d').value,tm=$('#fla_tm').value||kTime().slice(0,5),t=Math.max(0,+$('#fla_t').value||0),s=Math.max(0,+$('#fla_s').value||0);
+    if(!nm||!d)return;
+    VOL.fieldLogs.push({id:'fl'+Date.now().toString(36),date:d,school:nm,teachers:t,students:s,time:tm,at:NOW()});
+    const ex=VOL.fieldSchools.find(x=>x.name===nm);
+    if(ex){ex.teachers=t;ex.students=s;ex.lastAt=NOW()}else VOL.fieldSchools.push({id:'fs'+Date.now().toString(36),name:nm,teachers:t,students:s,lastAt:NOW()});
+    volPut();toast('현장실습 참여를 기록했습니다');route();
+  };
+  document.querySelectorAll('.fldel').forEach(b=>b.onclick=()=>{if(!confirm('이 기록을 삭제할까요?'))return;VOL.fieldLogs=VOL.fieldLogs.filter(x=>x.id!==b.dataset.id);volPut();route()});
+  document.querySelectorAll('.fsdel').forEach(b=>b.onclick=()=>{if(!confirm('이 학교 프리셋을 삭제할까요?'))return;VOL.fieldSchools=VOL.fieldSchools.filter(x=>x.id!==b.dataset.id);volPut();route()});
+  $('#fl_xlsx').onclick=()=>{
+    if(typeof XLSX==='undefined'){toast('엑셀 도구를 불러오지 못했습니다');return}
+    const rows=VOL.fieldLogs.filter(x=>!x.x&&(!fldYM||String(x.date||'').startsWith(fldYM))&&(!fldSch||x.school===fldSch)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(x=>({'날짜':x.date,'등록시간':x.time,'참여학교명':x.school,'인솔교사수':x.teachers,'참여학생수':x.students}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{'날짜':'','등록시간':'','참여학교명':'','인솔교사수':'','참여학생수':''}]),'현장실습');
+    XLSX.writeFile(wb,'특수학교_현장실습_'+(fldYM||'전체')+'.xlsx');toast('엑셀 파일을 저장했습니다');
+  };
+}
+
 /* ---------- 라우터 ---------- */
-const V={staff:[staffView,staffBind],acct:[SRV?acctViewS:acctView,SRV?acctBindS:acctBind],home:[homeView,homeBind],board:[boardView,boardBind],leave:[leaveView,leaveBind],draft:[draftView,draftBind],official:[offView,offBind],memo:[memoView,memoBind],roadbook:[rbView,rbBind],manual:[manView,manBind],vol:[volView,volBind],kiosk:[kioskView,kioskBind],appr:[apprView,apprBind],docledger:[docLedgerView,docLedgerBind],mkt:[mktView,mktBind],sheets:[sheetsView,sheetsBind]};
-function route(){try{try{document.body.classList.toggle('kiosk-mode',!!(ME&&isKioskOnly(ME)))}catch(e){}if(!ME){if(typeof srvBooting!=='undefined'&&srvBooting){$('#side').innerHTML=brandHtml();$('#main').innerHTML='<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><b>불러오는 중…</b><p class="small" style="margin-bottom:0">로그인 정보를 확인하고 있습니다.</p></div>';return}renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if(isKioskOnly(ME)){r='kiosk'}else if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=(isKioskOnly(ME)?'':groupBar(CUR))+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p><div class="row" style="margin-top:10px"><button class="btn pri sm" onclick="_gwResetAndReload()">캐시 초기화 후 다시 열기</button></div></section>`;}}catch(err){console.error('fatal route error:',err);_showBootError(err);}}
+const V={staff:[staffView,staffBind],acct:[SRV?acctViewS:acctView,SRV?acctBindS:acctBind],home:[homeView,homeBind],board:[boardView,boardBind],leave:[leaveView,leaveBind],draft:[draftView,draftBind],official:[offView,offBind],memo:[memoView,memoBind],roadbook:[rbView,rbBind],manual:[manView,manBind],vol:[volView,volBind],kiosk:[kioskView,kioskBind],appr:[apprView,apprBind],docledger:[docLedgerView,docLedgerBind],forms:[formsView,formsBind],field:[fieldView,fieldBind],mkt:[mktView,mktBind],sheets:[sheetsView,sheetsBind]};
+function route(){try{try{document.body.classList.toggle('kiosk-mode',!!(ME&&isKioskOnly(ME)))}catch(e){}if(!ME){if(typeof srvBooting!=='undefined'&&srvBooting){$('#side').innerHTML=brandHtml();$('#main').innerHTML='<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><b>불러오는 중…</b><p class="small" style="margin-bottom:0">로그인 정보를 확인하고 있습니다.</p></div>';return}renderLogin();return}if((location.hash||'#home').slice(1)!=='leave'){schEdit=false;schDraft=null}kClear();let r=(location.hash||'#home').slice(1);if(r==='comp'){r='leave';lTab='holi'}if(r==='acct'&&!isAdm())r='home';if(isKioskOnly(ME)){r='kiosk'}else if((r==='vol'&&!canVolPage())||(r==='kiosk'&&!canSee('vol'))||(r==='field'&&!canSee('field')))r='home';if(r!=='kiosk')K={step:'home'};const v=V[r]||V.home;CUR=V[r]?r:'home';renderNav(CUR);try{$('#main').innerHTML=(isKioskOnly(ME)?'':groupBar(CUR))+v[0]();if(v[1])v[1]();}catch(err){console.error('route error:',CUR,err);$('#main').innerHTML=groupBar(CUR)+`<section class="card"><h2>화면을 불러오는 중 오류가 발생했습니다</h2><p class="small" style="color:var(--bad)">${esc(String(err&&err.message||err))}</p><div class="row" style="margin-top:10px"><button class="btn pri sm" onclick="_gwResetAndReload()">캐시 초기화 후 다시 열기</button></div></section>`;}}catch(err){console.error('fatal route error:',err);_showBootError(err);}}
 addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
 try{loadMe();route();boardInit();}catch(err){console.error('boot error:',err);_showBootError(err);}
 </script>
