@@ -765,7 +765,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v35';
+const APP_VER='v36';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -1578,7 +1578,8 @@ function _syncDocToLedger(kind, o, apMap, mode){
   else if(allDone)st='시행';
   else if(doneCount>0)st='결재중';
   const attName=String(o.att||'').split('\n').map(s=>s.replace(/^\d+\.\s*/,'').trim()).filter(Boolean).join(', ');
-  const snap=JSON.parse(JSON.stringify({...o,no,appr:apMap||{},via:dxGet().via||'',tel:dxGet().tel||'',mail:dxGet().mail||'',mtel:dxGet().mtel||'',mfax:dxGet().mfax||'',mmail:dxGet().mmail||''}));
+  const docFiles=Array.isArray(o.files)?JSON.parse(JSON.stringify(o.files)):(ex&&Array.isArray(ex.files)?ex.files:[]);
+  const snap=JSON.parse(JSON.stringify({...o,no,files:docFiles,appr:apMap||{},via:dxGet().via||'',tel:dxGet().tel||'',mail:dxGet().mail||'',mtel:dxGet().mtel||'',mfax:dxGet().mfax||'',mmail:dxGet().mmail||''}));
   const party=kind==='내부기안'?'내부결재':kind==='발송공문'?(o.rc||''):(o.to||'');
   const by=kind==='업무연락서'?(o.pic||ME.n):(o.dr||ME.n);
   const recFields={
@@ -1592,6 +1593,7 @@ function _syncDocToLedger(kind, o, apMap, mode){
     note:(o.note!==undefined?o.note:(ex&&ex.note)||''),
     appr:JSON.parse(JSON.stringify(apMap||{})),
     sigs:kind==='업무연락서'?(by?[{role:'담당',id:ME.id,n:by,at:NOW(),sig:sigOf(by)||sigOf(ME.id)||''}]:[]):_dlSnapSigs(o,apMap||{}),
+    files:docFiles,
     docData:snap,
     reserved:mode==='reserve',
     recalled:false,
@@ -1628,6 +1630,7 @@ function draftView0(){
    ${f('title','제목',d.title)}${f('body','본문',d.body,'area')}
    <div><b style="font-size:13px">표</b><div id="tb" style="margin-top:6px"></div></div>
    ${f('att','붙임 (줄마다 하나)',d.att,'area','1. 청구서 1부.')}
+   <div id="docatt"></div>
    <div class="sec-h" style="margin:4px 0 0"><b style="font-size:13px">결재선</b><button type="button" class="btn sm" id="autofill_line" ${lk?'disabled':''}>내 결재선 자동 채우기</button></div>
    <div class="row">${f('dr','기안자',d.dr)}${f('mg','종사자 담당',d.mg||'')}${f('tl','팀장',d.tl)}${f('sg','국장',d.sg)}${f('sj','원장',d.sj)}${f('co','협조자',d.co)}</div>
    <div class="row">
@@ -1687,18 +1690,31 @@ function draftBind0(){
   const draw=()=>{
     const o={...cur,ap:DAPV};
     $('#pv').innerHTML=draftPaper(o);
-    bindCopy(draftText(o),'내부기안_'+(o.title||'문서'),false,()=>{_markDocPrinted(DOC.draft&&DOC.draft.dlId,o.no,'내부기안')});
+    bindCopy(draftText(o),'내부기안_'+(o.title||'문서'),false,()=>{_markDocPrinted(DOC.draft&&DOC.draft.dlId,o.no,'내부기안')},()=>Array.isArray(DOC.draft&&DOC.draft.files)?DOC.draft.files:[]);
     dapvDraw();
   };
   const upd=()=>{
     ids.forEach(i=>cur[i]=gv(i));
     cur.tables=TBL.draft;
+    cur.files=Array.isArray(DOC.draft&&DOC.draft.files)?DOC.draft.files:[];
     cur.locked=!!(DOC.draft&&DOC.draft.locked);
     cur.dlId=(DOC.draft&&DOC.draft.dlId)||'';
     DOC.draft={...cur,appr:DAPV};
     store.set('doc',DOC);
     draw();
   };
+  docAttBindBox($('#docatt'),()=>Array.isArray(DOC.draft&&DOC.draft.files)?DOC.draft.files:[],next=>{
+    DOC.draft=DOC.draft||{};DOC.draft.files=next;cur.files=next;store.set('doc',DOC);
+    if(DOC.draft.dlId){const dl=_dlFindById(DOC.draft.dlId);if(dl){dl.files=JSON.parse(JSON.stringify(next));if(dl.docData)dl.docData.files=JSON.parse(JSON.stringify(next));saveDL()}}
+    draw();
+  },{locked:lk,getDocNo:()=>gv('no'),getTitle:()=>gv('title'),syncAttText:nm=>{
+    const el=$('#att');if(!el||lk)return;
+    const curTxt=el.value.trim();
+    if(curTxt.includes(nm))return;
+    const lines=curTxt?curTxt.split('\n').filter(Boolean):[];
+    lines.push((lines.length+1)+'. '+nm+' 1부.');
+    el.value=lines.join('\n');upd();
+  }});
   ids.forEach(i=>{const el=$('#'+i);if(el)el.addEventListener(i==='mid'?'change':'input',()=>{
     if(i==='mid'){
       const code=gv('mid');saveMidPref(code);
@@ -1777,6 +1793,7 @@ function offView0(){
    ${f('rc','수신 (공문 위쪽)',d.rc)}${f('rcl','수신자 (공문 아래쪽 · 위쪽과 다를 때 별도 입력)',d.rcl!==undefined?d.rcl:(dxGet().rcl||''),'area','공문 아래쪽 수신자 줄에 표시할 내용 (예: 굿윌스토어 밀알○○점 원장)')}${f('title','공문 제목',d.title)}${f('body','공문 본문',d.body,'area')}
    <div><b style="font-size:13px">표</b><div id="tb" style="margin-top:6px"></div></div>
    ${f('att','붙임 (줄마다 하나)',d.att,'area','1. 방문자 현황 1부.')}
+   <div id="docatt"></div>
    <div class="sec-h" style="margin:4px 0 0"><b style="font-size:13px">결재선</b><button type="button" class="btn sm" id="autofill_line" ${lk?'disabled':''}>내 결재선 자동 채우기</button></div>
    <div class="row">${f('dr','기안자',d.dr)}${f('mg','종사자 담당',d.mg||'')}${f('tl','팀장',d.tl)}${f('sg','국장',d.sg)}${f('sj','원장',d.sj)}</div>
    <div class="row">${f('no','시행번호 (굿윌송파 YYYY-NNN)',d.no)}${f('dt','시행일',d.dt)}</div>
@@ -1830,7 +1847,7 @@ function offBind0(){
     const o=cur;o.sealed=apvAll(o);o.ap=APV;
     const inn={title:(o.title||'')+' 공문 발송',body:'1. 아래와 같이 공문을 발송하고자 합니다.\n2. 발송내용\n  가. 수신: '+o.rc+'\n  나. 제목: '+o.title+'\n  다. 시행일: '+o.dt,att:'1. 발송 공문(시행문) 1부.',dr:o.dr,mg:o.mg,tl:o.tl,sg:o.sg,sj:o.sj,co:'',no:o.no.replace(/-(\d+)$/,'-내'),dt:o.dt,tables:[],ap:APV};
     const isIn=offTab==='in';$('#pv').innerHTML=isIn?draftPaper(inn):offPaper(o);
-    bindCopy(isIn?draftText(inn):offText(o),(isIn?'내부기안_':'발송공문_')+(o.title||'문서'),!isIn&&!o.sealed,()=>{_markDocPrinted(DOC.off&&DOC.off.dlId,o.no,'발송공문')});
+    bindCopy(isIn?draftText(inn):offText(o),(isIn?'내부기안_':'발송공문_')+(o.title||'문서'),!isIn&&!o.sealed,()=>{_markDocPrinted(DOC.off&&DOC.off.dlId,o.no,'발송공문')},()=>Array.isArray(DOC.off&&DOC.off.files)?DOC.off.files:[]);
     document.querySelectorAll('#ot .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===offTab));
     apvDraw();
   };
@@ -1838,11 +1855,24 @@ function offBind0(){
   const upd=()=>{
     ids.forEach(i=>cur[i]=gv(i));
     cur.tables=TBL.off;
+    cur.files=Array.isArray(DOC.off&&DOC.off.files)?DOC.off.files:[];
     cur.locked=!!(DOC.off&&DOC.off.locked);
     cur.dlId=(DOC.off&&DOC.off.dlId)||'';
     DOC.off={...cur,appr:APV};delete DOC.off.ap;delete DOC.off.sealed;
     store.set('doc',DOC);draw();
   };
+  docAttBindBox($('#docatt'),()=>Array.isArray(DOC.off&&DOC.off.files)?DOC.off.files:[],next=>{
+    DOC.off=DOC.off||{};DOC.off.files=next;cur.files=next;store.set('doc',DOC);
+    if(DOC.off.dlId){const dl=_dlFindById(DOC.off.dlId);if(dl){dl.files=JSON.parse(JSON.stringify(next));if(dl.docData)dl.docData.files=JSON.parse(JSON.stringify(next));saveDL()}}
+    draw();
+  },{locked:lk,getDocNo:()=>gv('no'),getTitle:()=>gv('title'),syncAttText:nm=>{
+    const el=$('#att');if(!el||lk)return;
+    const curTxt=el.value.trim();
+    if(curTxt.includes(nm))return;
+    const lines=curTxt?curTxt.split('\n').filter(Boolean):[];
+    lines.push((lines.length+1)+'. '+nm+' 1부.');
+    el.value=lines.join('\n');upd();
+  }});
   ids.forEach(i=>{const el=$('#'+i);if(el)el.addEventListener(i==='method'?'change':'input',upd)});
   $('#apv').onclick=e=>{
     const b=e.target.closest('button[data-k]');if(!b)return;
@@ -1906,6 +1936,7 @@ function memoView0(){
   ${lk?'<div class="card" style="margin-bottom:12px;border-color:var(--ok);background:var(--accent-soft);padding:12px 16px"><div class="row" style="align-items:center;justify-content:space-between"><div><span class="pill ok">작성 완료</span> <b>문서대장에 기록되었습니다</b></div><button type="button" class="btn sm" id="memo_unlock">수정하기</button></div></div>':''}
   <div class="split"><section class="card form" id="memoform"><div class="row">${f('pic','담당자',d.pic)}${f('n','매수',d.n)}</div>${f('dt','발신일자',d.dt)}${f('to','수신',d.to,'text','사회복지법인 밀알복지재단 대표이사')}${f('title','제목',d.title)}${f('body','본문',d.body,'area')}
    <div><b style="font-size:13px">표</b><div id="tb" style="margin-top:6px"></div></div>
+   <div id="docatt"></div>
    <div class="row" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line);gap:8px">${lk?'<button type="button" class="btn" id="memo_unlock2">수정하기</button>':'<button type="button" class="btn pri" id="memo_complete">작성 완료 (대장 기록)</button>'}</div></section>
   <section><div id="pv"></div>${copyBtns}</section></div>`;
 }
@@ -1913,9 +1944,14 @@ function memoBind0(){
   const lk=!!(DOC.memo&&DOC.memo.locked);
   liveBind('memo',['pic','n','dt','to','title','body'],o=>{
     o.locked=!!(DOC.memo&&DOC.memo.locked);o.dlId=(DOC.memo&&DOC.memo.dlId)||'';
+    o.files=Array.isArray(DOC.memo&&DOC.memo.files)?DOC.memo.files:[];
     $('#pv').innerHTML=memoPaper(o);
-    bindCopy(memoText(o),'업무연락서_'+(o.title||'문서'),false,()=>{_markDocPrinted(DOC.memo&&DOC.memo.dlId,o.no,'업무연락서')});
+    bindCopy(memoText(o),'업무연락서_'+(o.title||'문서'),false,()=>{_markDocPrinted(DOC.memo&&DOC.memo.dlId,o.no,'업무연락서')},()=>o.files);
   },{key:'memo',host:'#tb'});
+  docAttBindBox($('#docatt'),()=>Array.isArray(DOC.memo&&DOC.memo.files)?DOC.memo.files:[],next=>{
+    DOC.memo=DOC.memo||{};DOC.memo.files=next;store.set('doc',DOC);
+    if(DOC.memo.dlId){const dl=_dlFindById(DOC.memo.dlId);if(dl){dl.files=JSON.parse(JSON.stringify(next));if(dl.docData)dl.docData.files=JSON.parse(JSON.stringify(next));saveDL()}}
+  },{locked:lk,getDocNo:()=>'업무연락서',getTitle:()=>gv('title')});
   const box=$('#memoform');if(box&&lk)box.querySelectorAll('input,textarea,select').forEach(el=>{el.disabled=true});
   if($('#memo_complete'))$('#memo_complete').onclick=()=>{
     const rec=_syncDocToLedger('업무연락서',{...DOC.memo,pages:DOC.memo.n||'1'},{},'complete');
@@ -3120,14 +3156,14 @@ function apprView(){
       <td style="white-space:nowrap"><button type="button" class="btn sm es-open" data-id="${esc(e.id)}">보기</button>${canRec?` <button type="button" class="btn sm es-recall" data-id="${esc(e.id)}" style="border-color:var(--warn);color:var(--warn)">회수</button>`:''}</td>
     </tr>`;
   }).join('');
-  const docCard=docsWait.length?`<section class="card" style="margin-bottom:14px"><h2>결재 대기 문서 <span class="pill warn">${docsWait.length}건</span></h2><div class="tbl-wrap"><table><thead><tr><th>시행번호</th><th>구분</th><th>제목</th><th>기안자</th><th>내 결재 단계</th><th></th></tr></thead><tbody>${docsWait.map(d=>{const ns=docNextStep(d);return `<tr><td class="small" style="white-space:nowrap">${esc(d.no)}</td><td>${esc(d.kind)}</td><td><a href="#" class="dl-open" data-id="${esc(d.id)}" style="font-weight:600;color:var(--accent)">${esc(d.title)}</a></td><td>${esc(d.by||'')}</td><td><span class="pill info">${esc(ns?ns.lab:'')}</span></td><td style="white-space:nowrap"><button type="button" class="btn sm dl-open" data-id="${esc(d.id)}">문서 보기</button> <button type="button" class="btn sm pri dl-apv" data-id="${esc(d.id)}">승인(서명)</button></td></tr>`}).join('')}</tbody></table></div><p class="small">지정된 결재권자 본인만 승인할 수 있으며, 승인 시 저장된 개인 서명이 자동 날인됩니다.</p></section>`:'';
+  const docCard=docsWait.length?`<section class="card" style="margin-bottom:14px"><h2>결재 대기 문서 <span class="pill warn">${docsWait.length}건</span></h2><div class="tbl-wrap"><table><thead><tr><th>시행번호</th><th>구분</th><th>제목</th><th>기안자</th><th>내 결재 단계</th><th></th></tr></thead><tbody>${docsWait.map(d=>{const ns=docNextStep(d);return `<tr><td class="small" style="white-space:nowrap">${esc(d.no)}</td><td>${esc(d.kind)}</td><td><a href="#" class="dl-open" data-id="${esc(d.id)}" style="font-weight:600;color:var(--accent)">${esc(d.title)}</a>${((d.files&&d.files.length)||(d.docData&&d.docData.files&&d.docData.files.length))?` <span class="pill info" style="font-size:11px;padding:1px 6px">📎${(d.files||d.docData.files).length}</span>`:''}</td><td>${esc(d.by||'')}</td><td><span class="pill info">${esc(ns?ns.lab:'')}</span></td><td style="white-space:nowrap"><button type="button" class="btn sm dl-open" data-id="${esc(d.id)}">문서 보기</button> <button type="button" class="btn sm pri dl-apv" data-id="${esc(d.id)}">승인(서명)</button></td></tr>`}).join('')}</tbody></table></div><p class="small">지정된 결재권자 본인만 승인할 수 있으며, 승인 시 저장된 개인 서명이 자동 날인됩니다.</p></section>`:'';
   const docRows=pendingDocs.map(d=>{
     const ns=docNextStep(d);
     const recBtn=canRecallDoc(d)?`<button type="button" class="btn sm dl-recall" data-id="${esc(d.id)}" style="border-color:var(--warn);color:var(--warn)">회수</button>`:'';
     return `<tr>
       <td style="white-space:nowrap">${esc(d.by||'')}</td>
       <td style="white-space:nowrap"><span class="pill info">${esc(d.kind)}</span></td>
-      <td><a href="#" class="dl-open" data-id="${esc(d.id)}" style="font-weight:600;color:var(--accent);text-decoration:none">${esc(d.title)}</a><div class="small">${esc(d.no)}</div></td>
+      <td><a href="#" class="dl-open" data-id="${esc(d.id)}" style="font-weight:600;color:var(--accent);text-decoration:none">${esc(d.title)}</a>${((d.files&&d.files.length)||(d.docData&&d.docData.files&&d.docData.files.length))?` <span class="pill info" style="font-size:11px;padding:1px 6px">📎${(d.files||d.docData.files).length}</span>`:''}<div class="small">${esc(d.no)}</div></td>
       <td class="small" style="white-space:nowrap">${esc(docDateMD(d.docDate||d.at))}</td>
       <td class="small">${docChainText(d)}</td>
       <td style="white-space:nowrap">${ns?'<span class="pill warn">'+esc(ns.lab+' '+ns.nm)+'</span>':'-'}</td>
@@ -3500,13 +3536,14 @@ function openDocModal(id){
         ${canMeApv?`<button type="button" class="btn sm pri" id="dm_apv">내 결재 승인 (${esc(ns.lab)})</button>`:''}
         ${(canRecallDoc(d)&&ns)?`<button type="button" class="btn sm" id="dm_recall" style="border-color:var(--warn);color:var(--warn)">회수(취소·수정)</button>`:''}
         ${(d.docData&&!d.x&&(d.recalled||d.st==='회수됨')&&(isAdm()||d.by===ME.n||(d.docData.dr&&d.docData.dr===ME.n)))?`<button type="button" class="btn sm pri" id="dm_reedit">수정하기 (편집기 열기)</button>`:''}
-        ${paper?'<button type="button" class="btn sm" id="dm_prt">인쇄</button><button type="button" class="btn sm" id="dm_pdf">PDF 저장</button>':''}
+        ${paper?'<button type="button" class="btn sm" id="dm_prt">인쇄</button><label class="small" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="dm_prt_att" checked style="width:auto"> 첨부 포함</label><button type="button" class="btn sm" id="dm_pdf">PDF 저장</button>':''}
         ${d.docData?'<button type="button" class="btn sm pri" id="dm_copy">복사해서 새 문서 작성</button>':''}
         <label class="btn sm" style="cursor:pointer;margin:0">스캔 이미지 첨부<input type="file" id="dm_scan" accept="image/*" style="display:none"></label>
       </div>
     </div>
     <div style="max-height:70vh;overflow:auto;background:#f4f5f4;padding:12px;border-radius:10px" id="dm_body">
       ${paper||'<p class="small" style="margin:20px 0;text-align:center">직접 입력한 대장 기록입니다. 위 「스캔 이미지 첨부」 버튼으로 종이 문서 사진을 연결할 수 있습니다.</p>'}
+      <div id="dm_atts" style="margin-top:12px"></div>
       ${scanHtml}
     </div>
     <div style="margin-top:10px;text-align:right"><button type="button" class="btn sm" id="dm_close">닫기</button></div>
@@ -3525,10 +3562,16 @@ function openDocModal(id){
   if(m.querySelector('#dm_reedit'))m.querySelector('#dm_reedit').onclick=()=>{
     m.close();docOpenInEditor(d);
   };
+  const dmFiles=()=>Array.isArray(d.files)?d.files:(d.docData&&Array.isArray(d.docData.files)?d.docData.files:[]);
+  const canEditAtt=!d.x&&(isAdm()||d.by===ME.n||(d.docData&&d.docData.dr===ME.n));
+  docAttBindBox(m.querySelector('#dm_atts'),dmFiles,next=>{
+    d.files=next;if(d.docData)d.docData.files=JSON.parse(JSON.stringify(next));saveDL();
+  },{locked:!canEditAtt,getDocNo:()=>d.no,getTitle:()=>d.title});
   if(m.querySelector('#dm_prt'))m.querySelector('#dm_prt').onclick=()=>{
     const p=m.querySelector('#paperbox');if(!p)return;
     _markDocPrinted(d.id,d.no,d.kind);
-    otPrint([p.outerHTML.replace('id="paperbox"','')]);
+    const inc=!!(m.querySelector('#dm_prt_att')&&m.querySelector('#dm_prt_att').checked);
+    docPrintWithAtts(p.outerHTML.replace('id="paperbox"',''),dmFiles(),inc,d.scanImg||'');
     route();
   };
   if(m.querySelector('#dm_pdf'))m.querySelector('#dm_pdf').onclick=async()=>{
@@ -3541,7 +3584,7 @@ function openDocModal(id){
     if(!d.docData)return;
     const snap=JSON.parse(JSON.stringify(d.docData));
     const dl0=docLineFor(ME);
-    snap.dlId='';snap.locked=false;snap.appr={};
+    snap.dlId='';snap.locked=false;snap.appr={};snap.files=[];
     if(d.kind==='내부기안'){
       const mid=snap.mid||extractMidCode(d.no)||defaultMidCodeFor(ME);
       snap.mid=mid;snap.dt=todayDocDate();snap.no=nextDocNo('내부기안',mid,TODAY_S.slice(0,4));
@@ -3821,7 +3864,7 @@ function docLedgerView(){
        <td class="small" style="white-space:nowrap">${w(esc(docDateMD(d.docDate||d.at)))}</td>
        <td class="small" style="white-space:nowrap"><b>${w(esc(d.no))}</b></td>
        <td class="small" style="white-space:nowrap">${w(esc(d.kind))}</td>
-       <td><a href="#" class="dl-open" data-id="${esc(d.id)}" style="color:var(--accent);font-weight:600;text-decoration:none">${w(esc(d.title))}</a>${hasImg?' <span class="small" title="문서 이미지 열람 가능">📄</span>':''}${d.attName?`<div class="small">첨부: ${esc(d.attName)}</div>`:''}</td>
+       <td><a href="#" class="dl-open" data-id="${esc(d.id)}" style="color:var(--accent);font-weight:600;text-decoration:none">${w(esc(d.title))}</a>${((d.files&&d.files.length)||(d.docData&&d.docData.files&&d.docData.files.length))?` <span class="pill info" style="font-size:11px;padding:1px 6px">📎${(d.files||d.docData.files).length}</span>`:''}${hasImg?' <span class="small" title="문서 이미지 열람 가능">📄</span>':''}${d.attName?`<div class="small">첨부: ${esc(d.attName)}</div>`:''}</td>
        <td class="small">${w(esc(d.party||''))}</td>
        <td style="white-space:nowrap">${w(esc(d.by||''))}</td>
        <td style="white-space:nowrap">${d.x?'-':`<button type="button" class="btn sm dlpr" data-i="${d.i}" style="${d.printed?'background:var(--accent-soft);color:var(--accent)':''}" title="인쇄 여부 전환 (대장 출력 시 표시되지 않음)">${d.printed?'인쇄됨 ✓':'미인쇄'}</button>`}</td>
@@ -4726,6 +4769,322 @@ ${np>1?`<div style="position:absolute;left:40px;bottom:30px;font-size:11px">${k+
 }
 const otDays=(team,ym)=>[...new Set(OTE.filter(e=>e.team===team&&e.d.startsWith(ym)).map(e=>e.d))].sort();
 function otAllPages(team,ym,days){const B=otB(team,ym);return (days||otDays(team,ym)).flatMap(d=>otPages(team,d,B))}
+
+/* ===== v36 문서 첨부파일 · 구글 드라이브 자동 업로드 · 첨부 포함 인쇄 ===== */
+const DOC_DRIVE_FOLDER_ID='15zdbGlMYF-8Ys7TXig7QGC_qhsskXGH5';
+const DOC_DRIVE_FOLDER_URL='https://drive.google.com/drive/folders/15zdbGlMYF-8Ys7TXig7QGC_qhsskXGH5?usp=sharing';
+const DOC_DRIVE_GAS_CODE=`// 굿윌 사무실 문서 첨부파일 구글 드라이브 자동 업로드 웹앱 (Apps Script)
+// 1) https://script.google.com 에서 새 프로젝트 생성 후 아래 코드를 붙여넣기
+// 2) 우측 상단 [배포] → [새 배포] → 유형: [웹 앱]
+//    - 실행 주체: 나(본인 구글 계정)
+//    - 액세스 권한: 모든 사용자
+// 3) 발급된 웹 앱 URL(https://script.google.com/macros/s/.../exec)을
+//    앱의 「구글 시트 연동 → 문서 첨부파일 구글 드라이브 연동」에 붙여넣기
+
+const FOLDER_ID = '15zdbGlMYF-8Ys7TXig7QGC_qhsskXGH5';
+
+function doPost(e) {
+  try {
+    const req = JSON.parse(e.postData.contents || '{}');
+    if (req.action === 'get' && req.fileId) {
+      const f = DriveApp.getFileById(req.fileId);
+      const blob = f.getBlob();
+      return _json({
+        ok: true,
+        name: f.getName(),
+        mime: blob.getContentType(),
+        base64: Utilities.base64Encode(blob.getBytes())
+      });
+    }
+    const folder = DriveApp.getFolderById(req.folderId || FOLDER_ID);
+    const bytes = Utilities.base64Decode(req.base64 || '');
+    const prefix = req.docNo ? (String(req.docNo).replace(/[\\/:*?"<>|]/g, '_') + '_') : '';
+    const fileName = prefix + (req.name || ('첨부파일_' + Date.now()));
+    const blob = Utilities.newBlob(bytes, req.mime || 'application/octet-stream', fileName);
+    const file = folder.createFile(blob);
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) {}
+    const id = file.getId();
+    return _json({
+      ok: true,
+      fileId: id,
+      name: req.name || fileName,
+      savedName: fileName,
+      mime: blob.getContentType(),
+      size: bytes.length,
+      viewUrl: 'https://drive.google.com/file/d/' + id + '/view',
+      downloadUrl: 'https://drive.google.com/uc?export=download&id=' + id,
+      thumbUrl: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600'
+    });
+  } catch (err) {
+    return _json({ ok: false, error: String(err) });
+  }
+}
+
+function doGet() {
+  return _json({ ok: true, service: 'goodwill-doc-drive-upload', folderId: FOLDER_ID });
+}
+
+function _json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+function fmtFileSize(b){
+  const n=+b||0;
+  if(n<1024)return n+' B';
+  if(n<1024*1024)return (n/1024).toFixed(1)+' KB';
+  return (n/(1024*1024)).toFixed(2)+' MB';
+}
+function docAttExtBadge(name,mime){
+  const ext=(String(name||'').split('.').pop()||'').toLowerCase();
+  if((mime||'').startsWith('image/')||['png','jpg','jpeg','gif','webp','bmp'].includes(ext))return ['IMG','ok'];
+  if(ext==='pdf'||mime==='application/pdf')return ['PDF','bad'];
+  if(ext==='hwp'||ext==='hwpx')return ['HWP','info'];
+  if(['xls','xlsx','csv'].includes(ext))return ['XLS','ok'];
+  if(['doc','docx'].includes(ext))return ['DOC','info'];
+  if(['ppt','pptx'].includes(ext))return ['PPT','warn'];
+  return ['FILE',''];
+}
+function isImgAtt(f){
+  const ext=(String((f&&f.name)||'').split('.').pop()||'').toLowerCase();
+  return !!f&&(((f.mime||'').startsWith('image/'))||['png','jpg','jpeg','gif','webp','bmp'].includes(ext));
+}
+function isPdfAtt(f){
+  const ext=(String((f&&f.name)||'').split('.').pop()||'').toLowerCase();
+  return !!f&&(f.mime==='application/pdf'||ext==='pdf');
+}
+function getDriveHook(){
+  const urls=store.get('sheeturls',{});
+  return (urls&&urls._drive_hook||'').trim();
+}
+function openDriveGasModal(){
+  const m=modal(`
+    <h2 style="margin-top:0">문서 첨부파일 구글 드라이브 연동 설정 (1회 설치)</h2>
+    <p class="small">아래 코드를 복사해 구글 Apps Script에 한 번만 배포해 두면, 내부기안·발송공문·업무연락서에서 올린 모든 첨부파일(HWP·PDF·이미지·엑셀 등)이 지정된 구글 드라이브 폴더에 자동 저장됩니다.</p>
+    <ol class="small" style="padding-left:18px;line-height:1.7;margin:8px 0">
+      <li><a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">script.google.com ↗</a> 에 구글 드라이브 폴더 소유 계정으로 접속해 <b>새 프로젝트</b>를 만듭니다.</li>
+      <li>아래 코드를 전체 복사해 붙여넣고 저장(Ctrl+S)합니다.</li>
+      <li>우측 상단 <b>배포 → 새 배포 → 웹 앱</b> 선택 후, <b>실행 주체: 나</b> / <b>액세스 권한: 모든 사용자</b>로 배포합니다.</li>
+      <li>발급된 <b>웹 앱 URL</b>을 복사해 「구글 시트 연동 → 드라이브 업로드 웹훅 연결」에 붙여넣으면 완료됩니다.</li>
+    </ol>
+    <textarea class="in" id="gas_code" readonly style="height:240px;font-family:monospace;font-size:12px;line-height:1.45">${esc(DOC_DRIVE_GAS_CODE)}</textarea>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">
+      <a class="btn sm" href="${DOC_DRIVE_FOLDER_URL}" target="_blank" rel="noopener">대상 드라이브 폴더 열기 ↗</a>
+      <button type="button" class="btn sm pri" id="gas_copy">코드 복사</button>
+      <button type="button" class="btn sm" id="gas_close">닫기</button>
+    </div>
+  `,'wide');
+  m.querySelector('#gas_close').onclick=()=>m.close();
+  m.querySelector('#gas_copy').onclick=()=>{copy(DOC_DRIVE_GAS_CODE);toast('Apps Script 코드를 복사했습니다')};
+}
+async function docAttUploadOne(file,docNo,docTitle){
+  const hook=getDriveHook();
+  const dataUrl=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
+  const base64=String(dataUrl||'').split(',')[1]||'';
+  if(hook){
+    if(file.size>25*1024*1024)throw new Error('파일 크기는 25MB 이하만 업로드할 수 있습니다');
+    const resp=await fetch(hook,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upload',folderId:DOC_DRIVE_FOLDER_ID,docNo:docNo||'',docTitle:docTitle||'',name:file.name,mime:file.type||'application/octet-stream',base64})});
+    const j=await resp.json();
+    if(!j||!j.ok)throw new Error((j&&j.error)||'구글 드라이브 업로드에 실패했습니다');
+    return {
+      id:'af'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+      name:file.name,
+      mime:j.mime||file.type||'application/octet-stream',
+      size:file.size,
+      fileId:j.fileId||'',
+      viewUrl:j.viewUrl||('https://drive.google.com/file/d/'+j.fileId+'/view'),
+      downloadUrl:j.downloadUrl||('https://drive.google.com/uc?export=download&id='+j.fileId),
+      thumbUrl:j.thumbUrl||('https://drive.google.com/thumbnail?id='+j.fileId+'&sz=w1600'),
+      at:NOW(),
+      by:ME?ME.n:''
+    };
+  }
+  // Fallback when webhook is not yet connected: store small files (<=1.5MB) inline so feature works immediately
+  if(file.size>1.5*1024*1024){
+    throw new Error('구글 드라이브 업로드 웹훅이 아직 연결되지 않아 1.5MB 이하 파일만 임시 첨부할 수 있습니다. 「구글 시트 연동」에서 드라이브 웹훅을 연결하거나, 폴더에 직접 올린 뒤 링크를 추가해 주세요');
+  }
+  return {
+    id:'af'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+    name:file.name,
+    mime:file.type||'application/octet-stream',
+    size:file.size,
+    fileId:'',
+    viewUrl:'',
+    downloadUrl:'',
+    thumbUrl:'',
+    dataUrl,
+    at:NOW(),
+    by:ME?ME.n:''
+  };
+}
+function docAttOpenItem(f){
+  if(!f)return;
+  if(f.viewUrl){window.open(f.viewUrl,'_blank','noopener');return}
+  if(f.dataUrl){
+    if(isImgAtt(f)){
+      const m=modal(`<h2 style="margin-top:0">${esc(f.name)}</h2><div style="max-height:72vh;overflow:auto;text-align:center"><img src="${f.dataUrl}" alt="${esc(f.name)}" style="max-width:100%;border-radius:8px;border:1px solid var(--line)"></div><div style="text-align:right;margin-top:10px"><a class="btn sm pri" href="${f.dataUrl}" download="${esc(f.name)}">다운로드</a> <button type="button" class="btn sm" id="af_cl">닫기</button></div>`,'wide');
+      m.querySelector('#af_cl').onclick=()=>m.close();
+      return;
+    }
+    const a=document.createElement('a');a.href=f.dataUrl;a.download=f.name||'첨부파일';document.body.appendChild(a);a.click();a.remove();
+  }
+}
+function docAttDownloadItem(f){
+  if(!f)return;
+  if(f.downloadUrl){window.open(f.downloadUrl,'_blank','noopener');return}
+  if(f.viewUrl){window.open(f.viewUrl,'_blank','noopener');return}
+  if(f.dataUrl){const a=document.createElement('a');a.href=f.dataUrl;a.download=f.name||'첨부파일';document.body.appendChild(a);a.click();a.remove()}
+}
+function docAttRowHTML(f,i,canDel){
+  const [badge,cls]=docAttExtBadge(f.name,f.mime);
+  const srcTag=f.fileId?'<span class="pill ok" style="font-size:10px;padding:1px 5px">Drive</span>':(f.viewUrl?'<span class="pill info" style="font-size:10px;padding:1px 5px">링크</span>':'<span class="pill warn" style="font-size:10px;padding:1px 5px">임시저장</span>');
+  return `<div class="row" style="align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;margin-top:5px">
+    <div style="min-width:0;flex:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <span class="pill ${cls}" style="font-size:10px;padding:1px 6px">${badge}</span>
+      <a href="#" class="da-open" data-idx="${i}" style="font-weight:600;color:var(--accent);text-decoration:none;word-break:break-all">${esc(f.name)}</a>
+      ${f.size?`<span class="small">${fmtFileSize(f.size)}</span>`:''}
+      ${srcTag}
+    </div>
+    <div class="row" style="gap:4px;flex:0 0 auto">
+      <button type="button" class="btn sm da-open" data-idx="${i}">보기</button>
+      <button type="button" class="btn sm da-dl" data-idx="${i}">다운로드</button>
+      ${canDel?`<button type="button" class="btn sm da-del" data-idx="${i}">삭제</button>`:''}
+    </div>
+  </div>`;
+}
+function docAttBoxHTML(files,locked){
+  const list=Array.isArray(files)?files:[];
+  const hook=getDriveHook();
+  return `<div style="margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fafbfa">
+    <div class="sec-h" style="margin:0;gap:6px;flex-wrap:wrap">
+      <b style="font-size:13px">첨부파일 (이미지 · HWP · PDF · 오피스) <span class="small" style="font-weight:400">${list.length}건</span></b>
+      <div class="row" style="gap:6px;flex:0 0 auto;flex-wrap:wrap">
+        ${locked?'':`<label class="btn sm pri" style="cursor:pointer;margin:0">+ 파일 첨부<input type="file" class="da-up" multiple style="display:none"></label>`}
+        ${locked?'':'<button type="button" class="btn sm da-link">+ 드라이브 링크</button>'}
+        <a class="btn sm" href="${DOC_DRIVE_FOLDER_URL}" target="_blank" rel="noopener">드라이브 폴더 ↗</a>
+      </div>
+    </div>
+    ${hook?'<div class="small" style="margin-top:4px;color:var(--ok)">구글 드라이브 첨부폴더에 자동 저장됩니다 (파일당 최대 25MB)</div>':'<div class="small" style="margin-top:4px;color:var(--dim)">드라이브 자동 업로드 미연결 상태 (1.5MB 이하 임시 첨부 가능 · 관리자가 「구글 시트 연동」에서 웹훅 연결 시 25MB까지 드라이브 자동 저장)</div>'}
+    <div class="da-list">${list.length?list.map((f,i)=>docAttRowHTML(f,i,!locked)).join(''):'<div class="small" style="margin-top:6px">첨부된 파일이 없습니다.</div>'}</div>
+  </div>`;
+}
+function docAttBindBox(host,getFiles,setFiles,opts){
+  if(!host)return;
+  const o=opts||{};
+  const render=()=>{
+    const files=getFiles();
+    host.innerHTML=docAttBoxHTML(files,!!o.locked);
+    host.querySelectorAll('.da-open').forEach(el=>el.onclick=e=>{e.preventDefault();docAttOpenItem(getFiles()[+el.dataset.idx])});
+    host.querySelectorAll('.da-dl').forEach(el=>el.onclick=e=>{e.preventDefault();docAttDownloadItem(getFiles()[+el.dataset.idx])});
+    host.querySelectorAll('.da-del').forEach(el=>el.onclick=()=>{
+      const next=getFiles().filter((_,idx)=>idx!==+el.dataset.idx);
+      setFiles(next);render();toast('첨부파일을 제거했습니다');
+    });
+    const up=host.querySelector('.da-up');
+    if(up)up.onchange=async e=>{
+      const picked=Array.from(e.target.files||[]);if(!picked.length)return;
+      toast(picked.length+'개 파일 업로드 중…');
+      const cur=getFiles().slice();
+      let ok=0;
+      for(const f of picked){
+        try{
+          const rec=await docAttUploadOne(f,o.getDocNo?o.getDocNo():'',o.getTitle?o.getTitle():'');
+          cur.push(rec);ok++;
+          if(o.syncAttText&&typeof o.syncAttText==='function')o.syncAttText(rec.name);
+        }catch(err){
+          toast(f.name+': '+(err&&err.message?err.message:'업로드 실패'));
+        }
+      }
+      e.target.value='';
+      if(ok){setFiles(cur);render();toast(ok+'개 첨부파일을 등록했습니다')}
+    };
+    const lkBtn=host.querySelector('.da-link');
+    if(lkBtn)lkBtn.onclick=()=>{
+      const url=prompt('구글 드라이브 파일 공유 링크(URL)를 붙여넣으세요.');
+      if(!url||!url.trim())return;
+      const u=url.trim();
+      const nm=prompt('첨부파일 이름을 입력하세요 (예: 견적서.pdf, 신청서.hwp)','첨부문서');
+      if(!nm||!nm.trim())return;
+      const mId=u.match(/\/d\/([a-zA-Z0-9_-]+)/)||u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      const fid=mId?mId[1]:'';
+      const cur=getFiles().slice();
+      cur.push({
+        id:'af'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+        name:nm.trim(),mime:'',size:0,fileId:fid,
+        viewUrl:u,
+        downloadUrl:fid?('https://drive.google.com/uc?export=download&id='+fid):u,
+        thumbUrl:fid?('https://drive.google.com/thumbnail?id='+fid+'&sz=w1600'):'',
+        at:NOW(),by:ME?ME.n:''
+      });
+      setFiles(cur);
+      if(o.syncAttText&&typeof o.syncAttText==='function')o.syncAttText(nm.trim());
+      render();toast('첨부 링크를 추가했습니다');
+    };
+  };
+  render();
+}
+async function docPrintWithAtts(paperHtml,files,includeAtts,scanImg){
+  const pages=[paperHtml];
+  if(!includeAtts){otPrint(pages);return}
+  const list=Array.isArray(files)?files:[];
+  const nonRenderable=[];
+  const hook=getDriveHook();
+  let pdfLoading=false;
+  for(let i=0;i<list.length;i++){
+    const f=list[i];
+    if(isImgAtt(f)){
+      const src=f.dataUrl||f.thumbUrl||(f.fileId?'https://drive.google.com/thumbnail?id='+f.fileId+'&sz=w1600':'');
+      const fb=f.fileId?('https://lh3.googleusercontent.com/d/'+f.fileId):'';
+      if(src){
+        pages.push(`<div class="doc-att-page" style="page-break-before:always;break-before:page;padding:12mm 10mm;background:#fff"><div style="font-size:12px;color:#555;margin-bottom:8px;border-bottom:1px solid #ccc;padding-bottom:4px"><b>[첨부 ${i+1}]</b> ${esc(f.name)}</div><div style="text-align:center"><img src="${esc(src)}" ${fb?`onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='${esc(fb)}'}"`:''} alt="${esc(f.name)}" style="max-width:100%;max-height:255mm;object-fit:contain"></div></div>`);
+      }else nonRenderable.push({idx:i+1,f});
+    }else if(isPdfAtt(f)){
+      let b64='';
+      if(f.dataUrl&&f.dataUrl.includes(','))b64=f.dataUrl.split(',')[1];
+      else if(f.fileId&&hook){
+        try{
+          if(!pdfLoading){toast('PDF 첨부문서를 인쇄용으로 변환 중입니다…');pdfLoading=true}
+          const r=await fetch(hook,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'get',fileId:f.fileId})});
+          const j=await r.json();
+          if(j&&j.ok&&j.base64)b64=j.base64;
+        }catch(e){}
+      }
+      if(b64&&typeof ensurePdfJs==='function'){
+        try{
+          if(!pdfLoading){toast('PDF 첨부문서를 인쇄용으로 변환 중입니다…');pdfLoading=true}
+          const pdfjs=await ensurePdfJs();
+          const bin=atob(b64),u8=new Uint8Array(bin.length);
+          for(let k=0;k<bin.length;k++)u8[k]=bin.charCodeAt(k);
+          const pdf=await pdfjs.getDocument({data:u8}).promise;
+          for(let p=1;p<=pdf.numPages;p++){
+            const page=await pdf.getPage(p);
+            const vp=page.getViewport({scale:1.7});
+            const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+            await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+            const imgUrl=cv.toDataURL('image/png');
+            pages.push(`<div class="doc-att-page" style="page-break-before:always;break-before:page;padding:10mm 8mm;background:#fff"><div style="font-size:12px;color:#555;margin-bottom:6px;border-bottom:1px solid #ccc;padding-bottom:4px"><b>[첨부 ${i+1}]</b> ${esc(f.name)} (${p}/${pdf.numPages}쪽)</div><div style="text-align:center"><img src="${imgUrl}" alt="" style="max-width:100%;max-height:260mm;object-fit:contain"></div></div>`);
+          }
+        }catch(e){nonRenderable.push({idx:i+1,f})}
+      }else nonRenderable.push({idx:i+1,f});
+    }else{
+      nonRenderable.push({idx:i+1,f});
+    }
+  }
+  if(scanImg){
+    pages.push(`<div class="doc-att-page" style="page-break-before:always;break-before:page;padding:12mm 10mm;background:#fff"><div style="font-size:12px;color:#555;margin-bottom:8px;border-bottom:1px solid #ccc;padding-bottom:4px"><b>[스캔 첨부문서]</b></div><div style="text-align:center"><img src="${scanImg}" alt="스캔 첨부" style="max-width:100%;max-height:255mm;object-fit:contain"></div></div>`);
+  }
+  if(nonRenderable.length){
+    pages.push(`<div class="doc-att-page" style="page-break-before:always;break-before:page;padding:16mm 14mm;background:#fff"><h3 style="margin:0 0 10px;font-size:15px">별도 인쇄 첨부파일 목록</h3><p style="font-size:12px;color:#555;margin:0 0 12px">아래 파일(HWP·오피스 문서 등)은 브라우저에서 직접 인쇄할 수 없어 구글 드라이브에서 열어 별도로 출력해 주세요.</p><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr><th style="border:1px solid #bbb;padding:6px 8px;background:#f4f4f4;width:54px">번호</th><th style="border:1px solid #bbb;padding:6px 8px;background:#f4f4f4">파일명</th><th style="border:1px solid #bbb;padding:6px 8px;background:#f4f4f4;width:85px">용량</th><th style="border:1px solid #bbb;padding:6px 8px;background:#f4f4f4">구글 드라이브 링크</th></tr></thead><tbody>${nonRenderable.map(x=>`<tr><td style="border:1px solid #bbb;padding:6px 8px;text-align:center">첨부 ${x.idx}</td><td style="border:1px solid #bbb;padding:6px 8px"><b>${esc(x.f.name)}</b></td><td style="border:1px solid #bbb;padding:6px 8px;text-align:center">${x.f.size?fmtFileSize(x.f.size):'-'}</td><td style="border:1px solid #bbb;padding:6px 8px;word-break:break-all;font-size:11px">${esc(x.f.viewUrl||'앱 내 첨부파일')}</td></tr>`).join('')}</tbody></table></div>`);
+  }
+  // Wait briefly for any remote Drive images to load before calling window.print()
+  const c=document.createElement('div');c.id='otprint';c.innerHTML=pages.join('');document.body.appendChild(c);document.body.classList.add('ot-printing');
+  const imgs=Array.from(c.querySelectorAll('img'));
+  await Promise.all(imgs.map(im=>im.complete?Promise.resolve():new Promise(res=>{im.onload=res;im.onerror=res;setTimeout(res,4500)})));
+  const done=()=>{document.body.classList.remove('ot-printing');c.remove();window.removeEventListener('afterprint',done)};
+  window.addEventListener('afterprint',done);
+  try{window.print()}catch(e){done();toast('이 화면에서는 인쇄를 쓸 수 없습니다. PDF 저장을 이용하세요')}
+  setTimeout(done,300000);
+}
+
 function otPrint(pages){
   const c=document.createElement('div');c.id='otprint';c.innerHTML=pages.join('');document.body.appendChild(c);document.body.classList.add('ot-printing');
   const done=()=>{document.body.classList.remove('ot-printing');c.remove();window.removeEventListener('afterprint',done)};
@@ -5695,12 +6054,22 @@ function a4Fit(){
   try{document.querySelectorAll('.a4wrap').forEach(w=>{const p=w.parentElement,cw=p&&p.clientWidth;if(cw)w.style.zoom=Math.min(1,(cw-2)/794)})}catch(e){}
 }
 try{new MutationObserver(a4Fit).observe(document.body,{childList:true,subtree:true});window.addEventListener('resize',a4Fit)}catch(e){}
-function bindCopy(text,fn,warn,onPrint){
+function bindCopy(text,fn,warn,onPrint,getFiles){
   $('#pdf').onclick=()=>{if(typeof onPrint==='function')onPrint();savePDF(fn,warn)};
   $('#cp').onclick=()=>copy(text);
   $('#cph').onclick=()=>{const p=$('#paperbox');copyHTML(p?p.outerHTML:'<pre>'+esc(text)+'</pre>',text)};
-  if(!$('#prt'))$('#pdf').insertAdjacentHTML('afterend','<button class="btn" id="prt" style="flex:0 0 auto">인쇄</button>');
-  $('#prt').onclick=()=>{const p=$('#paperbox');if(!p)return;if(typeof onPrint==='function')onPrint();if(typeof otPrint==='function')otPrint([p.outerHTML.replace('id="paperbox"','')]);else toast('이 화면에서는 인쇄를 쓸 수 없습니다. PDF 저장을 이용하세요')};
+  if(!$('#prt'))$('#pdf').insertAdjacentHTML('afterend','<button class="btn" id="prt" style="flex:0 0 auto">인쇄</button><label class="small" id="prt_att_wrap" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;margin:0 4px"><input type="checkbox" id="prt_att" checked style="width:auto"> 첨부문서 포함</label>');
+  const wrap=$('#prt_att_wrap');
+  if(wrap){const hasF=typeof getFiles==='function'&&(getFiles()||[]).length>0;wrap.style.opacity=hasF?'1':'0.55';wrap.title=hasF?'체크하면 본문 뒤에 첨부문서를 함께 인쇄합니다':'첨부된 파일이 없습니다'}
+  $('#prt').onclick=()=>{
+    const p=$('#paperbox');if(!p)return;
+    if(typeof onPrint==='function')onPrint();
+    const inc=!!($('#prt_att')&&$('#prt_att').checked);
+    const fls=typeof getFiles==='function'?(getFiles()||[]):[];
+    if(typeof docPrintWithAtts==='function')docPrintWithAtts(p.outerHTML.replace('id="paperbox"',''),fls,inc,'');
+    else if(typeof otPrint==='function')otPrint([p.outerHTML.replace('id="paperbox"','')]);
+    else toast('이 화면에서는 인쇄를 쓸 수 없습니다. PDF 저장을 이용하세요');
+  };
 }
 async function savePDF(fn,warn){
   const p=$('#paperbox');if(!p)return;
@@ -6546,7 +6915,14 @@ function sheetsView(){
     <button class="btn sm" data-surl="_accts">${urls._accts?'계정 시트 주소 수정':'01 계정과 권한 시트 주소 연결'}</button>
     <button class="btn sm" data-surl="_acct_hook">${urls._acct_hook?'자동반영 웹훅 주소 수정 (연결됨)':'계정 변경 시트 자동반영 웹훅 연결'}</button>
   </div>
-  <p class="small" style="margin-bottom:0">구글 시트 「01 계정과 권한」의 Apps Script 웹앱 주소를 연결해 두면, 앱의 「계정 관리」에서 저장할 때 시트로도 자동 전송됩니다. 시트 메뉴 「굿윌 사무실」의 ① 서버로 올리기 / ② 서버에서 내려받기도 그대로 쓸 수 있습니다.</p></section>`;
+  <p class="small" style="margin-bottom:0">구글 시트 「01 계정과 권한」의 Apps Script 웹앱 주소를 연결해 두면, 앱의 「계정 관리」에서 저장할 때 시트로도 자동 전송됩니다. 시트 메뉴 「굿윌 사무실」의 ① 서버로 올리기 / ② 서버에서 내려받기도 그대로 쓸 수 있습니다.</p></section>
+  <section class="card" style="margin-top:14px"><h2>문서 첨부파일 구글 드라이브 연동 <span class="pill ${urls._drive_hook?'ok':'warn'}">${urls._drive_hook?'연결됨':'미연결'}</span></h2>
+  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+    <a class="btn pri sm" href="${DOC_DRIVE_FOLDER_URL}" target="_blank" rel="noopener">첨부파일 구글 드라이브 폴더 열기 ↗</a>
+    <button class="btn sm" data-surl="_drive_hook">${urls._drive_hook?'드라이브 업로드 웹훅 수정 (연결됨)':'드라이브 업로드 웹훅 연결'}</button>
+    <button class="btn sm" id="btn_drive_gas">Apps Script 설치 코드 보기 · 복사</button>
+  </div>
+  <p class="small" style="margin-bottom:0">내부기안·발송공문·업무연락서에서 첨부한 파일(이미지·HWP·PDF·오피스 등)을 지정된 구글 드라이브 폴더에 자동 저장하고, 웹앱에서 바로 열람·다운로드·포함 인쇄할 수 있게 합니다. 위 「Apps Script 설치 코드」를 한 번만 배포해 웹앱 주소를 연결해 주세요.</p></section>`;
 }
 function sheetsBind(){
   if(!SRV)return sheetsBind0();
@@ -6595,9 +6971,10 @@ function sheetsBind(){
     };
     r.readAsText(f);
   };
+  if($('#btn_drive_gas'))$('#btn_drive_gas').onclick=()=>openDriveGasModal();
   document.querySelectorAll('[data-surl]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.surl,urls=store.get('sheeturls',{}),prev=urls[k]||'';
-    const lab=k==='_accts'?'01 계정과 권한 구글 시트':k==='_acct_hook'?'계정 자동반영 Apps Script 웹훅':(KVNAME[k]||k)+' 구글 시트';
+    const lab=k==='_accts'?'01 계정과 권한 구글 시트':k==='_acct_hook'?'계정 자동반영 Apps Script 웹훅':k==='_drive_hook'?'문서 첨부파일 구글 드라이브 업로드 웹훅':(KVNAME[k]||k)+' 구글 시트';
     const nv=prompt(lab+' 주소(URL)를 붙여넣으세요. 비우면 연결을 해제합니다.',prev);
     if(nv===null)return;
     const v=nv.trim();if(v)urls[k]=v;else delete urls[k];
