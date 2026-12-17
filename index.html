@@ -605,10 +605,11 @@ function ledger(){
         }
         rows.push({n:w,type:'발생',src:'토요당직',date:d,cancel:!last,note:last?'':'교체됨 → '+who[i+1]});
         const pd=rSat.plan&&rSat.plan[pk];
-        if(pd)rows.push({n:w,type:'사용',src:'토요당직 대휴',date:pd,cancel:!last,auto:true,note:last?'본인 지정':'교체로 취소'});
+        const hasRealUse=Array.isArray(uses)&&uses.some(u=>u&&u.satKey===pk&&!u.x);
+        if(pd&&!hasRealUse)rows.push({n:w,type:'사용',src:'토요당직 대휴',date:pd,cancel:!last,auto:true,note:last?'본인 지정':'교체로 취소'});
       })});
   }
-  (Array.isArray(uses)?uses:[]).forEach((u,i)=>rows.push({n:u.n,type:'사용',src:'직접 기록',date:u.d,cancel:!!u.x||u.st==='반려',rej:u.st==='반려',pend:u.st==='대기'&&!u.x,note:u.note||'',ui:i}));
+  (Array.isArray(uses)?uses:[]).forEach((u,i)=>rows.push({n:u.n,type:'사용',src:u.satKey?(u.note||'토요당직 대휴'):'직접 기록',date:u.d,cancel:!!u.x||u.st==='반려',rej:u.st==='반려',pend:u.st==='대기'&&!u.x,note:u.note||'',ui:i}));
   (Array.isArray(earns)?earns:[]).forEach((e,i)=>rows.push({n:e.n,type:'발생',src:'직접 신청 · '+(e.note||'근무'),date:e.d,cancel:!!e.x||e.st==='반려',rej:e.st==='반려',pend:e.st==='대기'&&!e.x,note:'인사담당 확인',ei:i}));
   rows.forEach(r=>r.state=r.rej?'반려':r.cancel?'취소':r.pend?'결재 중':(r.date<=TODAY_S?'확정':'예정'));
   return rows;
@@ -756,7 +757,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v33.1';
+const APP_VER='v34';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -1284,8 +1285,17 @@ function rotTab(){
   const dates=kind==='sec'?(()=>{const o=[];let d=nextCad('sec',addD(TODAY_S,-4));while(o.length<14){if(dow(d)>=1&&dow(d)<=5)o.push(d);d=addD(d,1)}return o})():Array.from({length:14},(_,i)=>addD(first,i*7));
   if(!rPick||rPick.kind!==kind)rPick={kind,date:nc,k:0};
   const sched=dates.map(d=>{const sl=slotsOf(kind,d);
-    return `<tr><td><b>${dl(d)}</b>${d<TODAY_S?'<div class="small">지남</div>':''}</td><td>${sl.map(s=>{const pk=s.key+'|'+s.cur,mdv=(r.mode&&r.mode[pk])||'comp',pdv=(r.plan&&r.plan[pk])||'';
-      return `<span class="slot"><span>${s.k+1}. ${chainHTML(s)}</span>${isSat?`<label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-left:6px"><input type="checkbox" class="sot" data-key="${s.key}" data-d="${d}" data-who="${esc(s.cur)}" ${mdv==='ot'?'checked':''} style="width:auto"> 초과근무(8h)</label>${mdv==='ot'?'<span class="pill ok">초과근무 연동</span>':`<label class="small" style="margin-left:6px">대휴일<input class="in pd" type="date" data-key="${s.key}" data-who="${esc(s.cur)}" data-old="${pdv}" value="${pdv}" placeholder="미지정"></label>`}`:''}</span>`}).join('')||'<span class="small">순번 없음</span>'}</td>${isSat?cntCell(kind,d):''}<td><button class="btn sm pk" data-d="${d}">교체</button></td></tr>`}).join('');
+    const wkHol=isSat&&typeof weekHasWeekdayHoli==='function'?weekHasWeekdayHoli(d):[];
+    return `<tr><td><b>${dl(d)}</b>${d<TODAY_S?'<div class="small">지남</div>':''}</td><td>${sl.map(s=>{
+      const pk=s.key+'|'+s.cur,mdv=(r.mode&&r.mode[pk])||'comp',pdv=(r.plan&&r.plan[pk])||'';
+      if(isSat){
+        const holTip=wkHol.length?('주중 공휴일('+wkHol.map(h=>md(h[0])+' '+h[1]).join(', ')+')이 있어 초과근무 불가'):'';
+        return `<span class="slot"><span>${s.k+1}. ${chainHTML(s)}</span><label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-left:6px${wkHol.length?';opacity:.55':''}" title="${esc(holTip)}"><input type="checkbox" class="sot" data-key="${s.key}" data-d="${d}" data-who="${esc(s.cur)}" ${mdv==='ot'?'checked':''}${wkHol.length&&mdv!=='ot'?' disabled':''} style="width:auto"> 초과근무(8h)</label>${wkHol.length&&mdv!=='ot'?`<span class="pill warn" title="${esc(holTip)}">주중공휴일·대휴</span>`:mdv==='ot'?'<span class="pill ok">초과근무 연동</span>':`<label class="small" style="margin-left:6px">대휴일<input class="in pd" type="date" data-key="${s.key}" data-who="${esc(s.cur)}" data-old="${pdv}" value="${pdv}" placeholder="미지정"></label>`}</span>`;
+      }
+      const secEntry=OTE.find(e=>e.src==='sec|'+s.key&&e.n===s.cur);
+      const secOn=!!secEntry;
+      return `<span class="slot"><span>${s.k+1}. ${chainHTML(s)}</span><label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-left:6px"><input type="checkbox" class="secot" data-key="${s.key}" data-d="${d}" data-who="${esc(s.cur)}" ${secOn?'checked':''} style="width:auto"> 초과근무</label>${secOn?`<span class="pill ok">${esc(secEntry.t1)}~${esc(secEntry.t2)}</span> <button type="button" class="btn sm seced" data-key="${s.key}" data-d="${d}" data-who="${esc(s.cur)}" style="padding:2px 7px">수정</button>`:''}</span>`;
+    }).join('')||'<span class="small">순번 없음</span>'}</td>${isSat?cntCell(kind,d):''}<td><button class="btn sm pk" data-d="${d}">교체</button></td></tr>`}).join('');
   const pickSlots=slotsOf(kind,rPick.date);
   const hist=r.segs.map(g=>{const isCur=g===cur,old=g.from<=cur.from&&!isCur,fut=g.from>TODAY_S;
     const t=`${md(g.from)}부터 · ${g.order.join(' → ')} · ${g.per}명씩${isSat?' · 대휴 사용 '+KD[g.comp||1]+'요일':''}`;
@@ -1338,14 +1348,20 @@ function rotBind0(){
     const s=slotsOf(kind,date)[k];if(!s)return;
     if(to===s.cur){toast('현재 담당자와 같습니다');return}
     if(kind==='sat'&&typeof satOtSync==='function')satOtSync(s.key,date,s.cur,false,true);
+    if(kind==='sec'&&typeof secOtSync==='function')secOtSync(s.key,date,s.cur,false,true);
     (r.ov[s.key]=r.ov[s.key]||[]).push({to,reason:why,at:NOW()});
     r.log.push({at:NOW(),text:`${kind==='sat'?dl(date):md(date)+' 주'} ${k+1}번: ${s.cur} → ${to}`,reason:why});
     saveRot();toast('교체했습니다. 이전 담당자는 취소선으로 남습니다');route()};
-  document.querySelectorAll('.pd').forEach(inp=>inp.onchange=()=>{const key=inp.dataset.key,who=inp.dataset.who,nv=inp.value,old=inp.dataset.old;
-    r.plan=r.plan||{};if(!nv)delete r.plan[key+'|'+who];else r.plan[key+'|'+who]=nv;
-    r.log.push({at:NOW(),text:`${key.split('#')[0].slice(5).replace('-','/')} ${who} 대휴 사용일 ${old?md(old):'미지정'} → ${nv?md(nv):'미지정'}`,reason:'날짜 조정'});saveRot();route()});
+  document.querySelectorAll('.pd').forEach(inp=>inp.onchange=()=>{const key=inp.dataset.key,who=inp.dataset.who,nv=inp.value,d=key.split('#')[0];
+    if(typeof satSetPlan==='function')satSetPlan(key,d,who,nv);});
   document.querySelectorAll('.sot').forEach(chk=>chk.onchange=()=>{
     if(typeof satSetMode==='function')satSetMode(chk.dataset.key,chk.dataset.d,chk.dataset.who,chk.checked?'ot':'comp');
+  });
+  document.querySelectorAll('.secot').forEach(chk=>chk.onchange=()=>{
+    if(typeof secToggleOt==='function')secToggleOt(chk.dataset.key,chk.dataset.d,chk.dataset.who,chk.checked);
+  });
+  document.querySelectorAll('.seced').forEach(b=>b.onclick=()=>{
+    if(typeof openSecOtEditModal==='function')openSecOtEditModal(b.dataset.key,b.dataset.d,b.dataset.who);
   });
 }
 
@@ -2673,17 +2689,17 @@ function kioskView(){
       const schs=VOL.fieldSchools.slice().sort((a,b)=>String(b.lastAt||'').localeCompare(String(a.lastAt||'')));
       body=`<section class="card kcard">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">현장실습 참여 체크</h2><span class="pill info">${kDate()} · ${kTime().slice(0,5)}</span></div>
-        <p class="small" style="margin-top:0">자주 오는 학교를 누르면 지난번 인솔교사·학생 수가 자동으로 불러와집니다. 인원이 바뀌었으면 ± 버튼으로 조정 후 등록해 주세요.</p>
-        ${schs.length?`<div style="margin-bottom:12px"><b style="font-size:13px">저장된 참여학교 선택</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${schs.map(s=>`<button type="button" class="btn ${kFSel===s.name?'pri':''}" data-fsch="${esc(s.name)}" style="min-height:46px;font-size:15px">${esc(s.name)} <span class="small" style="opacity:.85">(교사 ${s.teachers} · 학생 ${s.students})</span></button>`).join('')}</div></div>`:''}
-        <label class="f">참여학교명 (직접 입력 또는 위에서 선택)<input class="in kin" id="kfs_name" value="${esc(kFSel)}" placeholder="예: 서울○○학교" style="font-size:18px;padding:12px"></label>
+        <p class="small" style="margin-top:0">자주 오는 기관을 누르면 지난번 인솔자·참여자 수가 자동으로 불러와집니다. 인원이 바뀌었으면 ± 버튼으로 조정 후 등록해 주세요.</p>
+        ${schs.length?`<div style="margin-bottom:12px"><b style="font-size:13px">저장된 참여기관 선택</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${schs.map(s=>`<button type="button" class="btn ${kFSel===s.name?'pri':''}" data-fsch="${esc(s.name)}" style="min-height:46px;font-size:15px">${esc(s.name)} <span class="small" style="opacity:.85">(인솔자 ${s.teachers} · 참여자 ${s.students})</span></button>`).join('')}</div></div>`:''}
+        <label class="f">참여기관명 (직접 입력 또는 위에서 선택)<input class="in kin" id="kfs_name" value="${esc(kFSel)}" placeholder="예: ○○기관, ○○복지관" style="font-size:18px;padding:12px"></label>
         <div class="grid g2" style="gap:12px;margin-top:12px">
-          <div class="card" style="padding:12px;text-align:center"><div style="font-weight:700;margin-bottom:8px">인솔교사 수</div><div class="row" style="justify-content:center;align-items:center;gap:12px"><button type="button" class="btn" data-fstep="t:-1" style="width:48px;height:48px;font-size:22px">-</button><input class="in" id="kfs_t" type="number" min="0" value="${kFT}" style="width:74px;text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn" data-fstep="t:1" style="width:48px;height:48px;font-size:22px">+</button></div></div>
-          <div class="card" style="padding:12px;text-align:center"><div style="font-weight:700;margin-bottom:8px">참여학생 수</div><div class="row" style="justify-content:center;align-items:center;gap:12px"><button type="button" class="btn" data-fstep="s:-1" style="width:48px;height:48px;font-size:22px">-</button><input class="in" id="kfs_s" type="number" min="0" value="${kFS}" style="width:74px;text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn" data-fstep="s:1" style="width:48px;height:48px;font-size:22px">+</button></div></div>
+          <div class="card" style="padding:12px;text-align:center"><div style="font-weight:700;margin-bottom:8px">인솔자 수</div><div class="row" style="justify-content:center;align-items:center;gap:12px"><button type="button" class="btn" data-fstep="t:-1" style="width:48px;height:48px;font-size:22px">-</button><input class="in" id="kfs_t" type="number" min="0" value="${kFT}" style="width:74px;text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn" data-fstep="t:1" style="width:48px;height:48px;font-size:22px">+</button></div></div>
+          <div class="card" style="padding:12px;text-align:center"><div style="font-weight:700;margin-bottom:8px">참여자 수</div><div class="row" style="justify-content:center;align-items:center;gap:12px"><button type="button" class="btn" data-fstep="s:-1" style="width:48px;height:48px;font-size:22px">-</button><input class="in" id="kfs_s" type="number" min="0" value="${kFS}" style="width:74px;text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn" data-fstep="s:1" style="width:48px;height:48px;font-size:22px">+</button></div></div>
         </div>
         <button type="button" class="btn pri kbig" id="kfs_save" style="width:100%;margin-top:16px;min-height:60px;font-size:20px">현장실습 참여 등록</button>
       </section>
-      <h2 style="margin:18px 0 6px">오늘 참여 학교 (${todayFL.length}건)</h2>
-      <div class="plist">${todayFL.map(x=>`<div class="kc done"><span class="nm">${esc(x.school)}</span><span>${esc(x.time)} · 인솔교사 ${x.teachers}명 · 학생 ${x.students}명</span></div>`).join('')||'<span class="small">오늘 등록된 현장실습 참여 기록이 없습니다.</span>'}</div>`;
+      <h2 style="margin:18px 0 6px">오늘 참여 기관 (${todayFL.length}건)</h2>
+      <div class="plist">${todayFL.map(x=>`<div class="kc done"><span class="nm">${esc(x.school)}</span><span>${esc(x.time)} · 인솔자 ${x.teachers}명 · 참여자 ${x.students}명</span></div>`).join('')||'<span class="small">오늘 등록된 현장실습 참여 기록이 없습니다.</span>'}</div>`;
     }
   }else if(K.step==='home'){
     const T=todayAll(),o=T.filter(l=>!l.end);
@@ -2736,13 +2752,13 @@ function kioskBind(){
   if($('#kfs_save'))$('#kfs_save').onclick=()=>{
     fieldInit();
     const nm=($('#kfs_name').value||'').trim(),t=Math.max(0,+$('#kfs_t').value||0),s=Math.max(0,+$('#kfs_s').value||0);
-    if(!nm){toast('참여학교명을 입력하거나 선택해 주세요');return}
+    if(!nm){toast('참여기관명을 입력하거나 선택해 주세요');return}
     const dt=kDate(),tm=kTime().slice(0,5);
     VOL.fieldLogs.push({id:'fl'+Date.now().toString(36),date:dt,school:nm,teachers:t,students:s,time:tm,at:NOW()});
     const ex=VOL.fieldSchools.find(x=>x.name===nm);
     if(ex){ex.teachers=t;ex.students=s;ex.lastAt=NOW()}
     else VOL.fieldSchools.push({id:'fs'+Date.now().toString(36),name:nm,teachers:t,students:s,lastAt:NOW()});
-    volPut();kFSel='';K={step:'fdone',msg:nm+' · 인솔교사 '+t+'명 · 참여학생 '+s+'명 ('+tm+')'};route();
+    volPut();kFSel='';K={step:'fdone',msg:nm+' · 인솔자 '+t+'명 · 참여자 '+s+'명 ('+tm+')'};route();
   };
   w.querySelectorAll('[data-k="fhome"]').forEach(b=>b.onclick=()=>{K={step:'home'};route()});
   KI=setInterval(()=>{const c=$('#kclock');if(c)c.textContent=kTime().slice(0,5);if(K.step==='home'&&KDAY&&KDAY!==kDate())route()},15000);
@@ -4128,7 +4144,7 @@ FEAT.mkt={label:'문자 및 카톡 발송 · 문구 보관함',rule:a=>a.rk==='�
 FEAT.sinfo_pers={label:'직원 개인정보 조회',short:'개인정보',rule:()=>true,ruleText:'전체 직원 (사유 기록 후 열람)'};
 FEAT.sinfo_sens={label:'직원 민감정보 조회',short:'민감정보',rule:a=>!!a.adm||a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장',ruleText:'관리자 · 원장 · 사무국장'};
 FEAT.holi_edit={label:'공휴일·당직 편성',short:'공휴일·당직',rule:a=>!!a.adm||a.duty==='사무국장',ruleText:'관리자 · 사무국장'};
-FEAT.field={label:'특수학교 현장실습 관리',short:'현장실습',rule:a=>!!a.adm||(a.t==='재활행정팀'&&(a.rk==='팀장'||/직업|훈련|재활/.test((a.duty||'')+(a.rk||'')))),ruleText:'재활행정팀 직업재활 팀장·직업훈련교사 · 관리자'};
+FEAT.field={label:'현장실습 관리',short:'현장실습',rule:a=>!!a.adm||(a.t==='재활행정팀'&&(a.rk==='팀장'||/직업|훈련|재활/.test((a.duty||'')+(a.rk||'')))),ruleText:'재활행정팀 직업재활 팀장·직업훈련교사 · 관리자'};
 (function(){
   /* 보안 조치: 특정 계정 시드 제거됨 */
 })();
@@ -4759,9 +4775,16 @@ function otSummaryHTML(list,title){
   const names=Object.keys(byPerson).sort((a,b)=>a.localeCompare(b,'ko'));
   const weeks=[...new Set(list.map(e=>mondayOf(e.d)))].sort();
   return `<div style="margin:10px 0;padding:10px 12px;background:var(--accent-soft);border-radius:10px">
-    <div style="font-size:13px;font-weight:700;margin-bottom:6px">${esc(title)} <span class="small" style="font-weight:400">(주간 기준: 월~일 · 주 12시간 초과 시 강조)</span></div>
-    <div class="tbl-wrap"><table style="margin:0;background:#fff"><thead><tr><th>성명</th>${weeks.map(w=>`<th class="num">${w.slice(5)}주</th>`).join('')}<th class="num">월 누계</th></tr></thead><tbody>
-    ${names.map(n=>{const p=byPerson[n];return `<tr><td><b>${esc(n)}</b></td>${weeks.map(w=>{const wm=p.wks[w]||0;return `<td class="num"${wm>720?' style="color:var(--bad);font-weight:700"':''}>${wm?fmtHM(wm):'-'}</td>`}).join('')}<td class="num"><b>${fmtHM(p.tot)}</b></td></tr>`}).join('')}
+    <div style="font-size:13px;font-weight:700;margin-bottom:6px">${esc(title)} <span class="small" style="font-weight:400">(주간 기준: 월~일 · 연차·반차·공휴일 반영 총 근무시간 / 주 52시간 한도)</span></div>
+    <div class="tbl-wrap"><table style="margin:0;background:#fff"><thead><tr><th>성명</th>${weeks.map(w=>`<th class="num">${w.slice(5)}주 (초과 / 총근무)</th>`).join('')}<th class="num">월 초과 누계</th></tr></thead><tbody>
+    ${names.map(n=>{const p=byPerson[n];return `<tr><td><b>${esc(n)}</b></td>${weeks.map(w=>{
+      const wm=p.wks[w]||0;
+      const wkInfo=typeof calcWeeklyWorkHours==='function'?calcWeeklyWorkHours(n,w,0):null;
+      const totM=wkInfo?wkInfo.totalMin:0;
+      const over52=totM>3120,near52=totM>=2880&&!over52;
+      const st=over52?' style="color:var(--bad);font-weight:700"':near52?' style="color:var(--warn);font-weight:700"':'';
+      return `<td class="num"${st}>${wm?fmtHM(wm):'-'}${wkInfo?`<div class="small"${st}>총 ${fmtHM(totM)}${over52?' ⚠️':''}</div>`:''}</td>`;
+    }).join('')}<td class="num"><b>${fmtHM(p.tot)}</b></td></tr>`}).join('')}
     </tbody></table></div></div>`;
 }
 function otTab(){
@@ -4787,9 +4810,10 @@ function otTab(){
    <label class="f">처리시한<input class="in" type="date" id="otdu"></label>
    <button class="btn pri" style="flex:0 0 auto">추가</button></form>
    <p class="small" id="otm1" style="margin:6px 0 0"></p>
+   <div id="ot52" style="margin:8px 0 0"></div>
    ${otSummaryHTML(mine,'내 초과근무 주·월 누계')}
    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>명령 시간 (소요)</th><th>구분</th><th>해야 할 일</th><th>처리시한</th><th>변경된 시간</th><th></th></tr></thead><tbody>
-   ${mine.map(e=>{const lk=myLocked(e),i=OTE.indexOf(e);const brkTxt=e.brk?`<div class="small">휴게 ${e.brk/60}시간 제외</div>`:'';return `<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td style="white-space:nowrap"><b>${fmtOtSpan(e.t1,e.t2,e.brk)}</b>${brkTxt}</td><td>${e.cls}${e.auto===2?' <span class="pill ok" title="토요당직에서 자동 연결">토요당직</span>':e.auto?' <span class="pill info" title="운행일지에서 자동 연결">운행일지</span>':''}</td>
+   ${mine.map(e=>{const lk=myLocked(e),i=OTE.indexOf(e);const brkTxt=e.brk?`<div class="small">휴게 ${e.brk/60}시간 제외</div>`:'';return `<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td style="white-space:nowrap"><b>${fmtOtSpan(e.t1,e.t2,e.brk)}</b>${brkTxt}</td><td>${e.cls}${e.auto===2?' <span class="pill ok" title="토요당직에서 자동 연결">토요당직</span>':e.auto===3?' <span class="pill info" title="보안당직에서 자동 연결">보안당직</span>':e.auto?' <span class="pill info" title="운행일지에서 자동 연결">운행일지</span>':''}</td>
    <td><input class="in oted" data-i="${i}" data-f="work" value="${esc(e.work)}"${lk?' disabled':''}></td><td>${e.due?md(e.due):'-'}</td>
    <td style="white-space:nowrap"><input class="in oted" data-i="${i}" data-f="c1" type="time" value="${e.c1||''}" style="width:92px"${lk?' disabled':''}> ~ <input class="in oted" data-i="${i}" data-f="c2" type="time" value="${e.c2||''}" style="width:92px"${lk?' disabled':''}></td>
    <td>${lk?'':`<button class="btn sm otdel" data-i="${i}" style="flex:0 0 auto;width:auto">삭제</button>`}</td></tr>`}).join('')||'<tr><td colspan="7" class="small">이번 달 작성한 초과근무가 없습니다.</td></tr>'}</tbody></table></div>
@@ -4799,7 +4823,7 @@ function otTab(){
    ${mng&&B&&B.st==='대기'&&(!B.aps||B.aps.length===0)?`<button class="btn" id="otrc" style="flex:0 0 auto">결재 회수(수정)</button>`:''}
    ${canAp?`<button class="btn pri" id="otap" style="flex:0 0 auto">승인</button><button class="btn" id="otrj" style="flex:0 0 auto">반려</button>`:''}
    ${last?`<button class="btn" id="otcn" style="flex:0 0 auto">내 서명 취소</button>`:''}</div>${lockMsg(locked&&false)}
-   ${mng?otSummaryHTML(all,team+' 직원별 주·월 누계')+`<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>성명</th><th>시간 (소요)</th><th>구분</th><th>해야 할 일</th><th>변경된 시간</th></tr></thead><tbody>${all.map(e=>`<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td>${esc(e.n)}</td><td style="white-space:nowrap"><b>${fmtOtSpan(e.t1,e.t2,e.brk)}</b>${e.brk?`<div class="small">휴게 ${e.brk/60}h 제외</div>`:''}</td><td>${e.cls}${e.auto===2?' <span class="pill ok">토요당직</span>':''}</td><td>${esc(e.work)}</td><td>${e.c1&&e.c2?fmtOtSpan(e.c1,e.c2,e.brk):'-'}</td></tr>`).join('')||'<tr><td colspan="6" class="small">작성된 초과근무가 없습니다.</td></tr>'}</tbody></table></div>`:'<p class="small">팀 전체 내용은 팀장·인사담당·국장·원장이 볼 수 있습니다.</p>'}</section>
+   ${mng?otSummaryHTML(all,team+' 직원별 주·월 누계')+`<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>성명</th><th>시간 (소요)</th><th>구분</th><th>해야 할 일</th><th>변경된 시간</th></tr></thead><tbody>${all.map(e=>`<tr><td>${md(e.d)}(${KD[dow(e.d)]})</td><td>${esc(e.n)}</td><td style="white-space:nowrap"><b>${fmtOtSpan(e.t1,e.t2,e.brk)}</b>${e.brk?`<div class="small">휴게 ${e.brk/60}h 제외</div>`:''}</td><td>${e.cls}${e.auto===2?' <span class="pill ok">토요당직</span>':e.auto===3?' <span class="pill info">보안당직</span>':''}</td><td>${esc(e.work)}</td><td>${e.c1&&e.c2?fmtOtSpan(e.c1,e.c2,e.brk):'-'}</td></tr>`).join('')||'<tr><td colspan="6" class="small">작성된 초과근무가 없습니다.</td></tr>'}</tbody></table></div>`:'<p class="small">팀 전체 내용은 팀장·인사담당·국장·원장이 볼 수 있습니다.</p>'}</section>
   <section class="card" style="margin-top:14px"><h2>일별 명령서 출력 <span class="small">A4 · 서식 고정</span></h2>
    ${ok?'':'<p class="small" style="margin:0 0 8px">월 결재가 모두 끝나면 인쇄와 PDF 저장이 열립니다. 지금은 미리보기만 됩니다.</p>'}
    ${mng||ok?`<div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>인원</th><th></th></tr></thead><tbody>${days.map(d=>`<tr><td>${md(d)}(${KD[dow(d)]})</td><td>${new Set(OTE.filter(e=>e.team===team&&e.d===d).map(e=>e.n)).size}명</td><td class="row" style="gap:6px"><button class="btn sm otpv" data-d="${d}" style="flex:0 0 auto;width:auto">미리보기</button><button class="btn sm otpr" data-d="${d}" style="flex:0 0 auto;width:auto"${ok?'':' disabled'}>인쇄</button><button class="btn sm otpd" data-d="${d}" style="flex:0 0 auto;width:auto"${ok?'':' disabled'}>PDF</button></td></tr>`).join('')||'<tr><td colspan="3" class="small">출력할 날짜가 없습니다.</td></tr>'}</tbody></table></div>
@@ -4814,7 +4838,28 @@ function otBind(){
   const rr=()=>route();
   $('#otym').onchange=e=>{if(e.target.value){otYM=e.target.value;rr()}};
   const ts=$('#ottm');if(ts)ts.onchange=e=>{otTeam=e.target.value;rr()};
-  const hint=()=>{const m=$('#otm1');if(m)m.textContent=otCheck($('#otd').value,$('#ot1').value,$('#ot2').value)};
+  const hint=()=>{
+    const d=$('#otd').value,t1=$('#ot1').value,t2=$('#ot2').value;
+    const m=$('#otm1');if(m)m.textContent=otCheck(d,t1,t2);
+    const box=$('#ot52');
+    if(box&&d&&typeof calcWeeklyWorkHours==='function'){
+      const addM=(t1&&t2&&t2>t1)?otDurMin(t1,t2,0):0;
+      const wk=calcWeeklyWorkHours(ME.n,d,addM);
+      const over=wk.totalMin>3120,near=wk.totalMin>=2880&&!over;
+      const bg=over?'#fdecec':near?'#fff8e6':'#f3f7f5';
+      const bd=over?'#e09191':near?'#e8c574':'#cfe0d7';
+      const col=over?'var(--bad)':near?'#8a5a00':'var(--ink)';
+      const badge=over?`<span class="pill bad">🚨 주 52시간 초과 (+${fmtHM(wk.totalMin-3120)})</span>`:near?`<span class="pill warn">⚠️ 주 52시간 임박 (잔여 ${fmtHM(3120-wk.totalMin)})</span>`:'<span class="pill ok">주 52시간 이내</span>';
+      const ded=[];
+      if(wk.holiDays)ded.push('공휴일 '+wk.holiDays+'일');
+      if(wk.leaveDays)ded.push('연차·반차 '+wk.leaveDays+'일');
+      if(wk.compDays)ded.push('대휴 '+wk.compDays+'일');
+      box.innerHTML=`<div style="padding:8px 12px;border-radius:10px;border:1px solid ${bd};background:${bg};color:${col};font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+        <span><b>${wk.mon.slice(5)}~${wk.sun.slice(5)} 주간 총 근무시간: ${fmtHM(wk.totalMin)} / 52:00</b> <span class="small">(기본 ${fmtHM(wk.baseMin)}${ded.length?' ['+ded.join('·')+' 반영]':''}${wk.dutyExtraMin?' + 당직/휴일 '+fmtHM(wk.dutyExtraMin):''} + 기존 초과 ${fmtHM(wk.otMin)}${addM?' + 이번 입력 '+fmtHM(addM):''})</span></span>
+        ${badge}
+      </div>`;
+    }
+  };
   ['#otd','#ot1','#ot2'].forEach(s=>$(s).oninput=hint);hint();
   $('#otf').onsubmit=e=>{
     e.preventDefault();
@@ -4824,6 +4869,12 @@ function otBind(){
     const tt=$('#ottt')?$('#ottt').value:otT(ME);
     if(otLocked(tt,d.slice(0,7))){toast('그 달은 결재가 진행 중이거나 끝나서 추가할 수 없습니다');return}
     if(OTE.some(x=>x.n===ME.n&&x.d===d&&x.t1<t2&&t1<x.t2)){toast('같은 날 겹치는 시간이 이미 있습니다');return}
+    if(typeof calcWeeklyWorkHours==='function'){
+      const addM=otDurMin(t1,t2,0),wk=calcWeeklyWorkHours(ME.n,d,addM);
+      if(wk.totalMin>3120){
+        if(!confirm('⚠️ 주 52시간 초과 경고!\n이번 초과근무를 추가하면 해당 주간('+wk.mon+'~'+wk.sun+') 총 근무시간이 '+fmtHM(wk.totalMin)+'으로 법정 한도(52시간)를 '+fmtHM(wk.totalMin-3120)+' 초과합니다.\n그래도 추가할까요?'))return;
+      }
+    }
     OTE.push({id:'o'+hex8().slice(0,7),n:ME.n,team:tt,d,t1,t2,cls:otKind(d,t1,t2),work:w,due:du,c1:'',c2:'',at:NOW()});otPut();toast('추가했습니다');rr();
   };
   document.querySelectorAll('.oted').forEach(el=>el.onchange=()=>{const e=OTE[+el.dataset.i];if(!e||e.n!==ME.n||otLocked(e.team,e.d.slice(0,7)))return;e[el.dataset.f]=el.value.trim?el.value.trim():el.value;otPut();toast('저장했습니다')});
@@ -4984,7 +5035,7 @@ function mineTab(LG){
    <div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>기간</th><th>구분</th><th class="num">일수</th><th>사유</th><th>상태</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="small">신청 기록이 없습니다.</td></tr>'}</tbody></table></div>
    <div class="row" style="margin-top:8px"><button class="btn" id="lvpr" style="flex:0 0 auto;width:auto">내 휴가 관리대장 인쇄</button><button class="btn" id="lvcm" style="flex:0 0 auto;width:auto">내 대체휴무 관리대장 인쇄</button><button class="btn" id="lvme" style="flex:0 0 auto;width:auto">내 현황 보기</button></div>
    <p class="small" style="margin-bottom:0">취소한 기록은 지우지 않고 취소선으로 남깁니다.</p></section>`;
-  return h.replace(/<section class="card" style="margin-top:14px"><h2>내 연가 신청·기록<\/h2>[\s\S]*?<\/section>/,()=>sec+mySatCard());
+  return h.replace(/<section class="card" style="margin-top:14px"><h2>내 연가 신청·기록<\/h2>[\s\S]*?<\/section>/,()=>sec+mySatCard()+mySecCard());
 }
 /* ---- 토요당직 보상 설정 (본인 대휴일 선택 · 초과근무 명령서 8시간 연동) ---- */
 function satOtSync(skey,d,who,enable,silent){
@@ -5004,12 +5055,73 @@ function satOtSync(skey,d,who,enable,silent){
   }
   return true;
 }
+/* 주중(월~금) 공휴일 여부 확인 — 주중 공휴일이 있으면 토요당직을 초과근무로 적용 불가 */
+function weekHasWeekdayHoli(satDate){
+  const wk=[-5,-4,-3,-2,-1].map(off=>addD(satDate,off));
+  return HOLI.filter(h=>wk.includes(h[0]));
+}
+/* 개인별 주간 총 실근로시간 계산 (연차·반차·공휴일·대휴·당직·초과근무 반영 · 주 52시간 기준) */
+function calcWeeklyWorkHours(name,dateStr,extraMin){
+  const mon=mondayOf(dateStr),sun=addD(mon,6);
+  let baseMin=0,dutyExtraMin=0,otMin=0,holiDays=0,leaveDays=0,compDays=0;
+  for(let i=0;i<5;i++){
+    const d=addD(mon,i);
+    if(HOLI.some(h=>h[0]===d)){holiDays++;continue}
+    let dayMin=480;
+    const lv=leave.filter(l=>l&&l.n===name&&l.d===d&&!l.x&&l.st!=='반려');
+    lv.forEach(l=>{const ds=+l.days||1;leaveDays+=ds;dayMin-=Math.round(ds*480)});
+    const hasUse=(Array.isArray(uses)&&uses.some(u=>u&&u.n===name&&u.d===d&&!u.x&&u.st!=='반려'));
+    const hasPlan=rot&&rot.sat&&rot.sat.plan&&Object.keys(rot.sat.plan).some(k=>k.endsWith('|'+name)&&rot.sat.plan[k]===d&&(!rot.sat.mode||rot.sat.mode[k]!=='ot'));
+    if(hasUse||hasPlan){compDays++;dayMin=0}
+    baseMin+=Math.max(0,dayMin);
+  }
+  const satD=addD(mon,5);
+  const satSlots=typeof slotsOf==='function'?slotsOf('sat',satD):[];
+  satSlots.forEach(s=>{
+    if(s.cur===name){
+      const pk=s.key+'|'+name,mode=(rot&&rot.sat&&rot.sat.mode&&rot.sat.mode[pk])||'comp';
+      if(mode!=='ot')dutyExtraMin+=480;
+    }
+  });
+  if(typeof holiAssign==='function'){
+    holiAssign().forEach(h=>{
+      if(h.d>=mon&&h.d<=sun&&h.who&&h.who.includes(name)){
+        if(!OTE.some(e=>e.n===name&&e.d===h.d))dutyExtraMin+=480;
+      }
+    });
+  }
+  OTE.filter(e=>e&&e.n===name&&e.d>=mon&&e.d<=sun).forEach(e=>{otMin+=otRecMins(e)});
+  const totalMin=baseMin+dutyExtraMin+otMin+(+extraMin||0);
+  return {mon,sun,baseMin,dutyExtraMin,otMin,extraMin:+extraMin||0,totalMin,remMin:3120-totalMin,holiDays,leaveDays,compDays};
+}
+/* 토요당직 대휴 선택 시 uses(대휴 사용 신청) 자동 접수/동기화 */
+function satSyncCompUse(pk,satDate,who,useDate){
+  uses=Array.isArray(uses)?uses:[];
+  const existing=uses.filter(u=>u&&u.satKey===pk&&!u.x);
+  if(!useDate){
+    if(existing.length){existing.forEach(u=>u.x=true);store.set('uses',uses);}
+    return null;
+  }
+  const same=existing.find(u=>u.d===useDate&&u.st!=='반려');
+  if(same)return same;
+  existing.forEach(u=>u.x=true);
+  const rec=submitRec('use',{n:who,d:useDate,note:md(satDate)+' 토요당직 대휴',satKey:pk});
+  uses.push(rec);
+  store.set('uses',uses);
+  return rec;
+}
 function satSetMode(skey,d,who,mode){
   const pk=skey+'|'+who;
   rot.sat.mode=rot.sat.mode||{};
   if(mode==='ot'){
+    const wkHol=weekHasWeekdayHoli(d);
+    if(wkHol.length){
+      toast('해당 주간(월~금)에 공휴일('+wkHol.map(h=>md(h[0])+' '+h[1]).join(', ')+')이 있어 토요당직을 초과근무로 적용할 수 없습니다. 대휴를 사용해 주세요');
+      route();return;
+    }
     if(!satOtSync(skey,d,who,true,false)){route();return}
     rot.sat.mode[pk]='ot';
+    satSyncCompUse(pk,d,who,'');
     rot.sat.log.push({at:NOW(),text:`${md(d)} ${who} 토요당직 보상: 대휴 → 초과근무(10:00~19:00, 8시간)`,reason:'본인/관리자 선택'});
     saveRot();toast(md(d)+' 토요당직을 초과근무(8시간)로 등록했습니다. 초과근무 명령서에 자동 반영됩니다');route();
   }else{
@@ -5023,10 +5135,79 @@ function satSetPlan(skey,d,who,nv){
   const pk=skey+'|'+who;
   rot.sat.plan=rot.sat.plan||{};
   const old=rot.sat.plan[pk]||'';
-  if(old===nv)return;
+  if(old===nv&&(!nv||(Array.isArray(uses)&&uses.some(u=>u&&u.satKey===pk&&u.d===nv&&!u.x))))return;
   if(!nv)delete rot.sat.plan[pk];else rot.sat.plan[pk]=nv;
+  const rec=satSyncCompUse(pk,d,who,nv);
   rot.sat.log.push({at:NOW(),text:`${md(d)} ${who} 대휴 사용일 ${old?md(old):'미지정'} → ${nv?md(nv):'미지정'}`,reason:'본인 지정'});
-  saveRot();toast(nv?`대휴 사용일을 ${dl(nv)}(으)로 저장했습니다`:'대휴 사용일을 비웠습니다');route();
+  saveRot();
+  if(nv)toast(`대휴 사용일(${dl(nv)})이 자동 신청 접수되었습니다 (${rec&&rec.st==='승인'?'승인 완료':'결재 진행 중'})`);
+  else toast('대휴 사용일 지정 및 신청을 취소했습니다');
+  route();
+}
+/* 보안당직 초과근무 연동 + 체크 즉시 시각 수정 모달 */
+function secOtSync(skey,d,who,enable,silent,t1,t2,work){
+  const a=acctOf(who),src='sec|'+skey;
+  if(!a){if(!silent)toast('직원 계정을 찾을 수 없습니다');return null}
+  const team=otT(a),ym=d.slice(0,7);
+  if(otLocked(team,ym)){if(!silent)toast(ym.slice(5)+'월 초과근무 명령서가 결재 진행 중이거나 완료되어 변경할 수 없습니다');return null}
+  let ex=OTE.find(e=>e.src===src&&e.n===who);
+  if(enable){
+    const s1=t1||'18:00',s2=t2||'19:00',wk=work||'보안당직 (건물·매장 마감)';
+    if(ex){ex.t1=s1;ex.t2=s2;ex.work=wk;ex.cls=otKind(d,s1,s2);}
+    else{
+      ex={id:'o'+hex8().slice(0,7),n:who,team,d,t1:s1,t2:s2,cls:otKind(d,s1,s2),work:wk,due:'',c1:'',c2:'',src,auto:3,at:NOW()};
+      OTE.push(ex);
+    }
+    otPut();return ex;
+  }else{
+    const before=OTE.length;
+    OTE=OTE.filter(e=>!(e.src===src&&e.n===who));
+    if(OTE.length!==before)otPut();
+    return true;
+  }
+}
+function openSecOtEditModal(skey,d,who){
+  const src='sec|'+skey,ex=OTE.find(e=>e.src===src&&e.n===who);
+  const t1Def=ex?ex.t1:'18:00',t2Def=ex?ex.t2:'19:00',wDef=ex?ex.work:'보안당직 (건물·매장 마감)';
+  const m=modal(`<h2>보안당직 초과근무 시각 설정</h2>
+    <p class="small" style="margin-top:0"><b>${esc(who)} · ${dl(d)}</b> — 개인별 초과근무 시작·종료 시각이 다르면 여기서 바로 수정해 저장하세요.</p>
+    <div class="row" style="gap:8px">
+      <label class="f">시작 시각<input class="in" type="time" id="se_t1" value="${esc(t1Def)}"></label>
+      <label class="f">종료 시각<input class="in" type="time" id="se_t2" value="${esc(t2Def)}"></label>
+    </div>
+    <label class="f" style="margin-top:8px">업무 내용<input class="in" id="se_w" value="${esc(wDef)}"></label>
+    <div id="se_52" class="small" style="margin-top:8px"></div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">
+      <button type="button" class="btn sm" id="se_goot">명령서 보기</button>
+      <button type="button" class="btn sm" id="se_cls">닫기</button>
+      <button type="button" class="btn sm pri" id="se_ok">저장</button>
+    </div>`);
+  const upd52=()=>{
+    const s1=m.querySelector('#se_t1').value,s2=m.querySelector('#se_t2').value;
+    const wk=calcWeeklyWorkHours(who,d,0);
+    const over=wk.totalMin>3120;
+    m.querySelector('#se_52').innerHTML=`<span class="pill ${over?'bad':wk.totalMin>=2880?'warn':'ok'}">해당 주간 총 근무시간: ${fmtHM(wk.totalMin)} / 52:00${over?' (초과 주의!)':''}</span>`;
+  };
+  m.querySelector('#se_t1').oninput=upd52;m.querySelector('#se_t2').oninput=upd52;upd52();
+  m.querySelector('#se_cls').onclick=()=>{m.close();route()};
+  m.querySelector('#se_goot').onclick=()=>{m.close();otYM=d.slice(0,7);lTab='ot';route()};
+  m.querySelector('#se_ok').onclick=()=>{
+    const s1=m.querySelector('#se_t1').value,s2=m.querySelector('#se_t2').value,wk=m.querySelector('#se_w').value.trim();
+    const er=otCheck(d,s1,s2);if(er){toast(er);return}
+    if(secOtSync(skey,d,who,true,false,s1,s2,wk)){toast(dl(d)+' 보안당직 초과근무('+s1+'~'+s2+')를 저장했습니다');m.close();route();}
+  };
+}
+function secToggleOt(skey,d,who,enable){
+  if(enable){
+    const res=secOtSync(skey,d,who,true,false);
+    if(!res){route();return}
+    route();
+    openSecOtEditModal(skey,d,who);
+  }else{
+    secOtSync(skey,d,who,false,false);
+    toast(dl(d)+' 보안당직 초과근무 연동을 해제했습니다');
+    route();
+  }
 }
 function mySatCard(){
   const items=[];
@@ -5038,7 +5219,9 @@ function mySatCard(){
   const rows=items.map(({d,key})=>{
     const pk=key+'|'+ME.n,mode=(rot.sat.mode&&rot.sat.mode[pk])||'comp',pd=(rot.sat.plan&&rot.sat.plan[pk])||'';
     const wkDays=[-5,-4,-3,-2,-1].map(off=>addD(d,off));
+    const wkHol=weekHasWeekdayHoli(d);
     const locked=otLocked(otT(ME),d.slice(0,7));
+    const linkedUse=Array.isArray(uses)&&uses.find(u=>u&&u.satKey===pk&&!u.x);
     const wkBtns=wkDays.map(wd=>{
       const isH=HOLI.some(h=>h[0]===wd),on=pd===wd;
       return `<button type="button" class="btn sm ${on?'pri':''} satwd" data-key="${key}" data-d="${d}" data-wd="${wd}" style="flex:0 0 auto;width:auto;padding:4px 8px">${KD[dow(wd)]}(${wd.slice(8)})${isH?'·휴':''}</button>`;
@@ -5047,17 +5230,38 @@ function mySatCard(){
       <td style="white-space:nowrap"><b>${dl(d)}</b>${d<TODAY_S?'<div class="small">지남</div>':''}</td>
       <td style="white-space:nowrap">
         <label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-right:10px;cursor:pointer"><input type="radio" name="sm_${esc(key)}" class="satmd" data-key="${key}" data-d="${d}" value="comp" ${mode!=='ot'?'checked':''}${locked&&mode==='ot'?' disabled':''} style="width:auto"> 대휴</label>
-        <label class="small" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="sm_${esc(key)}" class="satmd" data-key="${key}" data-d="${d}" value="ot" ${mode==='ot'?'checked':''}${locked?' disabled':''} style="width:auto"> 초과근무</label>
+        <label class="small" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer${wkHol.length?';opacity:.5':''}" title="${wkHol.length?'주중 공휴일이 있어 초과근무 전환 불가':''}"><input type="radio" name="sm_${esc(key)}" class="satmd" data-key="${key}" data-d="${d}" value="ot" ${mode==='ot'?'checked':''}${locked||(wkHol.length&&mode!=='ot')?' disabled':''} style="width:auto"> 초과근무</label>
       </td>
       <td>${mode==='ot'
         ? `<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ok">초과근무 연동</span><span class="small">10:00~19:00 (점심 휴게 1시간 제외 · <b>8시간</b>)</span><button type="button" class="btn sm goot" data-ym="${d.slice(0,7)}" style="flex:0 0 auto;width:auto">명령서 보기</button></div>`
-        : `<div class="row" style="align-items:center;gap:6px;flex-wrap:wrap">${wkBtns}<input type="date" class="in satdt" data-key="${key}" data-d="${d}" value="${pd}" style="width:142px;padding:4px 8px" aria-label="${dl(d)} 대휴 사용일">${pd?`<span class="pill ok">${dl(pd)}</span>`:`<span class="pill warn">날짜 미지정</span>`}</div>`
+        : `<div class="row" style="align-items:center;gap:6px;flex-wrap:wrap">${wkBtns}<input type="date" class="in satdt" data-key="${key}" data-d="${d}" value="${pd}" style="width:142px;padding:4px 8px" aria-label="${dl(d)} 대휴 사용일">${pd?`<span class="pill ${linkedUse&&linkedUse.st==='대기'?'warn':'ok'}">${dl(pd)} ${linkedUse?(linkedUse.st==='대기'?'신청 접수됨':'승인됨'):'지정됨'}</span>`:`<span class="pill warn">날짜 미지정</span>`}${wkHol.length?`<span class="small" style="color:var(--warn)">※ 주중 공휴일(${esc(wkHol.map(h=>h[1]).join(','))}) 있어 대휴 적용</span>`:''}</div>`
       }</td>
     </tr>`;
   }).join('');
-  return `<section class="card" style="margin-top:14px"><h2>내 토요당직 보상 설정 <span class="small" style="font-weight:500">(대휴 날짜 선택 · 초과근무 전환)</span></h2>
-   <p class="small" style="margin-top:0">토요일 당직은 보통 <b>해당 토요일이 있는 주간(월~금)</b>에 대휴를 사용합니다. 원하는 날짜를 직접 고르거나, <b>초과근무</b>로 체크하면 해당 토요일 <b>10:00~19:00 (점심 휴게 1시간 제외 · 8시간)</b>으로 초과근무 명령서에 자동 입력됩니다.</p>
+  return `<section class="card" style="margin-top:14px"><h2>내 토요당직 보상 설정 <span class="small" style="font-weight:500">(대휴 자동 신청 · 초과근무 전환)</span></h2>
+   <p class="small" style="margin-top:0">대휴 사용일을 선택하면 <b>대휴 사용 신청이 자동으로 결재함에 접수</b>됩니다(아래에서 별도로 다시 신청할 필요 없음). 주중(월~금)에 공휴일이 없는 주에는 <b>초과근무(8시간)</b>로 전환할 수 있습니다.</p>
    <div class="tbl-wrap"><table><thead><tr><th>토요당직일</th><th>보상 방식</th><th>대휴 사용일 / 초과근무 내역</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function mySecCard(){
+  const items=[];
+  let d=nextCad('sec',addD(TODAY_S,-14));
+  for(let i=0;i<35;i++,d=addD(d,1)){
+    if(dow(d)<1||dow(d)>5)continue;
+    slotsOf('sec',d).forEach(s=>{if(s.cur===ME.n)items.push({d,key:s.key})});
+  }
+  if(!items.length)return '';
+  const rows=items.map(({d,key})=>{
+    const ex=OTE.find(e=>e.src==='sec|'+key&&e.n===ME.n);
+    const on=!!ex;
+    return `<tr>
+      <td style="white-space:nowrap"><b>${dl(d)}</b>${d<TODAY_S?'<div class="small">지남</div>':''}</td>
+      <td style="white-space:nowrap"><label class="small" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="msecot" data-key="${key}" data-d="${d}" ${on?'checked':''} style="width:auto"> 초과근무 명령서 연동</label></td>
+      <td>${on?`<div class="row" style="align-items:center;gap:6px;flex-wrap:wrap"><span class="pill ok">${esc(ex.t1)}~${esc(ex.t2)} (${fmtHM(otRecMins(ex))})</span><button type="button" class="btn sm mseced" data-key="${key}" data-d="${d}" style="flex:0 0 auto;width:auto">시간 수정</button><button type="button" class="btn sm goot" data-ym="${d.slice(0,7)}" style="flex:0 0 auto;width:auto">명령서 보기</button></div>`:'<span class="small">체크하면 바로 시작·종료 시각 수정 창이 열립니다</span>'}</td>
+    </tr>`;
+  }).join('');
+  return `<section class="card" style="margin-top:14px"><h2>내 보안당직 초과근무 연동 <span class="small" style="font-weight:500">(체크 후 바로 시간 수정)</span></h2>
+   <p class="small" style="margin-top:0">보안당직을 체크하면 초과근무 명령서에 자동 입력되며, 개인별 시작 시각에 맞게 바로 수정할 수 있습니다.</p>
+   <div class="tbl-wrap"><table><thead><tr><th>보안당직일</th><th>초과근무 연동</th><th>적용 시각</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 function mySatBind(){
   document.querySelectorAll('.satmd').forEach(r=>r.onchange=()=>{
@@ -5068,6 +5272,12 @@ function mySatBind(){
   });
   document.querySelectorAll('.satdt').forEach(inp=>inp.onchange=()=>{
     satSetPlan(inp.dataset.key,inp.dataset.d,ME.n,inp.value);
+  });
+  document.querySelectorAll('.msecot').forEach(chk=>chk.onchange=()=>{
+    secToggleOt(chk.dataset.key,chk.dataset.d,ME.n,chk.checked);
+  });
+  document.querySelectorAll('.mseced').forEach(b=>b.onclick=()=>{
+    openSecOtEditModal(b.dataset.key,b.dataset.d,ME.n);
   });
   document.querySelectorAll('.goot').forEach(b=>b.onclick=()=>{
     otYM=b.dataset.ym;lTab='ot';route();
@@ -6466,19 +6676,19 @@ function fieldView(){
   const totT=logs.reduce((s,x)=>s+(+x.teachers||0),0),totS=logs.reduce((s,x)=>s+(+x.students||0),0);
   const uniqSch=new Set(logs.map(x=>x.school).filter(Boolean)).size;
   const periodLabel=(fldFrom||fldTo)?(fldFrom||'처음')+' ~ '+(fldTo||'끝'):'전체 기간';
-  return `<div class="page-h"><div><h1>현장실습 관리</h1><p>태블릿에서 체크한 현장실습 참여 기록과 자주 오는 학교(기본 인원)를 관리합니다. 재활행정팀 직업재활 담당자만 열람할 수 있습니다.</p></div>
+  return `<div class="page-h"><div><h1>현장실습 관리</h1><p>태블릿에서 체크한 현장실습 참여 기록과 자주 오는 기관(기본 인원)을 관리합니다. 재활행정팀 직업재활 담당자만 열람할 수 있습니다.</p></div>
    <div class="row" style="gap:6px;flex:0 0 auto"><button type="button" class="btn sm pri" id="fl_xlsx">엑셀 다운로드</button></div></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:14px">
     <div class="card tile"><span class="k">참여 건수 (${esc(periodLabel)})</span><span class="v">${logs.length}건</span></div>
-    <div class="card tile"><span class="k">인솔교사 합계</span><span class="v">${totT}명</span></div>
-    <div class="card tile"><span class="k">참여학생 합계</span><span class="v">${totS}명</span></div>
-    <div class="card tile"><span class="k">참여학교 수</span><span class="v">${uniqSch}개교</span></div>
+    <div class="card tile"><span class="k">인솔자 합계</span><span class="v">${totT}명</span></div>
+    <div class="card tile"><span class="k">참여자 합계</span><span class="v">${totS}명</span></div>
+    <div class="card tile"><span class="k">참여기관 수</span><span class="v">${uniqSch}개 기관</span></div>
   </div>
   <section class="card"><h2>기간별 참여 기록 조회 · 추가 · 수정</h2>
    <div class="row" style="gap:8px;margin-bottom:10px;align-items:flex-end;flex-wrap:wrap">
      <label class="f" style="flex:0 0 140px">시작일<input class="in" type="date" id="fl_fr" value="${esc(fldFrom)}"></label>
      <label class="f" style="flex:0 0 140px">종료일<input class="in" type="date" id="fl_to" value="${esc(fldTo)}"></label>
-     <label class="f" style="flex:0 0 175px">학교 필터<select class="in" id="fl_sf"><option value="">전체 학교</option>${schs.map(s=>`<option ${fldSch===s.name?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+     <label class="f" style="flex:0 0 175px">기관 필터<select class="in" id="fl_sf"><option value="">전체 기관</option>${schs.map(s=>`<option ${fldSch===s.name?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
      <button type="button" class="btn sm" id="fl_yr" style="flex:0 0 auto">올해 누적</button>
      <button type="button" class="btn sm" id="fl_mo" style="flex:0 0 auto">이번 달</button>
      <button type="button" class="btn sm" id="fl_all" style="flex:0 0 auto">전체 기간</button>
@@ -6486,17 +6696,17 @@ function fieldView(){
    <form id="fl_add" class="row" style="gap:8px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
      <label class="f" style="flex:0 0 135px">날짜<input class="in" type="date" id="fla_d" value="${TODAY_S}" required></label>
      <label class="f" style="flex:0 0 100px">등록시간<input class="in" type="time" id="fla_tm" value="${kTime().slice(0,5)}"></label>
-     <label class="f" style="flex:1 1 160px">참여학교명<input class="in" id="fla_sc" list="fl_slist" placeholder="학교명 입력" required><datalist id="fl_slist">${schs.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist></label>
-     <label class="f" style="flex:0 0 90px">인솔교사수<input class="in" type="number" min="0" id="fla_t" value="1"></label>
-     <label class="f" style="flex:0 0 90px">참여학생수<input class="in" type="number" min="0" id="fla_s" value="5"></label>
+     <label class="f" style="flex:1 1 160px">참여기관명<input class="in" id="fla_sc" list="fl_slist" placeholder="기관명 입력" required><datalist id="fl_slist">${schs.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist></label>
+     <label class="f" style="flex:0 0 90px">인솔자 수<input class="in" type="number" min="0" id="fla_t" value="1"></label>
+     <label class="f" style="flex:0 0 90px">참여자 수<input class="in" type="number" min="0" id="fla_s" value="5"></label>
      <button class="btn pri" style="flex:0 0 auto">직접 추가</button>
    </form>
-   <div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>등록시간</th><th>참여학교명</th><th class="num">인솔교사수</th><th class="num">참여학생수</th><th></th></tr></thead><tbody>
+   <div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>등록시간</th><th>참여기관명</th><th class="num">인솔자 수</th><th class="num">참여자 수</th><th></th></tr></thead><tbody>
    ${logs.map(x=>`<tr><td>${esc(x.date)} (${KD[dow(x.date)]})</td><td class="small">${esc(x.time||'')}</td><td><b>${esc(x.school)}</b></td><td class="num">${x.teachers}명</td><td class="num">${x.students}명</td><td style="white-space:nowrap"><button type="button" class="btn sm fled" data-id="${esc(x.id)}">수정</button> <button type="button" class="btn sm fldel" data-id="${esc(x.id)}">삭제</button></td></tr>`).join('')||'<tr><td colspan="6" class="small">해당 기간의 현장실습 참여 기록이 없습니다.</td></tr>'}
    </tbody></table></div></section>
-  <section class="card" style="margin-top:14px"><h2>참여학교 프리셋 관리 <span class="small">태블릿 선택 버튼 및 기본 인원수</span></h2>
-   <div class="tbl-wrap"><table><thead><tr><th>학교명</th><th class="num">기본 인솔교사</th><th class="num">기본 참여학생</th><th>최근 참여</th><th></th></tr></thead><tbody>
-   ${schs.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="num">${s.teachers}명</td><td class="num">${s.students}명</td><td class="small">${esc((s.lastAt||'').slice(0,10)||'-')}</td><td style="white-space:nowrap"><button type="button" class="btn sm fsed" data-id="${esc(s.id)}">수정</button> <button type="button" class="btn sm fsdel" data-id="${esc(s.id)}">삭제</button></td></tr>`).join('')||'<tr><td colspan="5" class="small">등록된 학교가 없습니다. 태블릿이나 위 폼에서 한 번 입력하면 자동 저장됩니다.</td></tr>'}
+  <section class="card" style="margin-top:14px"><h2>참여기관 프리셋 관리 <span class="small">태블릿 선택 버튼 및 기본 인원수</span></h2>
+   <div class="tbl-wrap"><table><thead><tr><th>기관명</th><th class="num">기본 인솔자</th><th class="num">기본 참여자</th><th>최근 참여</th><th></th></tr></thead><tbody>
+   ${schs.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="num">${s.teachers}명</td><td class="num">${s.students}명</td><td class="small">${esc((s.lastAt||'').slice(0,10)||'-')}</td><td style="white-space:nowrap"><button type="button" class="btn sm fsed" data-id="${esc(s.id)}">수정</button> <button type="button" class="btn sm fsdel" data-id="${esc(s.id)}">삭제</button></td></tr>`).join('')||'<tr><td colspan="5" class="small">등록된 기관이 없습니다. 태블릿이나 위 폼에서 한 번 입력하면 자동 저장됩니다.</td></tr>'}
    </tbody></table></div></section>`;
 }
 function fieldBind(){
@@ -6521,8 +6731,8 @@ function fieldBind(){
     const x=VOL.fieldLogs.find(v=>v.id===b.dataset.id);if(!x)return;
     const m=modal(`<h2>현장실습 기록 수정</h2>
       <div class="row" style="gap:8px"><label class="f">날짜<input class="in" type="date" id="fed_d" value="${esc(x.date)}"></label><label class="f">등록시간<input class="in" type="time" id="fed_tm" value="${esc(x.time||'')}"></label></div>
-      <label class="f" style="margin-top:8px">참여학교명<input class="in" id="fed_sc" value="${esc(x.school)}"></label>
-      <div class="row" style="gap:8px;margin-top:8px"><label class="f">인솔교사수<input class="in" type="number" min="0" id="fed_t" value="${x.teachers}"></label><label class="f">참여학생수<input class="in" type="number" min="0" id="fed_s" value="${x.students}"></label></div>
+      <label class="f" style="margin-top:8px">참여기관명<input class="in" id="fed_sc" value="${esc(x.school)}"></label>
+      <div class="row" style="gap:8px;margin-top:8px"><label class="f">인솔자 수<input class="in" type="number" min="0" id="fed_t" value="${x.teachers}"></label><label class="f">참여자 수<input class="in" type="number" min="0" id="fed_s" value="${x.students}"></label></div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="btn sm" id="fed_cx">취소</button><button type="button" class="btn sm pri" id="fed_ok">저장</button></div>`);
     m.querySelector('#fed_cx').onclick=()=>m.close();
     m.querySelector('#fed_ok').onclick=()=>{
@@ -6534,23 +6744,23 @@ function fieldBind(){
   });
   document.querySelectorAll('.fsed').forEach(b=>b.onclick=()=>{
     const s=VOL.fieldSchools.find(v=>v.id===b.dataset.id);if(!s)return;
-    const m=modal(`<h2>참여학교 프리셋 수정</h2>
-      <label class="f">학교명<input class="in" id="fsed_n" value="${esc(s.name)}"></label>
-      <div class="row" style="gap:8px;margin-top:8px"><label class="f">기본 인솔교사<input class="in" type="number" min="0" id="fsed_t" value="${s.teachers}"></label><label class="f">기본 참여학생<input class="in" type="number" min="0" id="fsed_s" value="${s.students}"></label></div>
+    const m=modal(`<h2>참여기관 프리셋 수정</h2>
+      <label class="f">기관명<input class="in" id="fsed_n" value="${esc(s.name)}"></label>
+      <div class="row" style="gap:8px;margin-top:8px"><label class="f">기본 인솔자<input class="in" type="number" min="0" id="fsed_t" value="${s.teachers}"></label><label class="f">기본 참여자<input class="in" type="number" min="0" id="fsed_s" value="${s.students}"></label></div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="btn sm" id="fsed_cx">취소</button><button type="button" class="btn sm pri" id="fsed_ok">저장</button></div>`);
     m.querySelector('#fsed_cx').onclick=()=>m.close();
     m.querySelector('#fsed_ok').onclick=()=>{
       s.name=(m.querySelector('#fsed_n').value||'').trim()||s.name;
       s.teachers=Math.max(0,+m.querySelector('#fsed_t').value||0);s.students=Math.max(0,+m.querySelector('#fsed_s').value||0);
-      volPut();toast('학교 프리셋을 수정했습니다');m.close();route();
+      volPut();toast('기관 프리셋을 수정했습니다');m.close();route();
     };
   });
   document.querySelectorAll('.fldel').forEach(b=>b.onclick=()=>{if(!confirm('이 기록을 삭제할까요?'))return;VOL.fieldLogs=VOL.fieldLogs.filter(x=>x.id!==b.dataset.id);volPut();route()});
-  document.querySelectorAll('.fsdel').forEach(b=>b.onclick=()=>{if(!confirm('이 학교 프리셋을 삭제할까요?'))return;VOL.fieldSchools=VOL.fieldSchools.filter(x=>x.id!==b.dataset.id);volPut();route()});
+  document.querySelectorAll('.fsdel').forEach(b=>b.onclick=()=>{if(!confirm('이 기관 프리셋을 삭제할까요?'))return;VOL.fieldSchools=VOL.fieldSchools.filter(x=>x.id!==b.dataset.id);volPut();route()});
   $('#fl_xlsx').onclick=()=>{
     if(typeof XLSX==='undefined'){toast('엑셀 도구를 불러오지 못했습니다');return}
-    const rows=fieldFiltered().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(x=>({'날짜':x.date,'등록시간':x.time,'참여학교명':x.school,'인솔교사수':x.teachers,'참여학생수':x.students}));
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{'날짜':'','등록시간':'','참여학교명':'','인솔교사수':'','참여학생수':''}]),'현장실습');
+    const rows=fieldFiltered().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(x=>({'날짜':x.date,'등록시간':x.time,'참여기관명':x.school,'인솔자수':x.teachers,'참여자수':x.students}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{'날짜':'','등록시간':'','참여기관명':'','인솔자수':'','참여자수':''}]),'현장실습');
     XLSX.writeFile(wb,'현장실습_'+(fldFrom||'전체')+'_'+(fldTo||TODAY_S)+'.xlsx');toast('엑셀 파일을 저장했습니다');
   };
 }
