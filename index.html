@@ -539,7 +539,7 @@ const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;if(isJang(a)&&!JANG_ALLOWED_P
 const canSee=f=>hasPerm(ME,f);
 const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n,'ko');
 const rankLabel=a=>{const rk=a.rk||'',ct=CATSHORT[a.cat];if(!ct)return esc(rk);if(!rk||rk===ct)return '<span class="ctag c-'+a.cat+'" style="margin-left:0">'+ct+'</span>';return esc(rk)+'<span class="ctag c-'+a.cat+'">'+ct+'</span>'};
-const entitle=y=>{const k=2026-y;return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
+const entitle=(y,Y)=>{const yr=+(Y||TODAY_S.slice(0,4));if(y&&typeof y==='object'){if(typeof lvCalc==='function')return lvCalc(y,yr).total;y=y.y}const k=yr-(+y||yr);return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
 const DEF_LEAVE=CLEAN?[]:[['김가온','2026-02-09',1,'개인'],['김가온','2026-08-03',1,'여름휴가'],['김가온','2026-08-04',1,'여름휴가'],['이나래','2026-05-04',1,'개인'],['박다솜','2026-10-12',0.5,'병원'],['최라온','2026-07-21',1,'개인'],['정마루','2026-12-08',1,'개인'],['한바다','2026-11-20',0.5,'병원'],['윤하람','2026-12-11',1,'개인'],['임소율','2026-09-28',1,'개인'],['문지안','2026-12-14',0.5,'개인'],['오서윤','2026-12-10',1,'개인']].map(([n,d,days,r])=>({n,d,days,r}));
 const HOLI=CLEAN?[["2027-02-08","설 연휴"],["2027-02-09","설 연휴"],["2027-03-01","삼일절"],["2027-05-01","근로자의 날"],["2027-05-03","공휴일"],["2027-05-05","어린이날"],["2027-05-13","부처님오신날"],["2027-07-17","제헌절"],["2027-07-19","대체공휴일"],["2027-08-16","대체공휴일"],["2027-09-16","추석 연휴"],["2027-10-04","대체공휴일"],["2027-10-09","한글날"],["2027-10-11","대체공휴일"],["2027-12-27","대체공휴일"]]:[['2027-02-08','설 연휴'],['2027-02-09','설 연휴'],['2027-03-01','삼일절'],['2027-05-03','공휴일'],['2027-05-05','어린이날'],['2027-06-07','공휴일'],['2027-08-16','대체공휴일'],['2027-09-15','추석 연휴'],['2027-09-16','추석 연휴']];
 const SLOTS=CLEAN?["송파 영업담당","송파 당직1","송파 당직2","송파 당직3","송파 당직4","오금 영업담당","송파 당직5","송파 당직6(오후)"]:['송파 영업담당','송파 당직1','송파 당직2','송파 당직3','송파 당직4','오금 영업담당','오금 당직5','오금 당직6'];
@@ -625,7 +625,7 @@ function ledger(){
 function sumComp(rows){const m={};STAFF.forEach(s=>m[s.n]={e:0,pe:0,u:0,pu:0});
   rows.filter(r=>!r.cancel&&!r.pend&&m[r.n]).forEach(r=>{const k=r.type==='발생'?(r.state==='확정'?'e':'pe'):(r.state==='확정'?'u':'pu');m[r.n][k]++});return m}
 const lvOK=l=>!l.x&&(l.st===undefined||l.st==='승인');
-const usedOf=n=>leave.filter(l=>l.n===n&&lvOK(l)).reduce((a,b)=>a+b.days,0);
+const usedOf=(n,Y)=>{const yr=String(Y||TODAY_S.slice(0,4));return leave.filter(l=>l.n===n&&lvOK(l)&&String(l.d||'').startsWith(yr)&&(!l.kind||l.kind==='연차')).reduce((a,b)=>a+b.days,0)};
 
 /* ---------- 로그인·계정 ---------- */
 const brandHtml=()=>'<div class="brand"><span class="logoplate"><img src="'+IMG.s+'" alt="굿윌스토어 로고"></span><b class="ttl"><small>내손안의</small>굿윌 사무실</b><span>밀알송파점</span></div>';
@@ -765,7 +765,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v41';
+const APP_VER='v42';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -1135,7 +1135,7 @@ function nextDuty(n){
   return out;
 }
 function mineTab(LG){
-  const a=ME,tot=entitle(a.y),u=usedOf(a.n),rem=tot-u,pct=Math.min(100,u/tot*100);
+  const a=ME,tot=entitle(a),u=usedOf(a.n),rem=lvFix(tot-u),pct=tot>0?Math.min(100,u/tot*100):0;
   const c=sumComp(LG)[a.n]||{e:0,pe:0,u:0,pu:0},cr=c.e-c.u,duty=nextDuty(a.n);
   const myL=leave.map((l,i)=>({...l,i})).filter(l=>l.n===a.n).sort((x,y)=>y.d.localeCompare(x.d)).slice(0,12);
   const myC=LG.filter(r=>r.n===a.n).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,20);
@@ -1189,13 +1189,13 @@ function homeView0(){
   const off=[...leave.filter(l=>l.d===TODAY_S&&lvOK(l)).map(l=>l.n),...LG.filter(r=>r.type==='사용'&&!r.cancel&&!r.pend&&r.date===TODAY_S).map(r=>r.n)];
   const sat=satOn(TODAY_S),satNames=slotsOf('sat',sat).map(s=>s.cur);
   const dls=DEADLINES.map(d=>({...d,k:diffD(d[0],TODAY_S)})).filter(d=>d.k>=0);
-  const low=STAFF.filter(s=>entitle(s.y)-usedOf(s.n)<=3).length;
+  const low=STAFF.filter(s=>entitle(s)-usedOf(s.n)<=3).length;
   const t0=dls[0],myCc=sumComp(LG)[ME.n]||{e:0,u:0},myCr=myCc.e-myCc.u;
   return `<div class="page-h"><div><h1>오늘의 사무실</h1><p>${esc(ME.n)}님 · ${TODAY_S.replace(/-/g,'. ')}. (${KD[dow(TODAY_S)]}) 근태와 문서, 기한을 한눈에 봅니다.</p></div></div>
   ${homeAppr()}
   <div class="grid g4">
    <div class="card tile"><span class="k">오늘 휴가 (연가·대휴)</span><span class="v">${off.length}명</span><span class="s">${esc(off.join(', ')||'없음')}</span></div>
-   ${isAdm()?`<div class="card tile"><span class="k">잔여 연가 3일 이하</span><span class="v">${low}명</span><span class="s">사용 촉진 대상 확인</span></div>`:`<div class="card tile"><span class="k">내 잔여 연가</span><span class="v">${entitle(ME.y)-usedOf(ME.n)}일</span><span class="s">발생 ${entitle(ME.y)} · 사용 ${usedOf(ME.n)}</span></div>`}
+   ${isAdm()?`<div class="card tile"><span class="k">잔여 연가 3일 이하</span><span class="v">${low}명</span><span class="s">사용 촉진 대상 확인</span></div>`:`<div class="card tile"><span class="k">내 잔여 연가</span><span class="v">${lvFix(entitle(ME)-usedOf(ME.n))}일</span><span class="s">발생 ${entitle(ME)} · 사용 ${usedOf(ME.n)}</span></div>`}
    <div class="card tile"><span class="k">이번 토요당직 ${md(sat)}</span><span class="v">${satNames.length}명</span><span class="s">${esc(satNames.join(', ')||'미설정')}</span></div>
    ${canSee('deadlines')?`<div class="card tile"><span class="k">가장 가까운 제출 기한</span><span class="v">${t0?'D-'+t0.k:'-'}</span><span class="s">${t0?esc(t0[1]):'예정 없음'}</span></div>`:`<div class="card tile"><span class="k">내 잔여 대휴</span><span class="v">${myCr}일</span><span class="s">발생 ${myCc.e} · 사용 ${myCc.u}</span></div>`}
   </div>
@@ -1212,18 +1212,18 @@ function homeView0(){
 
 /* ---------- 휴가관리대장 ---------- */
 const LTABS_ALL=[['mine','내 휴가'],['sched','팀별 근무현황'],['rot','당직 로테이션'],['holi','공휴일 근무'],['status','전체 현황',1],['led','대휴 기록(전체)',1]];
-const ltabs=()=>LTABS_ALL.filter(t=>!t[2]||isAdm());
+const ltabs=()=>LTABS_ALL.filter(t=>!t[2]||(t[2]===2?(isAdm()||(typeof hrMe==='function'&&hrMe())):isAdm()));
 function leaveView0(){
   const LG=ledger();
   if(!ltabs().some(t=>t[0]===lTab))lTab='mine';
-  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rbx:rbxTab,rbw:()=>rbEmb('work'),rbo:()=>rbEmb('ord'),rbt:()=>rbEmb('ot'),led:()=>ledTab(LG)}[lTab]();
+  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),lvadj:()=>lvadjTab(),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rbx:rbxTab,rbw:()=>rbEmb('work'),rbo:()=>rbEmb('ord'),rbt:()=>rbEmb('ot'),led:()=>ledTab(LG)}[lTab]();
   if(!isAdm()&&(lTab==='rot'||lTab==='holi'))body='<p class="small">보기 전용입니다. 순번 변경과 교체 기록은 관리자 계정에서 합니다.</p><fieldset class="ro" disabled>'+body+'</fieldset>';
   return `<div class="page-h"><div><h1>근무상황</h1><p>연가·공가·대휴의 발생·사용과 근무 편성, 당직, 초과근무를 한곳에서 관리합니다. 영업팀은 주간 근무 편성표로 직원별 근무·휴무·연가를 한눈에 봅니다. 연가는 결재권자의 승인 뒤에 표에 나타납니다.</p></div></div>
   <div class="tabs" id="lt">${ltabs().map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===lTab}">${t[1]}</button>`).join('')}</div>${body}`;
 }
 function statusTab0(LG){
   const C=sumComp(LG);
-  const rows=STAFF.map(s=>{const tot=entitle(s.y),u=usedOf(s.n),rem=tot-u,pct=Math.min(100,u/tot*100),c=C[s.n],cr=c.e-c.u;
+  const rows=STAFF.map(s=>{const tot=entitle(s),u=usedOf(s.n),rem=lvFix(tot-u),pct=tot>0?Math.min(100,u/tot*100):0,c=C[s.n],cr=c.e-c.u;
     const st=rem<0?['bad','초과']:rem<=3?['warn','잔여 적음']:['ok','여유'];
     return `<tr><td><b>${esc(s.n)}</b><div class="small">${esc(s.t)} · ${s.y}년 입사</div></td><td class="num">${tot}</td><td class="num">${u}</td><td class="num"><b>${rem}</b></td><td style="width:110px"><div class="bar"><i class="${st[0]==='ok'?'':st[0]}" style="width:${pct}%"></i></div></td><td><span class="pill ${st[0]}">${st[1]}</span></td>
     <td class="num">${c.e}</td><td class="num">${c.u}</td><td class="num"><b>${cr}</b></td><td class="small">${c.pe||c.pu?`발생 예정 ${c.pe} · 사용 예정 ${c.pu}`:'-'}</td></tr>`}).join('');
@@ -1401,7 +1401,7 @@ function ledBind(){
 }
 function leaveBind0(){
   document.querySelectorAll('#lt .tab').forEach(b=>b.onclick=()=>{lTab=b.dataset.t;sel=null;schEdit=false;schDraft=null;route()});
-  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rbx:rbxBind,rbw:rbEmbBind,rbo:rbEmbBind,rbt:rbEmbBind,led:ledBind})[lTab]();
+  ({mine:mineBind,status:statusBind,lvadj:lvadjBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rbx:rbxBind,rbw:rbEmbBind,rbo:rbEmbBind,rbt:rbEmbBind,led:ledBind})[lTab]();
   if(!isAdm())document.querySelectorAll('fieldset.ro .tab,fieldset.ro #ex,fieldset.ro .hn-btn').forEach(b=>b.disabled=false);
 }
 
@@ -3196,7 +3196,7 @@ function apprView(){
 
 /* ---------- 내 휴가 (사유 칸 없음 · 결재 필요) ---------- */
 function mineTab0(LG){
-  const a=ME,tot=entitle(a.y),u=usedOf(a.n),rem=tot-u,pct=Math.min(100,u/tot*100);
+  const a=ME,lc=lvCalc(a),tot=lc.total,u=usedOf(a.n),rem=lvFix(tot-u),pct=tot>0?Math.min(100,u/tot*100):0;
   const pend=leave.filter(l=>l.n===a.n&&l.st==='대기'&&!l.x).reduce((s,l)=>s+l.days,0);
   const c=sumComp(LG)[a.n]||{e:0,pe:0,u:0,pu:0},cr=c.e-c.u,duty=nextDuty(a.n);
   const myL=leave.map((l,i)=>({...l,i})).filter(l=>l.n===a.n).sort((x,y)=>y.d.localeCompare(x.d)).slice(0,12);
@@ -3204,7 +3204,7 @@ function mineTab0(LG){
   const stp={확정:'ok',예정:'info',취소:'bad','결재 중':'warn',반려:'bad'};
   const hr=hrIds().map(accId).find(x=>x&&!x.off);
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-   <div class="card tile"><span class="k">내 연가</span><span class="v">${rem}일 남음</span><div class="bar" style="margin:4px 0"><i class="${rem<0?'bad':rem<=3?'warn':''}" style="width:${pct}%"></i></div><span class="s">발생 ${tot} · 사용 ${u} (${a.y}년 입사)${pend?` · 결재 중 ${pend}일`:''}</span></div>
+   <div class="card tile"><span class="k">내 연가</span><span class="v">${rem}일 남음</span><div class="bar" style="margin:4px 0"><i class="${rem<0?'bad':rem<=3?'warn':''}" style="width:${pct}%"></i></div><span class="s">발생 ${tot}${lc.hasAdj?' (조정 반영)':''} · 사용 ${u} (${a.y}년 입사)${pend?` · 결재 중 ${pend}일`:''}${lc.hasAdj?`<br><span style="color:var(--pri)">${esc(lc.summary)}</span>`:''}</span></div>
    <div class="card tile"><span class="k">내 대휴</span><span class="v">${cr}일 남음</span><span class="s">발생 ${c.e} · 사용 ${c.u}${c.pe||c.pu?` · 예정 발생 ${c.pe}/사용 ${c.pu}`:''}</span></div>
    <div class="card tile"><span class="k">내 다음 당직</span><span class="v" style="font-size:20px">${esc(duty[0]||'없음')}</span><span class="s">${esc(duty.slice(1).join(' · ')||'앞으로 12주 안의 순번 기준')}</span></div></div>
   ${apprCard()}
@@ -3524,7 +3524,8 @@ function openDocModal(id){
   const ns=docNextStep(d);
   const canMeApv=!!(ns&&isMyApvRole(ns.nm));
   const paper=_renderDocSnapshotHTML(d);
-  const scanHtml=d.scanImg?`<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><b style="font-size:13px">첨부된 스캔/이미지 문서</b><div style="margin-top:6px"><img src="${d.scanImg}" alt="첨부 문서" style="max-width:100%;border:1px solid var(--line);border-radius:8px"></div></div>`:'';
+  const scanSrc=(d.scanFile&&(d.scanFile.thumbUrl||(d.scanFile.fileId?'https://drive.google.com/thumbnail?id='+d.scanFile.fileId+'&sz=w1600':'')))||d.scanImg||'';
+  const scanHtml=scanSrc?`<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:13px">첨부된 스캔/이미지 문서 ${d.scanFile?'<span class="pill ok" style="font-size:11px;margin-left:4px">구글 드라이브 저장</span>':'<span class="pill warn" style="font-size:11px;margin-left:4px">임시 저장</span>'}</b><span class="row" style="gap:6px;flex:0 0 auto">${d.scanFile&&d.scanFile.viewUrl?`<a class="btn sm" href="${esc(d.scanFile.viewUrl)}" target="_blank" rel="noopener">드라이브에서 열기</a>`:''}${!d.x&&(isAdm()||d.by===ME.n||(d.docData&&d.docData.dr===ME.n))?'<button type="button" class="btn sm" id="dm_scan_del" style="color:var(--bad)">스캔 삭제</button>':''}</span></div><div style="margin-top:6px"><img src="${esc(scanSrc)}" alt="첨부 문서" loading="lazy" style="max-width:100%;border:1px solid var(--line);border-radius:8px"></div></div>`:'';
   const m=modal(`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <div>
@@ -3571,7 +3572,7 @@ function openDocModal(id){
     const p=m.querySelector('#paperbox');if(!p)return;
     _markDocPrinted(d.id,d.no,d.kind);
     const inc=!!(m.querySelector('#dm_prt_att')&&m.querySelector('#dm_prt_att').checked);
-    docPrintWithAtts(p.outerHTML.replace('id="paperbox"',''),dmFiles(),inc,d.scanImg||'');
+    docPrintWithAtts(p.outerHTML.replace('id="paperbox"',''),dmFiles(),inc,scanSrc||'');
     route();
   };
   if(m.querySelector('#dm_pdf'))m.querySelector('#dm_pdf').onclick=async()=>{
@@ -3604,23 +3605,50 @@ function openDocModal(id){
       store.set('doc',DOC);m.close();toast('원본은 그대로 유지하고 새 업무연락서로 복사했습니다');location.hash='#memo';route();
     }
   };
+  const scDel=m.querySelector('#dm_scan_del');
+  if(scDel)scDel.onclick=()=>{if(!confirm('첨부된 스캔 이미지를 삭제할까요?'))return;delete d.scanFile;delete d.scanImg;saveDL();toast('스캔 이미지를 삭제했습니다');m.close();openDocModal(d.id)};
   const sc=m.querySelector('#dm_scan');
-  if(sc)sc.onchange=()=>{
+  if(sc)sc.onchange=async()=>{
     const file=sc.files&&sc.files[0];if(!file)return;
-    const fr=new FileReader();
-    fr.onload=()=>{
-      const im=new Image();
-      im.onload=()=>{
-        const c=document.createElement('canvas');
-        const maxW=1100,scale=Math.min(1,maxW/im.width);
-        c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);
-        c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-        d.scanImg=c.toDataURL('image/jpeg',0.78);
-        saveDL();toast('문서 이미지를 첨부했습니다');m.close();openDocModal(d.id);
-      };
-      im.src=fr.result;
-    };
-    fr.readAsDataURL(file);
+    const hook=typeof getDriveHook==='function'?getDriveHook():'';
+    toast(hook?'스캔 이미지를 구글 드라이브에 올리는 중...':'스캔 이미지를 처리하는 중...');
+    try{
+      const dataUrl=await new Promise((res,rej)=>{
+        const fr=new FileReader();
+        fr.onload=()=>{
+          const im=new Image();
+          im.onload=()=>{
+            const c=document.createElement('canvas');
+            const maxW=hook?1600:1100,scale=Math.min(1,maxW/im.width);
+            c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);
+            const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+            g.drawImage(im,0,0,c.width,c.height);
+            res(c.toDataURL('image/jpeg',hook?0.85:0.78));
+          };
+          im.onerror=rej;
+          im.src=fr.result;
+        };
+        fr.onerror=rej;
+        fr.readAsDataURL(file);
+      });
+      if(hook&&typeof docAttUploadOne==='function'){
+        const blob=await (await fetch(dataUrl)).blob();
+        const baseName=(file.name||'스캔문서').replace(/\.[^.]+$/,'')+'.jpg';
+        const upFile=new File([blob],'[스캔]_'+baseName,{type:'image/jpeg'});
+        const meta=await docAttUploadOne(upFile,d.no,d.title);
+        d.scanFile=meta;
+        delete d.scanImg;
+        saveDL();toast('스캔 이미지를 구글 드라이브에 저장했습니다');
+      }else{
+        d.scanImg=dataUrl;
+        delete d.scanFile;
+        saveDL();toast('드라이브 웹훅 미연결로 임시 저장했습니다 (드라이브 연결 권장)');
+      }
+      m.close();openDocModal(d.id);
+    }catch(err){
+      alert((err&&err.message)||'스캔 이미지 업로드에 실패했습니다');
+    }
+    sc.value='';
   };
 }
 
@@ -3859,7 +3887,7 @@ function docLedgerView(){
      const w=t=>d.x?'<s>'+t+'</s>':t;
      const ns=docNextStep(d);
      const canMeApv=!!(ns&&isMyApvRole(ns.nm));
-     const hasImg=!!(d.docData||d.scanImg);
+     const hasImg=!!(d.docData||d.scanFile||d.scanImg);
      return `<tr>
        <td class="small" style="white-space:nowrap">${w(esc(docDateMD(d.docDate||d.at)))}</td>
        <td class="small" style="white-space:nowrap"><b>${w(esc(d.no))}</b></td>
@@ -5458,27 +5486,29 @@ function rbEdit(id){
 }
 
 /* ======== 전체 현황: 팀별 접기 · 개인 상세 ======== */
-let stPerson='',stOpen={};
+let stPerson='',stOpen={},stYear=+TODAY_S.slice(0,4);
 function statusTab(LG){
   let h=statusTab0(LG);
   if(stPerson){const p=stPage(stPerson,LG);if(p)return p;stPerson=''}
+  const Y=stYear||+TODAY_S.slice(0,4),curY=+TODAY_S.slice(0,4),yrs=[curY-1,curY,curY+1,curY+2];
   const C=sumComp(LG);
   const teams=TEAMS.filter(t=>STAFF.some(s=>s.t===t));
-  const rowOf=s=>{const tot=entitle(s.y),u=usedOf(s.n),rem=tot-u,pct=Math.min(100,u/tot*100),c=C[s.n],cr=c.e-c.u;
+  const canAdj=isAdm()||(typeof hrMe==='function'&&hrMe());
+  const rowOf=s=>{const lc=lvCalc(s,Y),tot=lc.total,u=usedOf(s.n,Y),rem=lvFix(tot-u),pct=tot>0?Math.min(100,u/tot*100):0,c=C[s.n],cr=c.e-c.u;
     const st=rem<0?['bad','초과']:rem<=3?['warn','잔여 적음']:['ok','여유'];
-    return `<tr class="stp" data-n="${esc(s.n)}" tabindex="0" style="cursor:pointer"><td><b>${esc(s.n)}</b><div class="small">${esc(s.rk)} · ${s.y}년 입사</div></td><td class="num">${tot}</td><td class="num">${u}</td><td class="num"><b>${rem}</b></td><td style="width:110px"><div class="bar"><i class="${st[0]==='ok'?'':st[0]}" style="width:${pct}%"></i></div></td><td><span class="pill ${st[0]}">${st[1]}</span></td><td class="num">${c.e}</td><td class="num">${c.u}</td><td class="num"><b>${cr}</b></td><td class="small">${c.pe||c.pu?`발생 예정 ${c.pe} · 사용 예정 ${c.pu}`:'-'}</td></tr>`};
+    return `<tr class="stp" data-n="${esc(s.n)}" tabindex="0" style="cursor:pointer"><td><b>${esc(s.n)}</b><div class="small">${esc(s.rk)} · ${s.y}년 입사</div></td><td class="num" title="${esc(lc.summary)}">${tot}${lc.hasAdj?' <span class="pill info" style="font-size:10px;padding:1px 5px">조정</span>':''}</td><td class="num">${u}</td><td class="num"><b>${rem}</b></td><td style="width:110px"><div class="bar"><i class="${st[0]==='ok'?'':st[0]}" style="width:${pct}%"></i></div></td><td><span class="pill ${st[0]}">${st[1]}</span></td><td class="num">${c.e}</td><td class="num">${c.u}</td><td class="num"><b>${cr}</b></td><td class="small">${c.pe||c.pu?`발생 예정 ${c.pe} · 사용 예정 ${c.pu}`:'-'}</td></tr>`};
   const grp=teams.map(t=>{
     const L=STAFF.filter(s=>s.t===t).sort((a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n));
-    const rem=L.reduce((a,s)=>a+entitle(s.y)-usedOf(s.n),0),cr=L.reduce((a,s)=>a+C[s.n].e-C[s.n].u,0),low=L.filter(s=>entitle(s.y)-usedOf(s.n)<=3).length;
+    const rem=lvFix(L.reduce((a,s)=>a+lvCalc(s,Y).total-usedOf(s.n,Y),0)),cr=L.reduce((a,s)=>a+C[s.n].e-C[s.n].u,0),low=L.filter(s=>lvCalc(s,Y).total-usedOf(s.n,Y)<=3).length;
     const open=stOpen[t]!==false;
-    return `<details class="stg" data-t="${esc(t)}"${open?' open':''} style="margin-bottom:10px"><summary style="cursor:pointer;padding:8px 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">${esc(t)}</b><span class="small">${L.length}명 · 연가 잔여 합계 ${rem}일 · 대휴 잔여 합계 ${cr}일</span>${low?`<span class="pill warn">잔여 적음 ${low}명</span>`:''}</summary>
+    return `<details class="stg" data-t="${esc(t)}"${open?' open':''} style="margin-bottom:10px"><summary style="cursor:pointer;padding:8px 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">${esc(t)}</b><span class="small">${L.length}명 · ${Y}년 연가 잔여 합계 ${rem}일 · 대휴 잔여 합계 ${cr}일</span>${low?`<span class="pill warn">잔여 적음 ${low}명</span>`:''}</summary>
     <div class="tbl-wrap"><table><thead><tr><th>직원</th><th class="num">연가 발생</th><th class="num">사용</th><th class="num">잔여</th><th>사용률</th><th>상태</th><th class="num">대휴 발생</th><th class="num">사용</th><th class="num">잔여</th><th>예정</th></tr></thead><tbody>${L.map(rowOf).join('')}</tbody></table></div></details>`}).join('');
-  const sec=`<section class="card"><div class="sec-h" style="margin:0 0 6px"><h2 style="margin:0">직원별 연가·대휴 현황</h2><span class="row" style="gap:6px"><button class="btn sm" id="stoa" style="flex:0 0 auto;width:auto">모두 펼치기</button><button class="btn sm" id="stca" style="flex:0 0 auto;width:auto">모두 접기</button></span></div>${grp}<p class="small" style="margin-bottom:0">직원 이름을 누르면 휴가 사용 날짜와 남은 일수를 볼 수 있습니다. 대휴 발생은 공휴일 근무와 토요당직에서 쌓입니다. 날짜가 지나면 확정으로 집계됩니다.</p></section>`;
+  const sec=`<section class="card"><div class="sec-h" style="margin:0 0 6px;flex-wrap:wrap;gap:6px"><h2 style="margin:0">${Y}년 직원별 연가·대휴 현황</h2><span class="row" style="gap:6px;flex-wrap:wrap"><select class="in" id="st_yr" style="width:auto;padding:5px 8px;font-size:13px">${yrs.map(y=>`<option value="${y}"${y===Y?' selected':''}>${y}년</option>`).join('')}</select>${canAdj?`<button class="btn sm pri" id="st_go_adj" style="flex:0 0 auto;width:auto">연차 산정 변수</button>`:''}<button class="btn sm" id="stoa" style="flex:0 0 auto;width:auto">모두 펼치기</button><button class="btn sm" id="stca" style="flex:0 0 auto;width:auto">모두 접기</button></span></div>${grp}<p class="small" style="margin-bottom:0">직원 이름을 누르면 휴가 사용 날짜와 남은 일수를 볼 수 있습니다. <b>조정</b> 표시는 근무시간 변경·선사용·병가·추가부여 등 산정 변수가 반영된 인원입니다.</p></section>`;
   return h.replace('grid-template-columns:minmax(0,8fr) minmax(0,4fr)','grid-template-columns:minmax(0,1fr)').replace(/<section class="card"><h2>직원별 연가·대휴 현황<\/h2>[\s\S]*?<\/section>/,()=>sec);
 }
 function stPage(n,LG){
   const s=STAFF.find(x=>x.n===n);if(!s)return null;
-  const tot=entitle(s.y),u=usedOf(n),rem=tot-u,C=sumComp(LG)[n]||{e:0,u:0,pe:0,pu:0},cr=C.e-C.u;
+  const Y=stYear||+TODAY_S.slice(0,4),tot=lvCalc(s,Y).total,u=usedOf(n,Y),rem=lvFix(tot-u),C=sumComp(LG)[n]||{e:0,u:0,pe:0,pu:0},cr=C.e-C.u;
   const my=leave.map((l,i)=>({...l,i})).filter(l=>l.n===n).sort((a,b)=>a.d.localeCompare(b.d));
   let run=0;
   const lrows=my.map(l=>{const ok=lvOK(l);if(ok)run+=l.days;
@@ -5501,7 +5531,9 @@ function statusBind(){
   document.querySelectorAll('.stg').forEach(d=>d.addEventListener('toggle',()=>{stOpen[d.dataset.t]=d.open}));
   const all=v=>{document.querySelectorAll('.stg').forEach(d=>{d.open=v;stOpen[d.dataset.t]=v})};
   const a=$('#stoa'),c=$('#stca');if(a)a.onclick=()=>all(true);if(c)c.onclick=()=>all(false);
-  document.querySelectorAll('tr.stp').forEach(r=>{const go=()=>{lPerson=r.dataset.n;pYM=TODAY_S.slice(0,7);route()};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}});
+  const sy=$('#st_yr');if(sy)sy.onchange=()=>{stYear=+sy.value;route()};
+  const ga=$('#st_go_adj');if(ga)ga.onclick=()=>{lvAdjY=stYear;lTab='lvadj';route()};
+  document.querySelectorAll('tr.stp').forEach(r=>{const go=()=>{lPerson=r.dataset.n;pYM=(stYear||+TODAY_S.slice(0,4))+'-'+TODAY_S.slice(5,7);route()};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}});
 }
 
 /* ======== 16: 휴가 종류(연차·반차 오전/오후·공가·기타) · 개인 현황 · 양식 인쇄 · 주간 색상 · 운행일지 수정 ======== */
@@ -5518,7 +5550,7 @@ const lvText=r=>{const k=lvKind(r),tot=r.gd||r.days,per=r.d2&&r.d2!==r.d?md(r.d)
 function lvSync(){leave=Array.isArray(leave)?leave.filter(x=>x&&typeof x==='object'&&x.n&&x.d):[];leave.forEach(l=>{if(l.g&&!l.lead){const h=leave.find(x=>x.g===l.g&&x.lead);if(h){l.st=h.st;l.x=h.x}}})}
 (function(){const o=store.set;store.set=function(k){if(k==='leave')lvSync();return o.apply(this,arguments)}})();
 lvSync();
-const entY=(Y,y)=>{const k=Y-y;return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
+const entY=(Y,y)=>{if(y&&typeof y==='object'){if(typeof lvCalc==='function')return lvCalc(y,+Y).total;y=y.y}const k=(+Y)-(+y||+Y);return k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1)};
 const lvUsedY=(n,Y,kind)=>leave.filter(l=>l.n===n&&lvOK(l)&&l.d.startsWith(Y)&&lvKind(l)===kind).reduce((a,b)=>a+b.days,0);
 const lvLeads=(n,Y)=>leave.filter(l=>l.n===n&&(!l.g||l.lead)&&(!Y||l.d.startsWith(Y))).sort((a,b)=>a.d.localeCompare(b.d));
 const lvSpan=r=>r.d2&&r.d2!==r.d?dl(r.d)+' ~ '+dl(r.d2):dl(r.d);
@@ -5801,7 +5833,7 @@ function mineBind(){
     $('#lvw2').style.display=half?'none':'';if(half)$('#lvd2').value=$('#lvd1').value;
     if($('#lvd2').value<$('#lvd1').value)$('#lvd2').value=$('#lvd1').value;
     const ds=lvDates($('#lvd1').value,$('#lvd2').value),days=half?.5:ds.length;
-    const rem=entitle(ME.y)-usedOf(ME.n);
+    const ly=($('#lvd1').value||TODAY_S).slice(0,4);const rem=lvFix(entitle(ME,ly)-usedOf(ME.n,ly));
     $('#lvpv').innerHTML=ds.length?`<b>${days}일</b> 신청${k==='연차'||half?` · 승인되면 연가 잔여 ${rem-days}일`:''}`:'날짜를 확인해 주세요';
     $('#lvr').placeholder=k==='공가'||k==='기타'?'사유 필수 (예: 예비군, 경조사)':'연차는 비워도 됩니다';
   };
@@ -5878,7 +5910,7 @@ function perCal(a,ym,LG){
 function perView(n){
   const a=perAcct(n);if(!a)return '';
   const LG=ledger(),Y=pYM.slice(0,4),full=perFull(n),prt=perPrint(n);
-  const tot=entY(+Y,a.y),u=lvUsedY(n,Y,'연차'),rem=tot-u,gk=lvUsedY(n,Y,'공가'),ek=lvUsedY(n,Y,'기타');
+  const lc=lvCalc(a,+Y),tot=lc.total,u=lvUsedY(n,Y,'연차'),rem=lvFix(tot-u),gk=lvUsedY(n,Y,'공가'),ek=lvUsedY(n,Y,'기타');
   const C=sumComp(LG)[n]||{e:0,u:0,pe:0,pu:0},cr=C.e-C.u;
   const hw=holiAssign().filter(h=>h.d.startsWith(Y)&&h.who.includes(n));
   const satD=[],secD=[];
@@ -5893,8 +5925,9 @@ function perView(n){
   const crows=crow.map(r=>`<tr><td>${dl(r.date)}</td><td>${r.type}</td><td>${esc(r.src)}${r.note?' · <span class="small">'+esc(r.note)+'</span>':''}</td><td><span class="pill ${r.state==='확정'?'ok':r.state==='예정'?'info':r.state==='결재 중'?'warn':'bad'}">${r.state}</span></td></tr>`).join('');
   const hrows=hw.map(h=>`<tr><td>${dl(h.d)}</td><td>${esc(h.name)}</td><td>${esc(SLOTN[h.who.indexOf(n)])}</td><td>${esc(HHEAD[h.who.indexOf(n)][1])}</td></tr>`).join('');
   const tl=d=>`<span class="pchip ${d<TODAY_S?'':'d'}" style="margin:2px">${md(d)}${d<TODAY_S?'':' 예정'}</span>`;
-  return `<div class="row" style="margin-bottom:10px"><button class="btn" id="pback" style="flex:0 0 auto;width:auto">← 돌아가기</button><h2 style="margin:0">${esc(n)} <span class="small" style="font-weight:500">${esc(a.t)} · ${esc(a.rk)} · ${a.y}년 입사</span></h2></div>
-  ${full?`<div class="grid g4"><div class="card tile"><span class="k">연차 잔여</span><span class="v">${rem}일</span><span class="s">${Y}년 발생 ${tot} · 사용 ${u}${rem<=3?' · 잔여 적음':''}</span></div>
+  const canAdj=isAdm()||(typeof hrMe==='function'&&hrMe());
+  return `<div class="row" style="margin-bottom:10px;justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="row" style="gap:8px;flex:0 0 auto"><button class="btn" id="pback" style="flex:0 0 auto;width:auto">← 돌아가기</button><h2 style="margin:0">${esc(n)} <span class="small" style="font-weight:500">${esc(a.t)} · ${esc(a.rk)} · ${a.y}년 입사</span></h2></span>${canAdj?`<button class="btn sm pri" id="p_lvadj" data-id="${esc(a.id)}" data-y="${Y}" style="flex:0 0 auto;width:auto">${Y}년 연차 변수 설정</button>`:''}</div>
+  ${full?`${lc.hasAdj?`<div class="card" style="margin-bottom:10px;padding:10px 14px;background:rgba(31,107,79,.06);border-color:rgba(31,107,79,.22)"><div style="font-size:13px;font-weight:700;color:var(--pri)">${Y}년 연차 산정 변수 반영됨 · 최종 ${tot}일</div><div class="small" style="margin-top:3px">${esc(lc.summary)}${lc.memo?' · 사유: '+esc(lc.memo):''}</div></div>`:''}<div class="grid g4"><div class="card tile"><span class="k">연차 잔여</span><span class="v">${rem}일</span><span class="s">${Y}년 발생 ${tot}${lc.hasAdj?' (조정)':''} · 사용 ${u}${rem<=3?' · 잔여 적음':''}</span></div>
    <div class="card tile"><span class="k">공가 · 기타</span><span class="v">${gk} · ${ek}일</span><span class="s">연가 일수에서는 빠지지 않음</span></div>
    <div class="card tile"><span class="k">대휴 잔여</span><span class="v">${cr}일</span><span class="s">발생 ${C.e} · 사용 ${C.u}${C.pe||C.pu?` · 예정 ${C.pe}/${C.pu}`:''}</span></div>
    <div class="card tile"><span class="k">공휴일 근무 · 당직</span><span class="v" style="font-size:20px">${hw.length}회 · ${satD.length+secD.length}회</span><span class="s">토요당직 ${satD.length} · 보안당직 ${secD.length}</span></div></div>`:'<p class="small">연가·대휴 일수와 사용 내역은 본인, 팀장, 국장, 원장, 인사담당자, 관리자만 볼 수 있습니다. 근무 편성은 아래 달력에서 볼 수 있습니다.</p>'}
@@ -5921,6 +5954,7 @@ function leaveBind(){
     $('#pback').onclick=()=>{lPerson='';route()};
     document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{pYM=b.dataset.pm;route()});
     const p1=$('#pr1'),p2=$('#pr2');if(p1)p1.onclick=()=>lvDoPrint(lPerson,'lv');if(p2)p2.onclick=()=>lvDoPrint(lPerson,'cm');
+    const pa=$('#p_lvadj');if(pa)pa.onclick=()=>openLvAdjModal(pa.dataset.id,+pa.dataset.y);
     return;
   }
   leaveBind0();
@@ -5977,7 +6011,7 @@ const lvSmall=(lab,list,min)=>{const L=list.slice();while(L.length<min)L.push(nu
   ${L.map(r=>r?`<tr class="lr"><td style="font-size:12.5px;letter-spacing:-.3px">${lvPer(r)}</td><td>${r.gd||r.days}</td><td class="rs">${esc(r.r||'')}</td><td>${lvAppSig(r.n,r)}</td><td>${lvSig(r,'팀장')||lvSig(r,'담당')}</td><td>${lvSig(r,'국장')}</td><td>${lvSig(r,'원장')}</td></tr>`:'<tr class="lr"><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')}</tbody></table>`};
 function lvPages(n,Y){
   const a=perAcct(n);if(!a)return[];
-  const tot=entY(+Y,a.y),okL=lvLeads(n,Y).filter(l=>lvOK(l));
+  const tot=entY(+Y,a),okL=lvLeads(n,Y).filter(l=>lvOK(l));
   const ann=okL.filter(l=>lvKind(l)==='연차'),gong=okL.filter(l=>lvKind(l)==='공가'),etc=okL.filter(l=>lvKind(l)==='기타');
   let run=tot;const rows=ann.map(r=>{run-=r.gd||r.days;return{r,rem:run}});
   const ttl=`<h1>${Y}년 개인별 휴가 관리대장</h1>`,pages=[];
@@ -8558,6 +8592,388 @@ if(ME&&['contracts','draft'].includes((location.hash||'').slice(1)))try{route()}
 
 /* v36 오류 수정: 초과근무 시간 계산 함수가 빠져 있었음 */
 if(typeof otDurMin==='undefined'){var otDurMin=function(a,b,brk){return otSpanMins(a,b,brk||0)}}
+
+/* ============================================================================
+ * v42: 직원별 연차 산정 변수·조정 관리 (근무시간 변경 환산 · 선사용 · 병가/휴직 · 추가 부여)
+ * - KV 키 'lvadj' 로 Supabase(office-api) 자동 동기화 (별도 서버/스크립트 수정 불필요)
+ * ============================================================================ */
+let LVADJ=_asObj(store.get('lvadj',{}),{});
+const saveLVADJ=()=>store.set('lvadj',LVADJ);
+try{
+  if(Array.isArray(KVK)&&!KVK.includes('lvadj'))KVK.push('lvadj');
+  if(typeof KVNAME==='object')KVNAME.lvadj='연차 산정 변수';
+  if(Array.isArray(KV_ALL_KEYS)&&!KV_ALL_KEYS.includes('lvadj'))KV_ALL_KEYS.push('lvadj');
+  const _hs_v42=hydrateState;
+  hydrateState=function(){_hs_v42.apply(this,arguments);try{LVADJ=_asObj(store.get('lvadj',{}),{})}catch(e){}};
+}catch(e){}
+
+try{
+  if(!LTABS_ALL.some(t=>t[0]==='lvadj')){
+    const idx=LTABS_ALL.findIndex(t=>t[0]==='status');
+    LTABS_ALL.splice(idx>=0?idx+1:LTABS_ALL.length,0,['lvadj','연차 산정·변수',2]);
+  }
+}catch(e){}
+
+function lvFix(n){const v=Math.round((+n||0)*10)/10;return Object.is(v,-0)?0:v}
+const lvRoundH=(raw,mode)=>{
+  if(mode==='ceil05')return Math.ceil(raw*2-1e-9)/2;
+  if(mode==='floor05')return Math.floor(raw*2+1e-9)/2;
+  if(mode==='dec1')return Math.round(raw*10)/10;
+  return Math.round(raw*2)/2;
+};
+const LV_ROUND_LABEL={half:'0.5일 반올림 (기본)',ceil05:'0.5일 올림 (근로자 유리)',floor05:'0.5일 버림',dec1:'소수 첫째자리 (0.1일)'};
+
+function lvFindAcct(aOrName){
+  if(!aOrName)return null;
+  if(typeof aOrName==='object')return aOrName;
+  return ACCTS.find(x=>x.id===aOrName||x.n===aOrName)||null;
+}
+function lvAdjGet(aOrId,Y){
+  const yr=String(Y||TODAY_S.slice(0,4)),ym=LVADJ&&LVADJ[yr];
+  if(!ym||typeof ym!=='object')return null;
+  if(typeof aOrId==='object'&&aOrId)return ym[aOrId.id]||ym[aOrId.n]||null;
+  const a=lvFindAcct(aOrId);
+  return ym[aOrId]||(a&&(ym[a.id]||ym[a.n]))||null;
+}
+function lvAdjSet(empId,Y,rec){
+  const yr=String(Y);
+  if(!LVADJ||typeof LVADJ!=='object')LVADJ={};
+  if(!LVADJ[yr]||typeof LVADJ[yr]!=='object')LVADJ[yr]={};
+  if(!rec){delete LVADJ[yr][empId];if(!Object.keys(LVADJ[yr]).length)delete LVADJ[yr]}
+  else LVADJ[yr][empId]=rec;
+  saveLVADJ();
+}
+function lvAdjHasAny(r){
+  if(!r)return false;
+  const hasBase=r.baseOv!==null&&r.baseOv!==''&&r.baseOv!==undefined&&isFinite(+r.baseOv);
+  const hasH=(+r.prevH>0&&+r.curH>0&&+r.prevH!==+r.curH);
+  return !!(hasBase||hasH||(+r.extra)||(+r.preUsed)||(+r.sickDed)||(+r.other)||String(r.memo||'').trim());
+}
+function lvCalcFromRec(a,Y,r){
+  const yr=+(Y||TODAY_S.slice(0,4));
+  const hy=(a&&+a.y)||yr;
+  const k=yr-hy;
+  const legalBase=k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1);
+  const adj=r||{};
+  const hasBaseOv=adj.baseOv!==null&&adj.baseOv!==''&&adj.baseOv!==undefined&&isFinite(+adj.baseOv);
+  const base=hasBaseOv?lvFix(+adj.baseOv):legalBase;
+  const prevH=+adj.prevH>0?+adj.prevH:0;
+  const curH=+adj.curH>0?+adj.curH:0;
+  const round=adj.round||'half';
+  const hourChanged=prevH>0&&curH>0&&prevH!==curH;
+  const rawAfterHour=hourChanged?(base*prevH/curH):base;
+  const afterHour=hourChanged?lvFix(lvRoundH(rawAfterHour,round)):base;
+  const hourDiff=lvFix(afterHour-base);
+  const totalHours=hourChanged?lvFix(base*prevH):0;
+  const extra=lvFix(+adj.extra||0);
+  const preUsed=lvFix(Math.max(0,+adj.preUsed||0));
+  const sickDays=lvFix(Math.max(0,+adj.sickDays||0));
+  const sickDed=lvFix(Math.max(0,+adj.sickDed||0));
+  const other=lvFix(+adj.other||0);
+  const total=lvFix(Math.max(0,afterHour+extra-preUsed-sickDed+other));
+  const hasAdj=lvAdjHasAny(adj);
+  const parts=[hasBaseOv?`기본 ${base}일(법정 ${legalBase}일→지정)`:`법정 ${legalBase}일`];
+  if(hourChanged)parts.push(`근무시간 ${prevH}h→${curH}h 환산(${afterHour}일)`);
+  if(extra)parts.push(`추가 +${extra}일`);
+  if(preUsed)parts.push(`전년 선사용 -${preUsed}일`);
+  if(sickDed)parts.push(`병가·휴직 -${sickDed}일`);
+  if(other)parts.push(`기타 ${other>0?'+':''}${other}일`);
+  const summary=parts.join(' · ')+(hasAdj?` = 최종 ${total}일`:'');
+  return {Y:yr,legalBase,base,hasBaseOv,prevH,curH,round,hourChanged,rawAfterHour,afterHour,hourDiff,totalHours,extra,preUsed,sickDays,sickDed,other,total,hasAdj,summary,memo:String(adj.memo||'').trim(),by:adj.by||'',at:adj.at||''};
+}
+function lvCalc(aOrName,Y){
+  const a=lvFindAcct(aOrName);
+  const yr=+(Y||TODAY_S.slice(0,4));
+  if(!a){
+    const hy=typeof aOrName==='number'?aOrName:yr;
+    const k=yr-hy,b=k<=0?11:Math.min(25,15+Math.floor((k-1)/2)+1);
+    return {Y:yr,legalBase:b,base:b,hasBaseOv:false,prevH:0,curH:0,round:'half',hourChanged:false,rawAfterHour:b,afterHour:b,hourDiff:0,totalHours:0,extra:0,preUsed:0,sickDays:0,sickDed:0,other:0,total:b,hasAdj:false,summary:`법정 ${b}일`,memo:'',by:'',at:''};
+  }
+  return lvCalcFromRec(a,yr,lvAdjGet(a,yr));
+}
+function lvPrevOver(a,Y){
+  const py=(+Y)-1;
+  const ptot=lvCalc(a,py).total;
+  const pused=usedOf(a.n,py);
+  const over=lvFix(pused-ptot);
+  return over>0?over:0;
+}
+function lvProfileHours(a){
+  const inf=(a&&a.info)||{};
+  const raw=String(inf.dailyHours||inf['일근무시간']||inf.workTime||inf['근무시간']||'');
+  const m=raw.match(/(\d+(?:\.\d+)?)\s*시간/);
+  if(m)return +m[1];
+  const n=parseFloat(raw);
+  return (isFinite(n)&&n>0&&n<=12)?n:0;
+}
+
+let lvAdjY=(+TODAY_S.slice(5,7)>=11)?(+TODAY_S.slice(0,4)+1):(+TODAY_S.slice(0,4));
+let lvAdjTeam='',lvAdjQ='',lvAdjOnly=false;
+
+function lvadjTab(){
+  const curY=+TODAY_S.slice(0,4),Y=lvAdjY||curY;
+  const yrs=[curY-1,curY,curY+1,curY+2];
+  const teams=TEAMS.filter(t=>STAFF.some(s=>s.t===t));
+  const allRows=STAFF.map(s=>({s,lc:lvCalc(s,Y),po:lvPrevOver(s,Y)}));
+  const adjCnt=allRows.filter(x=>x.lc.hasAdj).length;
+  const hrCnt=allRows.filter(x=>x.lc.hourChanged).length;
+  const sumLegal=lvFix(allRows.reduce((a,x)=>a+x.lc.legalBase,0));
+  const sumFinal=lvFix(allRows.reduce((a,x)=>a+x.lc.total,0));
+  const sumDiff=lvFix(sumFinal-sumLegal);
+  const prevOvers=allRows.filter(x=>x.po>0);
+
+  const q=lvAdjQ.trim().toLowerCase();
+  const list=allRows.filter(x=>{
+    if(lvAdjTeam&&x.s.t!==lvAdjTeam)return false;
+    if(lvAdjOnly&&!x.lc.hasAdj)return false;
+    if(q&&!(x.s.n.toLowerCase().includes(q)||(x.s.t||'').toLowerCase().includes(q)||(x.lc.memo||'').toLowerCase().includes(q)))return false;
+    return true;
+  }).sort((a,b)=>(TEAMS.indexOf(a.s.t)-TEAMS.indexOf(b.s.t))||(RANKS.indexOf(b.s.rk)-RANKS.indexOf(a.s.rk))||a.s.n.localeCompare(b.s.n,'ko'));
+
+  const trs=list.map(({s,lc,po})=>{
+    const hTxt=lc.hourChanged?`<span class="pill info">${lc.prevH}h → ${lc.curH}h</span><div class="small">${lc.base}일 → ${lc.afterHour}일</div>`:'<span class="small">-</span>';
+    const adjParts=[];
+    if(lc.hasBaseOv)adjParts.push(`<span class="pill info">기본 ${lc.base}일</span>`);
+    if(lc.extra)adjParts.push(`<span class="pill ok">추가 +${lc.extra}</span>`);
+    if(lc.preUsed)adjParts.push(`<span class="pill warn">선사용 -${lc.preUsed}</span>`);
+    if(lc.sickDed)adjParts.push(`<span class="pill bad">병가·휴직 -${lc.sickDed}</span>`);
+    if(lc.other)adjParts.push(`<span class="pill ${lc.other>0?'ok':'warn'}">기타 ${lc.other>0?'+':''}${lc.other}</span>`);
+    if(po>0&&lc.preUsed!==po)adjParts.push(`<div class="small" style="color:var(--warn);margin-top:2px">※ ${Y-1}년 초과사용 ${po}일 감지</div>`);
+    const diff=lvFix(lc.total-lc.legalBase);
+    return `<tr class="lva-r" data-id="${esc(s.id)}" style="cursor:pointer">
+      <td><b>${esc(s.n)}</b><div class="small">${esc(s.t)} · ${esc(s.rk)} · ${s.y}년 입사</div></td>
+      <td class="num">${lc.legalBase}일</td>
+      <td>${hTxt}</td>
+      <td>${adjParts.length?adjParts.join(' '):'<span class="small">없음</span>'}</td>
+      <td class="num"><b style="font-size:15px;color:${lc.hasAdj?'var(--pri)':'inherit'}">${lc.total}일</b>${diff?`<div class="small" style="color:${diff>0?'var(--ok,#1f6b4f)':'var(--bad)'}">${diff>0?'+':''}${diff}일</div>`:''}</td>
+      <td class="small" style="max-width:210px;white-space:normal">${esc(lc.memo||'-')}</td>
+      <td style="white-space:nowrap"><button class="btn sm ${lc.hasAdj?'pri':''} lva-ed" data-id="${esc(s.id)}">${lc.hasAdj?'수정':'변수 입력'}</button></td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="grid g4" style="margin-bottom:14px">
+    <div class="card tile"><span class="k">${Y}년 대상 인원</span><span class="v">${allRows.length}명</span><span class="s">재직 직원 기준</span></div>
+    <div class="card tile"><span class="k">변수 적용 인원</span><span class="v">${adjCnt}명</span><span class="s">근무시간 전환 ${hrCnt}명 포함</span></div>
+    <div class="card tile"><span class="k">${Y}년 연차 합계</span><span class="v">${sumFinal}일</span><span class="s">법정 ${sumLegal}일 대비 ${sumDiff>0?'+':''}${sumDiff}일</span></div>
+    <div class="card tile"><span class="k">${Y-1}년 초과사용 감지</span><span class="v">${prevOvers.length}명</span><span class="s">${prevOvers.length?'아래 버튼으로 선사용 일괄 반영 가능':'전년도 초과사용 없음'}</span></div>
+  </div>
+  <section class="card">
+    <div class="sec-h" style="margin:0 0 10px;flex-wrap:wrap;gap:8px">
+      <div><h2 style="margin:0">${Y}년 직원별 연차 산정·변수 관리</h2><p class="small" style="margin:2px 0 0">법정 기본연차에 <b>근무시간 변경 환산(예: 5h↔6h)</b>, <b>전년도 당겨 사용</b>, <b>병가·휴직 차감</b>, <b>추가 부여</b>를 반영해 최종 연차를 자동 계산합니다.</p></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;flex:0 0 auto">
+        <select class="in" id="lva_yr" style="width:auto;padding:6px 10px;font-weight:700">${yrs.map(y=>`<option value="${y}"${y===Y?' selected':''}>${y}년 연차</option>`).join('')}</select>
+        ${prevOvers.length?`<button class="btn sm" id="lva_imp" style="flex:0 0 auto;width:auto">${Y-1}년 초과사용 일괄 불러오기 (${prevOvers.length}명)</button>`:''}
+        <button class="btn sm" id="lva_csv" style="flex:0 0 auto;width:auto">CSV 다운로드</button>
+      </div>
+    </div>
+    <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <select class="in" id="lva_tm" style="width:auto"><option value="">전체 팀</option>${teams.map(t=>`<option value="${esc(t)}"${lvAdjTeam===t?' selected':''}>${esc(t)}</option>`).join('')}</select>
+      <input class="in" id="lva_q" placeholder="이름·팀·메모 검색" value="${esc(lvAdjQ)}" style="max-width:220px">
+      <label class="row" style="gap:5px;width:auto;flex:0 0 auto;font-size:13px;cursor:pointer"><input type="checkbox" id="lva_only"${lvAdjOnly?' checked':''}> 변수 적용 직원만 보기</label>
+    </div>
+    <div class="tbl-wrap sticky-tbl" style="max-height:62vh">
+      <table>
+        <thead><tr><th>직원</th><th class="num">법정 기본</th><th>근무시간 변경</th><th>추가 · 차감 변수</th><th class="num">${Y}년 최종 연차</th><th>산정 사유 메모</th><th>설정</th></tr></thead>
+        <tbody>${trs||'<tr><td colspan="7" class="small">조건에 맞는 직원이 없습니다.</td></tr>'}</tbody>
+      </table>
+    </div>
+    <p class="small" style="margin:10px 0 0">※ 근무시간 변경 환산 공식: <b>기본연차 × (전년도 1일 근무시간 ÷ 적용연도 1일 근무시간)</b> (예: 5시간→6시간 전환 시 15일 × 5÷6 = 12.5일 / 6시간→5시간 전환 시 15일 × 6÷5 = 18일). 저장하면 전체 현황·내 휴가·개인별 휴가 관리대장 인쇄에 즉시 반영됩니다.</p>
+  </section>`;
+}
+
+function lvadjBind(){
+  const yr=$('#lva_yr');if(yr)yr.onchange=()=>{lvAdjY=+yr.value;route()};
+  const tm=$('#lva_tm');if(tm)tm.onchange=()=>{lvAdjTeam=tm.value;route()};
+  const q=$('#lva_q');if(q)q.oninput=()=>{lvAdjQ=q.value;clearTimeout(window._lvaT);window._lvaT=setTimeout(()=>route(),180)};
+  const on=$('#lva_only');if(on)on.onchange=()=>{lvAdjOnly=on.checked;route()};
+  document.querySelectorAll('.lva-ed').forEach(b=>b.onclick=e=>{e.stopPropagation();openLvAdjModal(b.dataset.id,lvAdjY)});
+  document.querySelectorAll('tr.lva-r').forEach(tr=>tr.onclick=()=>openLvAdjModal(tr.dataset.id,lvAdjY));
+
+  const imp=$('#lva_imp');
+  if(imp)imp.onclick=()=>{
+    const Y=lvAdjY,targets=STAFF.map(s=>({s,po:lvPrevOver(s,Y)})).filter(x=>x.po>0);
+    if(!targets.length){toast((Y-1)+'년 초과사용 내역이 없습니다');return}
+    const msg=`${Y-1}년 연가를 초과 사용한 직원 ${targets.length}명의 일수를 ${Y}년 '전년도 당겨 사용 차감'에 반영할까요?\n\n`+targets.map(x=>`- ${x.s.n}: ${x.po}일`).join('\n');
+    if(!confirm(msg))return;
+    targets.forEach(({s,po})=>{
+      const cur=Object.assign({},lvAdjGet(s,Y)||{});
+      cur.preUsed=po;
+      if(!cur.memo)cur.memo=`${Y-1}년 초과사용 ${po}일 차감`;
+      cur.by=ME.n;cur.at=NOW();
+      lvAdjSet(s.id,Y,cur);
+    });
+    toast(`${targets.length}명의 전년도 선사용 차감을 반영했습니다`);
+    route();
+  };
+
+  const csvBtn=$('#lva_csv');
+  if(csvBtn)csvBtn.onclick=()=>{
+    const Y=lvAdjY;
+    const hdr=['적용연도','소속','직급','이름','입사연도','법정기본','기본수동지정','전년도근무시간(h)','적용연도근무시간(h)','환산반올림','근무시간환산후','추가부여(+)','전년선사용(-)','병가휴직일수(참고)','병가휴직차감(-)','기타조정(+/-)','최종발생연차','산정근거','메모'];
+    const escC=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const rows=STAFF.map(s=>{
+      const lc=lvCalc(s,Y);
+      return [Y,s.t,s.rk,s.n,s.y,lc.legalBase,lc.hasBaseOv?lc.base:'',lc.prevH||'',lc.curH||'',lc.hourChanged?(LV_ROUND_LABEL[lc.round]||lc.round):'',lc.afterHour,lc.extra||0,lc.preUsed||0,lc.sickDays||0,lc.sickDed||0,lc.other||0,lc.total,lc.summary,lc.memo].map(escC).join(',');
+    });
+    const csv='\uFEFF'+hdr.map(escC).join(',')+'\n'+rows.join('\n');
+    const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const el=document.createElement('a');el.href=u;el.download=`굿윌_연차산정표_${Y}년_${TODAY_S}.csv`;
+    document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+    toast(Y+'년 연차 산정표 CSV를 다운로드했습니다');
+  };
+}
+
+function openLvAdjModal(empId,Y){
+  const a=lvFindAcct(empId);if(!a)return;
+  const yr=+(Y||lvAdjY||TODAY_S.slice(0,4));
+  const cur=lvAdjGet(a,yr)||{};
+  const po=lvPrevOver(a,yr);
+  const profH=lvProfileHours(a);
+  const legal=lvCalcFromRec(a,yr,{}).legalBase;
+  const hBtns=id=>[4,5,6,7,8].map(h=>`<button type="button" class="btn sm lva-hb" data-t="${id}" data-v="${h}" style="padding:3px 7px;font-size:12px">${h}h</button>`).join('');
+
+  const m=modal(`
+    <h2 style="margin:0 0 4px">${esc(a.n)} · ${yr}년 연차 산정 변수</h2>
+    <p class="small" style="margin:0 0 12px">${esc(a.t)} · ${esc(a.rk)} · ${a.y}년 입사 · 법정 기본연차 <b>${legal}일</b>${profH?` · 프로필 일근무시간 ${profH}시간`:''}</p>
+    <div id="lva_pv" class="card" style="padding:10px 14px;margin-bottom:12px;background:rgba(31,107,79,.07);border-color:rgba(31,107,79,.28)"></div>
+
+    <div style="display:grid;gap:10px;max-height:54vh;overflow:auto;padding-right:4px">
+      <div class="card" style="padding:10px 12px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">1. 기본 법정 연차 <span class="small" style="font-weight:400">(중도입사 비례 등 예외 시에만 직접 입력)</span></div>
+        <div class="row" style="gap:8px;align-items:end">
+          <label class="f">자동 계산(법정)<input class="in" value="${legal}일" disabled></label>
+          <label class="f">기본연차 직접 지정 (비우면 자동)<input class="in" id="lm_base" type="number" step="0.5" min="0" max="40" placeholder="예: 12.5" value="${cur.baseOv!==null&&cur.baseOv!==undefined&&cur.baseOv!==''?cur.baseOv:''}"></label>
+        </div>
+      </div>
+
+      <div class="card" style="padding:10px 12px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">2. 근무시간 변경 환산 <span class="small" style="font-weight:400">(전년도 ↔ ${yr}년 1일 소정근로시간이 바뀐 경우)</span></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <div class="f" style="min-width:160px">
+            <label style="font-size:12px">${yr-1}년 1일 근무시간(h)</label>
+            <input class="in" id="lm_ph" type="number" step="0.5" min="0" max="12" placeholder="변경 없으면 비움" value="${cur.prevH||''}">
+            <div class="row" style="gap:4px;margin-top:4px;flex-wrap:wrap">${hBtns('lm_ph')}</div>
+          </div>
+          <div class="f" style="min-width:160px">
+            <label style="font-size:12px">${yr}년 1일 근무시간(h)</label>
+            <input class="in" id="lm_ch" type="number" step="0.5" min="0" max="12" placeholder="변경 없으면 비움" value="${cur.curH||''}">
+            <div class="row" style="gap:4px;margin-top:4px;flex-wrap:wrap">${hBtns('lm_ch')}</div>
+          </div>
+          <label class="f" style="min-width:170px">환산 소수점 처리
+            <select class="in" id="lm_rd">${Object.entries(LV_ROUND_LABEL).map(([k,v])=>`<option value="${k}"${(cur.round||'half')===k?' selected':''}>${v}</option>`).join('')}</select>
+          </label>
+        </div>
+        <div class="small" id="lm_hinfo" style="margin-top:6px;color:var(--pri)"></div>
+      </div>
+
+      <div class="card" style="padding:10px 12px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">3. 추가 부여 (+) · 전년도 당겨 사용 (-) · 기타 조정</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <label class="f">추가 부여 (+일)<input class="in" id="lm_ex" type="number" step="0.5" min="0" max="30" placeholder="0" value="${cur.extra||''}"></label>
+          <div class="f">
+            <label style="font-size:12px">전년도 당겨 사용 차감 (-일)</label>
+            <input class="in" id="lm_pu" type="number" step="0.5" min="0" max="30" placeholder="0" value="${cur.preUsed||''}">
+            ${po>0?`<button type="button" class="btn sm" id="lm_po_btn" style="margin-top:4px;font-size:11px;padding:3px 7px">${yr-1}년 초과사용 ${po}일 바로 넣기</button>`:''}
+          </div>
+          <label class="f">기타 조정 (+/-일)<input class="in" id="lm_ot" type="number" step="0.5" min="-30" max="30" placeholder="0" value="${cur.other||''}"></label>
+        </div>
+      </div>
+
+      <div class="card" style="padding:10px 12px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">4. 병가 · 휴직 · 결근 차감 (-)</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
+          <label class="f">${yr-1}년 병가·휴직 일수 (참고 계산용)<input class="in" id="lm_sd" type="number" step="1" min="0" max="365" placeholder="예: 30" value="${cur.sickDays||''}"></label>
+          <div class="f">
+            <label style="font-size:12px">실제 차감 일수 (-일)</label>
+            <input class="in" id="lm_sk" type="number" step="0.5" min="0" max="30" placeholder="0" value="${cur.sickDed||''}">
+          </div>
+          <button type="button" class="btn sm" id="lm_sprop" style="flex:0 0 auto;width:auto;margin-bottom:2px">비례 참고값 적용</button>
+        </div>
+        <div class="small" id="lm_sinfo" style="margin-top:4px"></div>
+      </div>
+
+      <label class="f">산정 사유 메모 <span class="small">(직원 본인·결재권자 화면에도 근거로 표시됩니다)</span>
+        <input class="in" id="lm_memo" placeholder="예: 2026년 5h→2027년 6h 전환, 2026.11 선사용 1일, 무급병가 30일 반영" value="${esc(cur.memo||'')}">
+      </label>
+    </div>
+
+    <div class="row" style="justify-content:space-between;margin-top:14px;gap:8px;flex-wrap:wrap">
+      <button class="btn sm" id="lm_clr" style="flex:0 0 auto;width:auto;color:var(--bad)">변수 초기화(법정 기본)</button>
+      <span class="row" style="gap:6px;flex:0 0 auto">
+        <button class="btn" id="lm_x" style="flex:0 0 auto;width:auto">닫기</button>
+        <button class="btn pri" id="lm_ok" style="flex:0 0 auto;width:auto">저장</button>
+      </span>
+    </div>
+  `);
+
+  const readDraft=()=>{
+    const bv=m.querySelector('#lm_base').value.trim();
+    return {
+      baseOv:bv===''?null:+bv,
+      prevH:+m.querySelector('#lm_ph').value||0,
+      curH:+m.querySelector('#lm_ch').value||0,
+      round:m.querySelector('#lm_rd').value||'half',
+      extra:+m.querySelector('#lm_ex').value||0,
+      preUsed:+m.querySelector('#lm_pu').value||0,
+      sickDays:+m.querySelector('#lm_sd').value||0,
+      sickDed:+m.querySelector('#lm_sk').value||0,
+      other:+m.querySelector('#lm_ot').value||0,
+      memo:m.querySelector('#lm_memo').value.trim()
+    };
+  };
+
+  const refresh=()=>{
+    const d=readDraft(),lc=lvCalcFromRec(a,yr,d);
+    const diff=lvFix(lc.total-lc.legalBase);
+    m.querySelector('#lva_pv').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+      <span style="font-size:13px;font-weight:700;color:var(--pri)">${yr}년 최종 발생 연차</span>
+      <span style="font-size:22px;font-weight:800;color:var(--pri)">${lc.total}일 <span class="small" style="font-weight:600;color:${diff>0?'var(--ok,#1f6b4f)':diff<0?'var(--bad)':'var(--dim)'}">(${diff===0?'법정과 동일':(diff>0?'+':'')+diff+'일'})</span></span>
+    </div><div class="small" style="margin-top:4px">${esc(lc.summary)}</div>`;
+    const hi=m.querySelector('#lm_hinfo');
+    if(lc.hourChanged){
+      hi.textContent=`계산식: ${lc.base}일 × (${lc.prevH}시간 ÷ ${lc.curH}시간) = 총 ${lc.totalHours}시간 ÷ ${lc.curH}시간 = ${lc.rawAfterHour.toFixed(2)}일 → 적용 ${lc.afterHour}일`;
+    }else if(d.prevH||d.curH){
+      hi.textContent='전년도와 적용연도 근무시간을 모두 서로 다르게 입력하면 비례 환산이 적용됩니다.';
+    }else{
+      hi.textContent='근무시간 변동이 없으면 비워 두세요.';
+    }
+    const si=m.querySelector('#lm_sinfo');
+    if(d.sickDays>0){
+      const rawProp=lc.afterHour*d.sickDays/365;
+      const r05=Math.round(rawProp*2)/2;
+      si.textContent=`참고: ${lc.afterHour}일 × (${d.sickDays}일 ÷ 365일) = ${rawProp.toFixed(2)}일 (0.5일 반올림 시 ${r05}일). 출근율 80% 미만·유급/무급 규정에 따라 실제 차감 일수를 확정해 주세요.`;
+    }else{
+      si.textContent='무급병가·휴직 등으로 출근율 비례 차감이 필요할 때 사용합니다.';
+    }
+  };
+
+  ['#lm_base','#lm_ph','#lm_ch','#lm_rd','#lm_ex','#lm_pu','#lm_sd','#lm_sk','#lm_ot','#lm_memo'].forEach(sel=>{
+    const el=m.querySelector(sel);if(el)el.oninput=refresh;if(el&&el.tagName==='SELECT')el.onchange=refresh;
+  });
+  m.querySelectorAll('.lva-hb').forEach(b=>b.onclick=()=>{const t=m.querySelector('#'+b.dataset.t);if(t){t.value=b.dataset.v;refresh()}});
+  const pob=m.querySelector('#lm_po_btn');
+  if(pob)pob.onclick=()=>{m.querySelector('#lm_pu').value=po;refresh()};
+  const spb=m.querySelector('#lm_sprop');
+  if(spb)spb.onclick=()=>{
+    const d=readDraft(),lc=lvCalcFromRec(a,yr,d);
+    if(!d.sickDays){toast('먼저 병가·휴직 일수를 입력해 주세요');return}
+    const r05=Math.round((lc.afterHour*d.sickDays/365)*2)/2;
+    m.querySelector('#lm_sk').value=r05;refresh();
+  };
+  m.querySelector('#lm_x').onclick=()=>m.close();
+  m.querySelector('#lm_clr').onclick=()=>{
+    if(!confirm(`${a.n}님의 ${yr}년 연차 변수를 모두 지우고 법정 기본(${legal}일)으로 되돌릴까요?`))return;
+    lvAdjSet(a.id,yr,null);m.close();toast('법정 기본연차로 초기화했습니다');route();
+  };
+  m.querySelector('#lm_ok').onclick=()=>{
+    const d=readDraft();
+    if(!lvAdjHasAny(d)){lvAdjSet(a.id,yr,null)}
+    else{d.by=ME.n;d.at=NOW();lvAdjSet(a.id,yr,d)}
+    m.close();toast(`${a.n}님의 ${yr}년 연차 산정 변수를 저장했습니다`);route();
+  };
+  refresh();
+}
+
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(function(){});</script></body>
 </html>
