@@ -766,7 +766,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v49';
+const APP_VER='v50';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -8707,7 +8707,7 @@ if(ME&&['contracts','draft'].includes((location.hash||'').slice(1)))try{route()}
 .pcdiff s{color:var(--bad)}
 `;document.head.appendChild(s)}catch(e){}})();
 
-const PC={rows:[],loaded:false,loading:false,err:'',days:45,q:'',f:'all',sel:new Set(),newBatch:''};
+const PC={rows:[],loaded:false,loading:false,err:'',days:62,q:'',f:'all',sel:new Set(),newBatch:''};
 const PC_NOTE_KINDS=['','수량 확인','수령 보류','연락 필요','기타'];
 const PC_HOLI_EXTRA=['2026-12-25','2027-01-01','2027-02-06','2027-02-07','2027-09-14','2027-09-15','2027-12-25'];
 const pcIsHoli=d=>dow(d)===0||PC_HOLI_EXTRA.includes(d)||HOLI.some(h=>h[0]===d);
@@ -8716,6 +8716,8 @@ const pcMD=d=>d?(+d.slice(5,7))+'.'+(+d.slice(8,10)):'-';
 const pcQty=r=>`BOX:${+r.boxes||0} / BAG:${+r.bags||0}`;
 const pcPhoneDigits=s=>String(s||'').replace(/\D/g,'');
 function isParcelDev(a){a=a||ME;return !!a&&!a.adm&&String(a.duty||'').trim()==='택배수령'}
+/* 택배 기증은 관리자와 기증전략팀만 (서버도 같은 기준으로 막음) */
+function canParcel(a){a=a||ME;return !!a&&!isParcelDev(a)&&(!!a.adm||String(a.t||'').replace(/\s/g,'')==='기증전략팀')}
 
 async function pcLoad(force){if(PC.loading)return;if(PC.loaded&&!force)return;PC.loading=true;PC.err='';
  try{const j=await srv('parcel_list',{days:PC.days});if(!j||!j.ok)throw new Error((j&&j.error)||'목록을 불러오지 못했습니다');PC.rows=Array.isArray(j.rows)?j.rows:[];PC.loaded=true;
@@ -8733,7 +8735,7 @@ function pcFiltered(){const q=PC.q.trim().toLowerCase(),qd=pcPhoneDigits(q);
   if(!q)return true;
   return [r.name,r.donation_no,r.member_no,r.addr1,r.addr2,r.note].some(v=>String(v||'').toLowerCase().includes(q))||(qd.length>=3&&pcPhoneDigits(r.phone).includes(qd))})}
 
-function pcView(){if(isParcelDev())return psView();
+function pcView(){if(isParcelDev())return psView();if(!canParcel())return deniedCard();
  if(!PC.loaded&&!PC.loading&&!PC.err)setTimeout(()=>pcLoad(),0);
  const L=pcFiltered(),all=PC.rows,boxes=all.reduce((a,r)=>a+(+r.boxes||0),0),todo=all.filter(r=>!r.lotte_at).length,notes=all.filter(r=>r.note_kind||r.note).length;
  const selN=[...PC.sel].filter(id=>all.some(r=>r.id===id)).length;
@@ -8750,9 +8752,9 @@ function pcView(){if(isParcelDev())return psView();
    <td>${r.note_kind||r.note?`<span class="pcnote ${r.note_kind==='수령 보류'?'hold':''}" title="${esc(r.note||'')}">${esc(r.note_kind||'특이사항')}</span>${r.note?`<div class="small" style="max-width:180px;white-space:normal">${esc(r.note)}</div>`:''}`:'<button type="button" class="btn sm pcnb" data-id="'+esc(r.id)+'">+ 특이사항</button>'}</td>
    <td class="small" style="white-space:nowrap">${r.lotte_at?`<span class="pill ok">롯데 ${pcMD(String(r.lotte_at).slice(0,10))}</span>`:'<span class="pill">미전달</span>'}</td></tr>`).join('');
  const fopt=[['all','전체'],['todo','롯데 미전달'],['sent','롯데 전달됨'],['note','특이사항 있음'],['edit','수정한 건'],...(PC.newBatch?[['new','방금 올린 건']]:[])];
- return `<div class="page-h"><div><h1>택배 기증</h1><p>기증 프로그램에서 받은 <b>기증접수 엑셀</b>을 올리면, 기증자 정보를 고치고 특이사항을 적은 뒤 <b>롯데택배용 엑셀</b>로 바로 받을 수 있습니다. 수거일은 다음 날(토요일 포함, 일요일·공휴일 제외)로 자동 계산됩니다.</p></div></div>
+ return `<div class="page-h"><div><h1>택배 기증</h1><p>기증 프로그램에서 받은 <b>기증접수 엑셀</b>을 올리면, 기증자 정보를 고치고 특이사항을 적은 뒤 <b>롯데택배용 엑셀</b>로 바로 받을 수 있습니다. 수거일은 다음 날(토요일 포함, 일요일·공휴일 제외)로 자동 계산됩니다. <b>관리자와 기증전략팀만</b> 볼 수 있고, 기증자 정보는 접수일·수거일 중 늦은 날로부터 <b>2개월이 지나면 서버에서 완전히 지워집니다.</b></p></div></div>
  <div class="grid g4" style="margin-bottom:12px">
-  <div class="card tile"><span class="k">최근 ${PC.days}일 접수</span><span class="v">${all.length}건</span><span class="s">상자 ${boxes}개</span></div>
+  <div class="card tile"><span class="k">최근 2개월 접수</span><span class="v">${all.length}건</span><span class="s">상자 ${boxes}개</span></div>
   <div class="card tile"><span class="k">롯데 미전달</span><span class="v">${todo}건</span><span class="s">롯데택배 파일 받기 대상</span></div>
   <div class="card tile"><span class="k">특이사항</span><span class="v">${notes}건</span><span class="s">현장 스캔 때 경고</span></div>
   <div class="card tile"><span class="k">다음 수거일</span><span class="v">${pcMD(pcNextPickup())}</span><span class="s">${['일','월','화','수','목','금','토'][dow(pcNextPickup())]}요일 · 오늘 만들 때 기준</span></div></div>
@@ -8764,14 +8766,13 @@ function pcView(){if(isParcelDev())return psView();
    <button type="button" class="btn sm" id="pc_del" style="color:var(--bad)" ${selN?'':'title="먼저 목록에서 고르세요"'}>선택 삭제${selN?` (${selN})`:''}</button>
    <span style="flex:1"></span>
    <select class="in" id="pc_f" aria-label="보기">${fopt.map(([v,l])=>`<option value="${v}" ${PC.f===v?'selected':''}>${l}</option>`).join('')}</select>
-   <select class="in" id="pc_days" aria-label="기간">${[[45,'최근 45일'],[90,'최근 90일'],[365,'최근 1년']].map(([v,l])=>`<option value="${v}" ${PC.days===v?'selected':''}>${l}</option>`).join('')}</select>
    <input class="in" id="pc_q" placeholder="이름·전화·기증번호·주소" value="${esc(PC.q)}" style="max-width:210px"></div>
   ${PC.err?`<p class="small" style="color:var(--bad)">${esc(PC.err)} <button type="button" class="btn sm" id="pc_retry">다시 불러오기</button></p>`:''}
   <div class="tbl-wrap" style="max-height:64vh;overflow:auto"><table class="pctb"><thead><tr><th><input type="checkbox" id="pc_all" aria-label="모두 선택" ${L.length&&L.every(r=>PC.sel.has(r.id))?'checked':''}></th><th>기증번호</th><th>이름</th><th>연락처</th><th class="num">수량</th><th>주소</th><th>접수일</th><th>수거일</th><th>특이사항</th><th>롯데</th></tr></thead>
   <tbody>${PC.loading&&!PC.loaded?'<tr><td colspan="10" class="small">불러오는 중…</td></tr>':rows||'<tr><td colspan="10" class="small">아직 올린 기증접수가 없습니다. 위의 <b>기증접수 엑셀 올리기</b>로 시작하세요.</td></tr>'}</tbody></table></div>
   <p class="small" style="margin:8px 0 0">행을 누르면 기증자 정보·수량·수거일·특이사항을 고칠 수 있고, 고친 기록이 남습니다. 롯데택배 파일은 <b>고친 값</b>으로 만들어집니다.</p></section>`}
 
-function pcBind(){if(isParcelDev())return psBind();
+function pcBind(){if(isParcelDev())return psBind();if(!canParcel())return;
  const re=()=>route();
  const f=$('#pc_f');if(f)f.onchange=()=>{PC.f=f.value;re()};
  const dy=$('#pc_days');if(dy)dy.onchange=()=>{PC.days=+dy.value;PC.loaded=false;pcLoad(true)};
@@ -8785,7 +8786,7 @@ function pcBind(){if(isParcelDev())return psBind();
  const lo=$('#pc_lotte');if(lo)lo.onclick=pcOpenLotte;
  const bk=$('#pc_bulk');if(bk)bk.onclick=pcOpenBulk;
  const dl=$('#pc_del');if(dl)dl.onclick=async()=>{const ids=[...PC.sel];if(!ids.length){toast('지울 기증을 목록에서 먼저 고르세요');return}
-  if(!confirm(`고른 ${ids.length}건을 택배 기증 목록에서 지울까요?\n같은 기증번호를 다시 올릴 수 있게 됩니다.`))return;
+  if(!confirm(`고른 ${ids.length}건을 서버에서 완전히 지울까요?\n되돌릴 수 없습니다. 같은 기증번호는 다시 올릴 수 있습니다.`))return;
   const j=await srv('parcel_delete',{ids});if(!j||!j.ok){toast((j&&j.error)||'지우지 못했습니다');return}PC.sel.clear();toast(j.n+'건을 지웠습니다');pcLoad(true)}}
 
 /* ---- 엑셀 읽기 ---- */
@@ -8855,7 +8856,7 @@ function pcOpenEdit(id,focusNote){const r=PC.rows.find(x=>x.id===id);if(!r)retur
  <div class="row" style="justify-content:space-between;gap:6px;margin-top:12px"><button type="button" class="btn" id="pe_del" style="color:var(--bad)">삭제</button><span class="row" style="gap:6px"><button type="button" class="btn" id="pe_x">닫기</button><button type="button" class="btn pri" id="pe_ok">저장</button></span></div>`;
  if(focusNote)setTimeout(()=>{const n=box.querySelector('#pe_note_kind');if(n)n.focus()},50);
  box.querySelector('#pe_x').onclick=()=>m.close();
- box.querySelector('#pe_del').onclick=async()=>{if(!confirm(`${r.name}님 기증을 목록에서 지울까요?`))return;const j=await srv('parcel_delete',{ids:[r.id]});if(!j||!j.ok){toast((j&&j.error)||'지우지 못했습니다');return}m.close();PC.sel.delete(r.id);toast('지웠습니다');pcLoad(true)};
+ box.querySelector('#pe_del').onclick=async()=>{if(!confirm(`${r.name}님 기증을 서버에서 완전히 지울까요? 되돌릴 수 없습니다.`))return;const j=await srv('parcel_delete',{ids:[r.id]});if(!j||!j.ok){toast((j&&j.error)||'지우지 못했습니다');return}m.close();PC.sel.delete(r.id);toast('지웠습니다');pcLoad(true)};
  box.querySelector('#pe_ok').onclick=async()=>{const g=k=>{const el=box.querySelector('#pe_'+k);return el?el.value:''};
   const patch={name:g('name').trim(),phone:g('phone').trim(),zip:g('zip').trim(),addr1:g('addr1').trim(),addr2:g('addr2').trim(),boxes:+g('boxes')||0,bags:+g('bags')||0,pickup_on:g('pickup_on'),note_kind:g('note_kind'),note:g('note').trim()};
   if(!patch.name){toast('이름을 입력해 주세요');return}
@@ -8918,7 +8919,7 @@ function psView(){if(!PC.loaded&&!PC.loading&&!PC.err)setTimeout(()=>pcLoad(),0)
 function psBind(){}
 V.parcel=[pcView,pcBind];V.pscan=[psView,psBind];
 try{I.box='<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'}catch(e){}
-try{const _ni48=navItems;navItems=function(){const it=_ni48.apply(this,arguments);if(ME&&!isParcelDev(ME)&&!it.some(x=>x[0]==='parcel')){const i=it.findIndex(x=>x[0]==='roadbook');it.splice(i>=0?i:it.length,0,['parcel','#parcel','택배 기증','box'])}return it}}catch(e){}
+try{const _ni48=navItems;navItems=function(){const it=_ni48.apply(this,arguments);if(ME&&canParcel(ME)&&!it.some(x=>x[0]==='parcel')){const i=it.findIndex(x=>x[0]==='roadbook');it.splice(i>=0?i:it.length,0,['parcel','#parcel','택배 기증','box'])}return it}}catch(e){}
 try{const _rn48=renderNav;renderNav=function(r){_rn48.apply(this,arguments);if(ME&&isParcelDev(ME)){const sd=$('#side');if(!sd)return;sd.querySelectorAll('a.nav').forEach(a=>a.remove());const b=sd.querySelector('.me');const a=document.createElement('a');a.className='nav';a.href='#pscan';a.setAttribute('aria-current','page');a.innerHTML=`<svg viewBox="0 0 24 24">${I.box}</svg>택배 수령`;if(b)sd.insertBefore(a,b);else sd.appendChild(a)}}}catch(e){}
 try{const _rt48=route;route=function(){if(ME&&isParcelDev(ME)&&(location.hash||'').slice(1)!=='pscan'){history.replaceState(null,'','#pscan')}return _rt48.apply(this,arguments)}}catch(e){}
 
