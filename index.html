@@ -521,7 +521,7 @@ const DEF_ACCTS=[
 ].map((a,i)=>({id:'a'+String(i+1).padStart(2,'0'),n:a[0],y:a[1],t:a[2],rk:a[3],cat:a[4],duty:a[5],adm:a[6],off:0,pin:'',uid:'gw'+String(i+1).padStart(2,'0'),tmp:''}));
 let ACCTS=_asArr(store.get('accts',null),DEF_ACCTS), ALOG=_asArr(store.get('alog',[]),[]), STAFF=[], SALES=[];
 function isDeviceAcct(a){if(!a||a.adm)return false;if(String(a.duty||'').trim()==='태블릿')return true;if(/태블릿|키오스크/.test(String(a.n||'')))return true;try{return Array.isArray(FG&&FG.kioskOnly)&&FG.kioskOnly.includes(a.id)}catch(e){return false}}
-function rebuildStaff(){let siMap=null;try{if(SINFO&&typeof SINFO==='object')siMap=SINFO}catch(e){}ACCTS.forEach(a=>{if(!a)return;if(siMap){const si=siMap[a.id]||siMap[a.n];if(si&&si.teamOv)a.t=si.teamOv}if(a.t)a.t=normTeam(a.t)});STAFF=ACCTS.filter(a=>a&&!a.off&&!isDeviceAcct(a));SALES=STAFF.filter(s=>isSalesTeam(s.t)).map(s=>s.n)}
+function rebuildStaff(){let siMap=null;try{if(SINFO&&typeof SINFO==='object')siMap=SINFO}catch(e){}ACCTS.forEach(a=>{if(!a)return;if(siMap){const si=siMap[a.id]||siMap[a.n];if(si&&si.teamOv)a.t=si.teamOv;if(si&&(si.offOv===1||si.offOv===0))a.off=si.offOv}if(a.t)a.t=normTeam(a.t)});STAFF=ACCTS.filter(a=>a&&!a.off&&!isDeviceAcct(a));SALES=STAFF.filter(s=>isSalesTeam(s.t)).map(s=>s.n)}
 rebuildStaff();
 const saveAccts=()=>{store.set('accts',ACCTS);rebuildStaff()};
 function genTmp(){const u=new Uint32Array(1);try{crypto.getRandomValues(u)}catch(e){u[0]=Math.floor(Math.random()*4e9)}return String(100000+u[0]%900000)}
@@ -766,7 +766,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v46';
+const APP_VER='v47';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -840,8 +840,70 @@ function staffDetailModal(id){
         <p class="small" style="margin:4px 0 8px">열람자: <b>${esc(ME.n)}</b> · 열람시각: <b>${NOW()}</b> (자동 기록)</p>
         <div class="row" style="gap:8px"><button class="btn pri sm" id="srok">기록 후 열람</button><button class="btn sm" id="srcx">취소</button></div>
       </div>
-      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">${isHr()?'<button class="btn pri sm" id="sded">정보 수정</button>':''}<button class="btn" id="sdcl">닫기</button></div>`;
+      ${a.off?`<div class="card" style="margin-top:10px;padding:8px 12px;background:rgba(179,38,30,.06);border-color:rgba(179,38,30,.25)"><b style="color:var(--bad);font-size:13px">퇴사 처리됨</b>${info.resignDate?' · 퇴사일: <b>'+esc(info.resignDate)+'</b>':''}${info.resignReason?' · 사유: '+esc(info.resignReason):''}</div>`:''}
+      <div id="sd_resbox" style="display:none;margin-top:12px;padding:12px;background:rgba(179,38,30,.05);border:1px solid rgba(179,38,30,.25);border-radius:8px">
+        <b style="color:var(--bad);font-size:13px">${esc(a.n)}님 퇴사 처리</b>
+        <p class="small" style="margin:4px 0 8px">퇴사 처리하면 재직 명단·연가/연차·근무현황·당직에서 제외되고 계정이 중지됩니다. (기존 기록은 보존되며 언제든 복직할 수 있습니다)</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <label class="f" style="flex:0 0 160px">퇴사일<input class="in" type="date" id="sd_rdate" value="${TODAY_S}"></label>
+          <label class="f" style="flex:1 1 200px">퇴사 사유 (선택)<input class="in" id="sd_rwhy" placeholder="예: 개인 사유, 계약 만료, 이직"></label>
+        </div>
+        <div class="row" style="gap:6px"><button class="btn sm" id="sd_rok" style="background:var(--bad);color:#fff;border-color:var(--bad)">퇴사 확정</button><button class="btn sm" id="sd_rcx">취소</button></div>
+      </div>
+      <div class="row" style="justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <span class="row" style="gap:6px;flex:0 0 auto">${isHr()&&a.id!==ME.id?(a.off?'<button class="btn sm" id="sd_rehire" style="color:var(--pri);border-color:var(--pri)">복직(다시 재직)</button>':'<button class="btn sm" id="sd_resign" style="color:var(--bad);border-color:var(--bad)">퇴사 처리</button>'):''}</span>
+        <span class="row" style="gap:6px;flex:0 0 auto">${isHr()?'<button class="btn pri sm" id="sded">정보 수정</button>':''}<button class="btn" id="sdcl">닫기</button></span>
+      </div>`;
     m.querySelector('#sdcl').onclick=()=>m.close();
+    const bRes=m.querySelector('#sd_resign');
+    if(bRes)bRes.onclick=()=>{
+      if(a.adm&&ACCTS.filter(x=>x.adm&&!x.off&&x.id!==a.id).length===0){toast('마지막 관리자는 퇴사 처리할 수 없습니다');return}
+      const rb=m.querySelector('#sd_resbox');if(rb){rb.style.display='block';rb.scrollIntoView({behavior:'smooth',block:'nearest'})}
+    };
+    const bRcx=m.querySelector('#sd_rcx');
+    if(bRcx)bRcx.onclick=()=>{const rb=m.querySelector('#sd_resbox');if(rb)rb.style.display='none'};
+    const bRok=m.querySelector('#sd_rok');
+    if(bRok)bRok.onclick=async()=>{
+      const rdate=(m.querySelector('#sd_rdate')&&m.querySelector('#sd_rdate').value)||TODAY_S;
+      const rwhy=(m.querySelector('#sd_rwhy')&&m.querySelector('#sd_rwhy').value.trim())||'';
+      if(!confirm(`${a.n}님을 ${rdate} 기준으로 퇴사 처리할까요?
+재직 명단·연가·근무현황에서 제외됩니다.`))return;
+      const cur0=sinfoOf(a)||{};
+      const upd=Object.assign({},cur0,{resignDate:rdate,resignReason:rwhy,offOv:1});
+      SINFO=Object.assign({},SINFO||{},{[a.n]:upd});saveSInfo();
+      a.off=1;if(typeof saveAccts==='function')saveAccts();else rebuildStaff();
+      try{
+        const j=await srv('admin_save',{account:{id:a.id,off:1}});
+        if(j&&j.ok){
+          if(typeof acctPushSheetHook==='function')await acctPushSheetHook({id:a.id,n:a.n,y:a.y,t:a.t,rk:a.rk,cat:a.cat,duty:a.duty||'',adm:a.adm?1:0,off:1});
+          delete upd.offOv;SINFO[a.n]=upd;saveSInfo();
+        }
+      }catch(e){}
+      if(!Array.isArray(SAUDIT))SAUDIT=[];
+      SAUDIT.unshift({at:NOW(),by:ME.n,byId:ME.id,target:a.n,targetId:a.id,tier:'개인정보',reason:`퇴사 처리 (퇴사일: ${rdate}${rwhy?' · '+rwhy:''})`});
+      SAUDIT=SAUDIT.slice(0,500);saveSAudit();
+      toast(`${a.n}님을 퇴사 처리했습니다`);m.close();route();
+    };
+    const bReh=m.querySelector('#sd_rehire');
+    if(bReh)bReh.onclick=async()=>{
+      if(!confirm(`${a.n}님을 다시 재직 상태로 복직 처리할까요?`))return;
+      const cur0=sinfoOf(a)||{};
+      const upd=Object.assign({},cur0,{offOv:0});
+      delete upd.resignDate;delete upd.resignReason;
+      SINFO=Object.assign({},SINFO||{},{[a.n]:upd});saveSInfo();
+      a.off=0;if(typeof saveAccts==='function')saveAccts();else rebuildStaff();
+      try{
+        const j=await srv('admin_save',{account:{id:a.id,off:0}});
+        if(j&&j.ok){
+          if(typeof acctPushSheetHook==='function')await acctPushSheetHook({id:a.id,n:a.n,y:a.y,t:a.t,rk:a.rk,cat:a.cat,duty:a.duty||'',adm:a.adm?1:0,off:0});
+          delete upd.offOv;SINFO[a.n]=upd;saveSInfo();
+        }
+      }catch(e){}
+      if(!Array.isArray(SAUDIT))SAUDIT=[];
+      SAUDIT.unshift({at:NOW(),by:ME.n,byId:ME.id,target:a.n,targetId:a.id,tier:'개인정보',reason:'복직 처리 (다시 재직)'});
+      SAUDIT=SAUDIT.slice(0,500);saveSAudit();
+      toast(`${a.n}님을 복직 처리했습니다`);m.close();route();
+    };
     const bed=m.querySelector('#sded');
     if(bed)bed.onclick=()=>{
       const cur=sinfoOf(a)||{},cs=(cur.sensitive&&typeof cur.sensitive==='object')?cur.sensitive:{};
@@ -1057,6 +1119,15 @@ function staffInfoUploadFile(file){
   r.readAsArrayBuffer(file);
 }
 function staffCards(){
+  if(sTeam==='_resigned'){
+    if(!isHr())return '<div class="card"><p class="small" style="margin:0">권한이 없습니다.</p></div>';
+    const res=ACCTS.filter(a=>a.off&&!isDeviceAcct(a)&&(!sQ||(a.n+a.rk+(a.duty||'')+a.t).includes(sQ))).sort((a,b)=>{
+      const da=(sinfoOf(a)||{}).resignDate||'',db=(sinfoOf(b)||{}).resignDate||'';
+      return db.localeCompare(da)||a.n.localeCompare(b.n,'ko');
+    });
+    if(!res.length)return '<div class="card"><p class="small" style="margin:0">퇴사 처리된 직원이 없습니다.</p></div>';
+    return `<section class="card" style="margin-bottom:12px"><div class="sec-h" style="margin:0 0 10px"><h2 style="margin:0">퇴사자 목록</h2><span class="small">${res.length}명</span></div><div class="plist">${res.map(a=>{const inf=sinfoOf(a)||{};return `<div class="sclick" data-sid="${a.id}" tabindex="0" role="button" aria-label="${esc(a.n)} 상세 정보 보기" style="opacity:.82"><b>${esc(a.n)} <span class="pill bad" style="font-size:10px;padding:1px 5px">퇴사</span></b><span>${esc(a.t)} · ${rankLabel(a)}${inf.resignDate?' · '+esc(inf.resignDate):''}</span></div>`}).join('')}</div></section>`;
+  }
   const act=ACCTS.filter(a=>!a.off&&!isDeviceAcct(a));
   const list=act.filter(a=>(sTeam==='전체'||a.t===sTeam)&&(!sQ||(a.n+a.rk+(a.duty||'')+a.t).includes(sQ)));
   const html=(sTeam==='전체'?TEAMS:[sTeam]).map(t=>{const m=list.filter(a=>a.t===t).sort(rankSort);if(!m.length)return'';
@@ -1064,10 +1135,11 @@ function staffCards(){
   return html||'<div class="card"><p class="small" style="margin:0">조건에 맞는 직원이 없습니다.</p></div>';
 }
 function staffView(){
-  const act=ACCTS.filter(a=>!a.off&&!isDeviceAcct(a)),c=t=>act.filter(a=>a.t===t).length;
-  return `<div class="page-h"><div><h1>직원 명단</h1><p>전체 ${act.length}명을 팀별로 봅니다. <b>이름을 클릭하면 상세 정보</b>를 볼 수 있으며, 민감정보는 사유를 기록한 뒤 열람합니다.</p></div>
+  if(sTeam==='_resigned'&&!isHr())sTeam='전체';
+  const act=ACCTS.filter(a=>!a.off&&!isDeviceAcct(a)),resCnt=ACCTS.filter(a=>a.off&&!isDeviceAcct(a)).length,c=t=>act.filter(a=>a.t===t).length;
+  return `<div class="page-h"><div><h1>직원 명단</h1><p>재직 직원 ${act.length}명을 팀별로 봅니다. <b>이름을 클릭하면 상세 정보</b>를 볼 수 있으며, 민감정보는 사유를 기록한 뒤 열람합니다.</p></div>
   ${isHr()?`<div class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm pri" style="cursor:pointer">엑셀(.xlsx) 올리기<input type="file" id="siup" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn sm" id="sidl">엑셀(.xlsx) 받기</button><button class="btn sm" id="sial">열람 기록</button>${isAdm()?'<a class="btn sm" href="#acct">계정관리</a>':''}</div>`:''}</div>
-  <div class="tabs" id="stt">${['전체',...TEAMS].map(t=>`<button class="tab" data-t="${t}" aria-selected="${t===sTeam}">${t} ${t==='전체'?act.length:c(t)}</button>`).join('')}</div>
+  <div class="tabs" id="stt">${['전체',...TEAMS].map(t=>`<button class="tab" data-t="${t}" aria-selected="${t===sTeam}">${t} ${t==='전체'?act.length:c(t)}</button>`).join('')}${isHr()?`<button class="tab" data-t="_resigned" aria-selected="${sTeam==='_resigned'}">퇴사자 ${resCnt}</button>`:''}</div>
   <div class="row" style="margin-bottom:12px"><label class="f" style="flex:1 1 220px">이름·직급·직책 검색<input class="in" id="sq" value="${esc(sQ)}" placeholder="예: 팀장, 사무국장, 이름"></label></div>
   <div id="sres">${staffCards()}</div>`;
 }
@@ -6969,8 +7041,8 @@ function acctBindS(){
     toast(hooked?'서버와 구글 시트에 저장했습니다':'서버에 저장했습니다');
     await re();
   });
-  document.querySelectorAll('#atb .of').forEach(b=>b.onclick=async()=>{const j=await srv('admin_save',{account:{id:b.dataset.id,off:1}});if(!j.ok){toast(j.error||'중지하지 못했습니다');return}acctEditId=null;await re()});
-  document.querySelectorAll('#atb .on').forEach(b=>b.onclick=async()=>{const j=await srv('admin_save',{account:{id:b.dataset.id,off:0}});if(!j.ok){toast(j.error||'처리하지 못했습니다');return}acctEditId=null;await re()});
+  document.querySelectorAll('#atb .of').forEach(b=>b.onclick=async()=>{const a=ACCTS.find(x=>x.id===b.dataset.id);const j=await srv('admin_save',{account:{id:b.dataset.id,off:1}});if(!j.ok){toast(j.error||'중지하지 못했습니다');return}if(a&&SINFO&&(SINFO[a.n]||SINFO[a.id])){const sk=SINFO[a.n]?a.n:a.id;delete SINFO[sk].offOv;saveSInfo()}acctEditId=null;await re()});
+  document.querySelectorAll('#atb .on').forEach(b=>b.onclick=async()=>{const a=ACCTS.find(x=>x.id===b.dataset.id);const j=await srv('admin_save',{account:{id:b.dataset.id,off:0}});if(!j.ok){toast(j.error||'처리하지 못했습니다');return}if(a&&SINFO&&(SINFO[a.n]||SINFO[a.id])){const sk=SINFO[a.n]?a.n:a.id;delete SINFO[sk].offOv;saveSInfo()}acctEditId=null;await re()});
   document.querySelectorAll('#atb .pr').forEach(b=>b.onclick=async()=>{const a=ACCTS.find(x=>x.id===b.dataset.id);if(!confirm(a.n+'님의 임시 비밀번호를 새로 발급합니다. 기존 비밀번호는 쓸 수 없게 됩니다. 계속할까요?'))return;
     const j=await srv('admin_issue_tmp',{ids:[a.id]});if(!j.ok){toast(j.error||'발급하지 못했습니다');return}await srvRoster();route();tmpModal(j.list,a.n+' 임시 비밀번호')});
   const pmt=$('#pmt');if(pmt)pmt.onchange=e=>{pmTeam=e.target.value;const y=window.scrollY;route();window.scrollTo(0,y)};
@@ -8855,7 +8927,7 @@ function lvadjBind(){
   if(xlsxBtn)xlsxBtn.onclick=()=>{
     if(!window.XLSX){toast('엑셀 도구를 불러오는 중입니다. 잠시 후 다시 눌러주세요');return}
     const Y=lvAdjY;
-    const hdr=['적용연도','소속','직급','이름','입사연도','법정기본(자동)','기본수동지정(선택)','전년도근무시간(h)','적용연도근무시간(h)','환산반올림','근무시간환산후(자동)','추가부여(+)','전년선사용(-)','병가휴직일수(참고)','병가휴직차감(-)','기타조정(+/-)','최종발생연차(자동)','메모'];
+    const hdr=['적용연도','소속','직급','이름','입사연도','법정기본(자동)','기본수동지정(선택)','전년도근무시간(h)','적용연도근무시간(h)','환산반올림','근무시간환산후(자동)','추가부여(+)','전년선사용(-)','무급병가·휴직일수','병가·휴직차감(자동)','기타조정(+/-)','최종발생연차(자동)','메모'];
     const rows=[hdr];
     const sorted=STAFF.slice().sort((a,b)=>(TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t))||(RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk))||a.n.localeCompare(b.n,'ko'));
     sorted.forEach((s,idx)=>{
@@ -8875,7 +8947,7 @@ function lvadjBind(){
         lc.extra||'',
         lc.preUsed||'',
         lc.sickDays||'',
-        lc.sickDed||'',
+        lc.sickDed?lc.sickDed:{t:'n',f:`IF(OR(N${r}="",N${r}<=0),0,ROUND(K${r}*N${r}/250*2,0)/2)`,v:lc.sickDays?Math.round((lc.afterHour*lc.sickDays/250)*2)/2:0},
         lc.other||'',
         {t:'n',f:fTot,v:lc.total},
         lc.memo||''
@@ -8933,7 +9005,7 @@ function lvadjBind(){
     if(hi<0){toast('파일에서 "이름" 열을 찾을 수 없습니다. 내려받은 양식을 사용해 주세요');return}
     const hdrs=rows[hi].map(h=>String(h||'').replace(/\s+/g,'').trim());
     const col=(...names)=>{for(const nm of names){const i=hdrs.findIndex(h=>h===nm||h.includes(nm));if(i>=0)return i}return -1};
-    const cName=col('이름'),cTeam=col('소속','팀'),cYr=col('적용연도'),cBase=col('기본수동지정','기본지정','수동기본'),cPH=col('전년도근무시간'),cCH=col('적용연도근무시간','올해근무시간'),cRd=col('환산반올림','반올림'),cEx=col('추가부여','추가연차'),cPU=col('전년선사용','당겨사용','선사용'),cSD=col('병가휴직일수','병가일수'),cSK=col('병가휴직차감','병가차감'),cOt=col('기타조정'),cMemo=col('메모','사유');
+    const cName=col('이름'),cTeam=col('소속','팀'),cYr=col('적용연도'),cBase=col('기본수동지정','기본지정','수동기본'),cPH=col('전년도근무시간'),cCH=col('적용연도근무시간','올해근무시간'),cRd=col('환산반올림','반올림'),cEx=col('추가부여','추가연차'),cPU=col('전년선사용','당겨사용','선사용'),cSD=col('무급병가·휴직일수','병가휴직일수','병가·휴직일수','병가일수'),cSK=col('병가·휴직차감','병가휴직차감','병가차감'),cOt=col('기타조정'),cMemo=col('메모','사유');
     const parseNum=v=>{const s=String(v??'').replace(/[,\s일시간hH]/g,'');if(s===''||s==='-')return null;const n=parseFloat(s);return isFinite(n)?n:null};
     const parseRound=v=>{const s=String(v??'').trim();if(!s)return 'half';if(s==='ceil05'||s.includes('올림'))return 'ceil05';if(s==='floor05'||s.includes('버림'))return 'floor05';if(s==='dec1'||s.includes('소수')||s.includes('0.1'))return 'dec1';return 'half'};
     const updates=[],missing=[];
@@ -9102,11 +9174,12 @@ function openLvAdjModal(empId,Y){
     }
     const si=m.querySelector('#lm_sinfo');
     if(d.sickDays>0){
-      const rawProp=lc.afterHour*d.sickDays/365;
+      const rawProp=lc.afterHour*d.sickDays/250;
       const r05=Math.round(rawProp*2)/2;
-      si.textContent=`참고: ${lc.afterHour}일 × (${d.sickDays}일 ÷ 365일) = ${rawProp.toFixed(2)}일 (0.5일 반올림 시 ${r05}일). 출근율 80% 미만·유급/무급 규정에 따라 실제 차감 일수를 확정해 주세요.`;
+      const attPct=Math.max(0,Math.round((250-d.sickDays)/250*1000)/10);
+      si.textContent=`참고(소정근로일 250일 기준, 출근율 약 ${attPct}%): ${lc.afterHour}일 × (${d.sickDays}일 ÷ 250일) = ${rawProp.toFixed(2)}일 (0.5일 반올림 시 ${r05}일). 유급병가·출근인정 병가·산재는 차감 0일이며, 장기 무급병가·휴직이나 출근율 80% 미만일 때만 반영하세요.`;
     }else{
-      si.textContent='무급병가·휴직 등으로 출근율 비례 차감이 필요할 때 사용합니다.';
+      si.textContent='유급병가·단기 출근인정 병가·산재는 비워 두세요(차감 0일). 장기 무급병가·휴직 비례 차감 또는 출근율 80% 미만 시에만 입력합니다.';
     }
   };
 
@@ -9120,7 +9193,7 @@ function openLvAdjModal(empId,Y){
   if(spb)spb.onclick=()=>{
     const d=readDraft(),lc=lvCalcFromRec(a,yr,d);
     if(!d.sickDays){toast('먼저 병가·휴직 일수를 입력해 주세요');return}
-    const r05=Math.round((lc.afterHour*d.sickDays/365)*2)/2;
+    const r05=Math.round((lc.afterHour*d.sickDays/250)*2)/2;
     m.querySelector('#lm_sk').value=r05;refresh();
   };
   m.querySelector('#lm_x').onclick=()=>m.close();
