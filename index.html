@@ -520,8 +520,8 @@ const DEF_ACCTS=[
  ['장이든',2024,'기증전략팀','팀장','geun','',0],['임소율',2025,'기증전략팀','담당','jong','',0],['류서아',2023,'물류팀','대리','geun','',0],['문지안',2026,'물류팀','직원','jang','',0]
 ].map((a,i)=>({id:'a'+String(i+1).padStart(2,'0'),n:a[0],y:a[1],t:a[2],rk:a[3],cat:a[4],duty:a[5],adm:a[6],off:0,pin:'',uid:'gw'+String(i+1).padStart(2,'0'),tmp:''}));
 let ACCTS=_asArr(store.get('accts',null),DEF_ACCTS), ALOG=_asArr(store.get('alog',[]),[]), STAFF=[], SALES=[];
-function isDeviceAcct(a){if(!a||a.adm)return false;if(String(a.duty||'').trim()==='태블릿')return true;if(/태블릿|키오스크/.test(String(a.n||'')))return true;return Array.isArray(FG&&FG.kioskOnly)&&FG.kioskOnly.includes(a.id)}
-function rebuildStaff(){ACCTS.forEach(a=>{if(!a)return;if(typeof SINFO==='object'&&SINFO){const si=SINFO[a.id]||SINFO[a.n];if(si&&si.teamOv)a.t=si.teamOv}if(a.t)a.t=normTeam(a.t)});STAFF=ACCTS.filter(a=>a&&!a.off&&!isDeviceAcct(a));SALES=STAFF.filter(s=>isSalesTeam(s.t)).map(s=>s.n)}
+function isDeviceAcct(a){if(!a||a.adm)return false;if(String(a.duty||'').trim()==='태블릿')return true;if(/태블릿|키오스크/.test(String(a.n||'')))return true;try{return Array.isArray(FG&&FG.kioskOnly)&&FG.kioskOnly.includes(a.id)}catch(e){return false}}
+function rebuildStaff(){let siMap=null;try{if(SINFO&&typeof SINFO==='object')siMap=SINFO}catch(e){}ACCTS.forEach(a=>{if(!a)return;if(siMap){const si=siMap[a.id]||siMap[a.n];if(si&&si.teamOv)a.t=si.teamOv}if(a.t)a.t=normTeam(a.t)});STAFF=ACCTS.filter(a=>a&&!a.off&&!isDeviceAcct(a));SALES=STAFF.filter(s=>isSalesTeam(s.t)).map(s=>s.n)}
 rebuildStaff();
 const saveAccts=()=>{store.set('accts',ACCTS);rebuildStaff()};
 function genTmp(){const u=new Uint32Array(1);try{crypto.getRandomValues(u)}catch(e){u[0]=Math.floor(Math.random()*4e9)}return String(100000+u[0]%900000)}
@@ -766,7 +766,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v43';
+const APP_VER='v44';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -782,7 +782,7 @@ function renderLogin(){
 
 /* ---------- 직원 명단 & 상세·민감정보 ---------- */
 let sTeam='전체', sQ='';
-let SINFO=_asObj(store.get('sinfo',{}),{}), SAUDIT=_asArr(store.get('saudit',[]),[]);
+let SINFO=_asObj(store.get('sinfo',{}),{}), SAUDIT=_asArr(store.get('saudit',[]),[]);rebuildStaff();
 const saveSInfo=()=>store.set('sinfo',SINFO);
 const saveSAudit=()=>store.set('saudit',SAUDIT);
 const sinfoOf=a=>(SINFO&&(SINFO[a.id]||SINFO[a.n]))||null;
