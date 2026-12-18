@@ -766,7 +766,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v48';
+const APP_VER='v49';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -8918,7 +8918,7 @@ function psView(){if(!PC.loaded&&!PC.loading&&!PC.err)setTimeout(()=>pcLoad(),0)
 function psBind(){}
 V.parcel=[pcView,pcBind];V.pscan=[psView,psBind];
 try{I.box='<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'}catch(e){}
-try{const _ni48=navItems;navItems=function(){const it=_ni48.apply(this,arguments);if(ME&&!isParcelDev(ME)&&!it.some(x=>x[0]==='parcel')){const i=it.findIndex(x=>x[0]==='docs');it.splice(i>=0?i+1:it.length,0,['parcel','#parcel','택배 기증','box'])}return it}}catch(e){}
+try{const _ni48=navItems;navItems=function(){const it=_ni48.apply(this,arguments);if(ME&&!isParcelDev(ME)&&!it.some(x=>x[0]==='parcel')){const i=it.findIndex(x=>x[0]==='roadbook');it.splice(i>=0?i:it.length,0,['parcel','#parcel','택배 기증','box'])}return it}}catch(e){}
 try{const _rn48=renderNav;renderNav=function(r){_rn48.apply(this,arguments);if(ME&&isParcelDev(ME)){const sd=$('#side');if(!sd)return;sd.querySelectorAll('a.nav').forEach(a=>a.remove());const b=sd.querySelector('.me');const a=document.createElement('a');a.className='nav';a.href='#pscan';a.setAttribute('aria-current','page');a.innerHTML=`<svg viewBox="0 0 24 24">${I.box}</svg>택배 수령`;if(b)sd.insertBefore(a,b);else sd.appendChild(a)}}}catch(e){}
 try{const _rt48=route;route=function(){if(ME&&isParcelDev(ME)&&(location.hash||'').slice(1)!=='pscan'){history.replaceState(null,'','#pscan')}return _rt48.apply(this,arguments)}}catch(e){}
 
