@@ -766,7 +766,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v44';
+const APP_VER='v46';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -871,6 +871,7 @@ function staffDetailModal(id){
         SINFO=Object.assign({},SINFO||{},{[a.n]:upd});saveSInfo();
         if(teamChanged){
           a.t=newTeam;
+          if(typeof syncSalesBranch==='function')syncSalesBranch(a.id,newTeam);
           if(typeof saveAccts==='function')saveAccts(); else rebuildStaff();
           try{
             const payload={id:a.id,t:newTeam,rk:a.rk,cat:a.cat,duty:a.duty||'',adm:a.adm?1:0};
@@ -3269,7 +3270,8 @@ let schEdit=false,schDraft=null,schInit='',schBr='송파',schTeam='영업팀',_s
 const BRS=['송파','오금'];
 const DEFBR={a05:'송파',a06:'송파',a07:'송파',a08:'오금',a09:'오금',a10:'송파',a11:'송파',a12:'오금'};
 const canSched=()=>!!ME&&canSee('salesedit');
-const brFor=(id,W)=>{if(W&&W.br&&W.br[id])return W.br[id];if(SCH.br[id])return SCH.br[id];const a=STAFF.find(x=>x.id===id);if(a&&String(a.t||'').includes('오금'))return '오금';if(a&&String(a.t||'').includes('송파'))return '송파';return DEFBR[id]||'송파'};
+function syncSalesBranch(id,team){const t=normTeam(team||''),br=t.includes('오금')?'오금':t.includes('송파')?'송파':'';if(!br||!SCH)return;SCH.br=SCH.br||{};SCH.br[id]=br;const curMon=typeof monOf==='function'?monOf(TODAY_S):TODAY_S;if(SCH.wk&&typeof SCH.wk==='object'){Object.keys(SCH.wk).forEach(w=>{if(w>=curMon&&SCH.wk[w]&&SCH.wk[w].br)SCH.wk[w].br[id]=br})}if(typeof saveSch==='function')saveSch()}
+const brFor=(id,W)=>{const a=STAFF.find(x=>x.id===id);const teamBr=a&&String(a.t||'').includes('오금')?'오금':(a&&String(a.t||'').includes('송파')?'송파':'');const isPast=!!(W&&typeof wk==='string'&&typeof monOf==='function'&&wk<monOf(TODAY_S));if(isPast&&W.br&&W.br[id])return W.br[id];if(teamBr)return teamBr;if(W&&W.br&&W.br[id])return W.br[id];if(SCH.br[id])return SCH.br[id];return DEFBR[id]||'송파'};
 const salesRoster=()=>STAFF.filter(s=>isSalesTeam(s.t)&&!isKioskOnly(s));
 const SGRP=['종사자','비장애직원','장애직원'],SRK=['팀장','과장','대리','매니저','담당','선임','직원'];
 const schGrp=a=>a.rk==='팀장'?'종사자':a.cat==='jang'?'장애직원':a.rk==='담당'?(a.cat==='jong'?'종사자':'비장애직원'):['선임','직원'].includes(a.rk)?'장애직원':'비장애직원';
@@ -6961,6 +6963,7 @@ function acctBindS(){
     const j=await srv('admin_save',{account:payload});
     if(!j.ok){b.disabled=false;toast(j.error||'계정 기본정보는 전체 관리자 권한이 필요합니다 (직원정보·자원봉사 권한은 저장됨)');acctEditId=null;route();return}
     if(SINFO&&(SINFO[a.n]||SINFO[a.id])){const sk=SINFO[a.n]?a.n:a.id;if(SINFO[sk].teamOv){delete SINFO[sk].teamOv;saveSInfo()}}
+    if(typeof syncSalesBranch==='function')syncSalesBranch(a.id,payload.t);
     const hooked=await acctPushSheetHook(Object.assign({n:a.n,y:a.y},payload));
     acctEditId=null;
     toast(hooked?'서버와 구글 시트에 저장했습니다':'서버에 저장했습니다');
@@ -8852,17 +8855,53 @@ function lvadjBind(){
   if(xlsxBtn)xlsxBtn.onclick=()=>{
     if(!window.XLSX){toast('엑셀 도구를 불러오는 중입니다. 잠시 후 다시 눌러주세요');return}
     const Y=lvAdjY;
-    const hdr=['적용연도','소속','직급','이름','입사연도','법정기본','기본수동지정','전년도근무시간(h)','적용연도근무시간(h)','환산반올림','근무시간환산후','추가부여(+)','전년선사용(-)','병가휴직일수(참고)','병가휴직차감(-)','기타조정(+/-)','최종발생연차','산정근거','메모'];
+    const hdr=['적용연도','소속','직급','이름','입사연도','법정기본(자동)','기본수동지정(선택)','전년도근무시간(h)','적용연도근무시간(h)','환산반올림','근무시간환산후(자동)','추가부여(+)','전년선사용(-)','병가휴직일수(참고)','병가휴직차감(-)','기타조정(+/-)','최종발생연차(자동)','메모'];
     const rows=[hdr];
-    STAFF.slice().sort((a,b)=>(TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t))||(RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk))||a.n.localeCompare(b.n,'ko')).forEach(s=>{
-      const lc=lvCalc(s,Y);
-      rows.push([Y,s.t,s.rk,s.n,s.y,lc.legalBase,lc.hasBaseOv?lc.base:'',lc.prevH||'',lc.curH||'',lc.hourChanged?(LV_ROUND_LABEL[lc.round]||lc.round):'',lc.afterHour,lc.extra||0,lc.preUsed||0,lc.sickDays||0,lc.sickDed||0,lc.other||0,lc.total,lc.summary,lc.memo]);
+    const sorted=STAFF.slice().sort((a,b)=>(TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t))||(RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk))||a.n.localeCompare(b.n,'ko'));
+    sorted.forEach((s,idx)=>{
+      const r=idx+2,lc=lvCalc(s,Y);
+      const baseExpr=`IF(G${r}="",F${r},G${r})`;
+      const fLegal=`IF(A${r}-E${r}<=0,11,MIN(25,15+INT((A${r}-E${r}-1)/2)+1))`;
+      const fHour=`IF(AND(ISNUMBER(H${r}),ISNUMBER(I${r}),H${r}>0,I${r}>0,H${r}<>I${r}),IF(ISNUMBER(SEARCH("올림",J${r})),CEILING(${baseExpr}*H${r}/I${r},0.5),IF(ISNUMBER(SEARCH("버림",J${r})),FLOOR(${baseExpr}*H${r}/I${r},0.5),IF(ISNUMBER(SEARCH("소수",J${r})),ROUND(${baseExpr}*H${r}/I${r},1),ROUND(${baseExpr}*H${r}/I${r}*2,0)/2))),${baseExpr})`;
+      const fTot=`MAX(0,ROUND(K${r}+IF(L${r}="",0,L${r})-IF(M${r}="",0,M${r})-IF(O${r}="",0,O${r})+IF(P${r}="",0,P${r}),1))`;
+      rows.push([
+        Y,s.t,s.rk,s.n,+s.y||Y,
+        {t:'n',f:fLegal,v:lc.legalBase},
+        lc.hasBaseOv?lc.base:'',
+        lc.prevH||'',
+        lc.curH||'',
+        lc.hourChanged?(LV_ROUND_LABEL[lc.round]||lc.round):'',
+        {t:'n',f:fHour,v:lc.afterHour},
+        lc.extra||'',
+        lc.preUsed||'',
+        lc.sickDays||'',
+        lc.sickDed||'',
+        lc.other||'',
+        {t:'n',f:fTot,v:lc.total},
+        lc.memo||''
+      ]);
     });
+    if(sorted.length){
+      const lastR=sorted.length+1;
+      rows.push([
+        '','','','합계','',
+        {t:'n',f:`SUM(F2:F${lastR})`,v:lvFix(sorted.reduce((a,s)=>a+lvCalc(s,Y).legalBase,0))},
+        '','','','',
+        {t:'n',f:`SUM(K2:K${lastR})`,v:lvFix(sorted.reduce((a,s)=>a+lvCalc(s,Y).afterHour,0))},
+        {t:'n',f:`SUM(L2:L${lastR})`,v:lvFix(sorted.reduce((a,s)=>a+(lvCalc(s,Y).extra||0),0))},
+        {t:'n',f:`SUM(M2:M${lastR})`,v:lvFix(sorted.reduce((a,s)=>a+(lvCalc(s,Y).preUsed||0),0))},
+        '',
+        {t:'n',f:`SUM(O2:O${lastR})`,v:lvFix(sorted.reduce((a,s)=>a+(lvCalc(s,Y).sickDed||0),0))},
+        {t:'n',f:`SUM(P2:P${lastR})`,v:lvFix(sorted.reduce((a,s)=>a+(lvCalc(s,Y).other||0),0))},
+        {t:'n',f:`SUM(Q2:Q${lastR})`,v:lvFix(sorted.reduce((a,s)=>a+lvCalc(s,Y).total,0))},
+        '※ (자동) 열은 수식이 들어있으니 변수 열만 입력 후 업로드하세요'
+      ]);
+    }
     const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols']=[{wch:9},{wch:14},{wch:10},{wch:10},{wch:9},{wch:9},{wch:12},{wch:15},{wch:15},{wch:18},{wch:12},{wch:11},{wch:12},{wch:14},{wch:12},{wch:11},{wch:12},{wch:34},{wch:28}];
+    ws['!cols']=[{wch:9},{wch:14},{wch:10},{wch:10},{wch:9},{wch:13},{wch:16},{wch:15},{wch:15},{wch:20},{wch:16},{wch:11},{wch:12},{wch:15},{wch:13},{wch:12},{wch:16},{wch:34}];
     XLSX.utils.book_append_sheet(wb,ws,Y+'년_연차산정');
     XLSX.writeFile(wb,`굿윌_연차산정표_${Y}년_${TODAY_S}.xlsx`);
-    toast(Y+'년 연차 산정표 엑셀 파일을 다운로드했습니다');
+    toast(Y+'년 연차 산정표(자동 수식 포함) 엑셀을 다운로드했습니다');
   };
 
   const upInp=$('#lva_up');
@@ -8901,7 +8940,7 @@ function lvadjBind(){
     let adjCnt=0,resetCnt=0;
     for(let i=hi+1;i<rows.length;i++){
       const r=rows[i]||[],nm=String(r[cName]??'').trim();
-      if(!nm)continue;
+      if(!nm||nm==='합계')continue;
       const tm=cTeam>=0?normTeam(String(r[cTeam]??'').trim()):'';
       let emp=STAFF.find(s=>s.n===nm&&(!tm||s.t===tm))||STAFF.find(s=>s.n===nm);
       if(!emp){missing.push(nm);continue}
