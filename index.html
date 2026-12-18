@@ -765,7 +765,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v39';
+const APP_VER='v40';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -4796,47 +4796,43 @@ function otAllPages(team,ym,days){const B=otB(team,ym);return (days||otDays(team
 /* ===== v36 문서 첨부파일 · 구글 드라이브 자동 업로드 · 첨부 포함 인쇄 ===== */
 const DOC_DRIVE_FOLDER_ID='15zdbGlMYF-8Ys7TXig7QGC_qhsskXGH5';
 const DOC_DRIVE_FOLDER_URL='https://drive.google.com/drive/folders/15zdbGlMYF-8Ys7TXig7QGC_qhsskXGH5?usp=sharing';
-const DOC_DRIVE_GAS_CODE=`// 굿윌 사무실 문서 첨부파일 구글 드라이브 자동 업로드 웹앱 (Apps Script)
-// 1) https://script.google.com 에서 새 프로젝트 생성 후 아래 코드를 붙여넣기
-// 2) 우측 상단 [배포] → [새 배포] → 유형: [웹 앱]
-//    - 실행 주체: 나(본인 구글 계정)
-//    - 액세스 권한: 모든 사용자
-// 3) 발급된 웹 앱 URL(https://script.google.com/macros/s/.../exec)을
-//    앱의 「구글 시트 연동 → 문서 첨부파일 구글 드라이브 연동」에 붙여넣기
+const DOC_DRIVE_GAS_CODE=`// 굿윌 사무실 · 문서 첨부파일과 계약서류 구글 드라이브 자동 저장 + 계약 갱신 이메일 알람 (Apps Script v2)
+// 1) script.google.com 에서 기존 프로젝트(없으면 새 프로젝트)를 열고, 아래 코드로 전부 바꿔 붙여넣고 저장합니다.
+// 2) 위쪽 함수 목록에서 setup 을 고르고 [실행] → 권한 허용(드라이브, 이메일 보내기, 트리거).
+// 3) 처음이면 [배포] → [새 배포] → 웹 앱 / 실행 주체: 나 / 액세스: 모든 사용자.
+//    이미 배포했다면 [배포] → [배포 관리] → 연필 → 버전: 새 버전 → [배포]. 주소는 그대로입니다.
+// 4) 웹 앱 주소를 앱의 「계정관리 → 구글 시트 연동 → 드라이브 업로드 웹훅 연결」에 붙여넣습니다.
 
 const FOLDER_ID = '15zdbGlMYF-8Ys7TXig7QGC_qhsskXGH5';
+const VERSION = 2;
 
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
+    if (req.action === 'ping') return _json({ ok: true, v: VERSION });
     if (req.action === 'get' && req.fileId) {
       const f = DriveApp.getFileById(req.fileId);
-      const blob = f.getBlob();
-      return _json({
-        ok: true,
-        name: f.getName(),
-        mime: blob.getContentType(),
-        base64: Utilities.base64Encode(blob.getBytes())
-      });
+      if (!_inRoot(f)) return _json({ ok: false, error: '첨부문서 폴더 안의 파일만 열 수 있습니다' });
+      const b = f.getBlob();
+      return _json({ ok: true, name: f.getName(), mime: b.getContentType(), base64: Utilities.base64Encode(b.getBytes()) });
     }
-    const folder = DriveApp.getFolderById(req.folderId || FOLDER_ID);
+    if (req.action === 'alarms') return _json(_saveAlarms(req.items || []));
+    let folder = DriveApp.getFolderById(FOLDER_ID);
+    if (Array.isArray(req.path)) req.path.slice(0, 5).forEach(function (p) { folder = _sub(folder, p); });
     const bytes = Utilities.base64Decode(req.base64 || '');
-    const prefix = req.docNo ? (String(req.docNo).replace(/[\\/:*?"<>|]/g, '_') + '_') : '';
-    const fileName = prefix + (req.name || ('첨부파일_' + Date.now()));
+    if (!bytes.length) return _json({ ok: false, error: '빈 파일입니다' });
+    const prefix = req.docNo ? (_safe(req.docNo) + '_') : '';
+    const fileName = prefix + _safe(req.name || ('첨부파일_' + Date.now()));
     const blob = Utilities.newBlob(bytes, req.mime || 'application/octet-stream', fileName);
     const file = folder.createFile(blob);
     try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) {}
     const id = file.getId();
     return _json({
-      ok: true,
-      fileId: id,
-      name: req.name || fileName,
-      savedName: fileName,
-      mime: blob.getContentType(),
-      size: bytes.length,
+      ok: true, fileId: id, name: req.name || fileName, savedName: fileName, mime: blob.getContentType(), size: bytes.length,
       viewUrl: 'https://drive.google.com/file/d/' + id + '/view',
       downloadUrl: 'https://drive.google.com/uc?export=download&id=' + id,
-      thumbUrl: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600'
+      thumbUrl: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600',
+      folderId: folder.getId(), folderUrl: folder.getUrl()
     });
   } catch (err) {
     return _json({ ok: false, error: String(err) });
@@ -4844,7 +4840,90 @@ function doPost(e) {
 }
 
 function doGet() {
-  return _json({ ok: true, service: 'goodwill-doc-drive-upload', folderId: FOLDER_ID });
+  return _json({ ok: true, service: 'goodwill-doc-drive-upload', v: VERSION });
+}
+
+// 처음 한 번 실행: 권한 허용 + 매일 아침 8시 계약 알람 트리거
+function setup() {
+  DriveApp.getFolderById(FOLDER_ID).getName();
+  MailApp.getRemainingDailyQuota();
+  _ensureTrigger();
+}
+
+function _safe(s) {
+  let t = String(s || '');
+  ('/:*?"<>|' + String.fromCharCode(92)).split('').forEach(function (ch) { t = t.split(ch).join('_'); });
+  return t.slice(0, 120);
+}
+
+function _sub(parent, name) {
+  const n = _safe(name).slice(0, 80) || '기타';
+  const it = parent.getFoldersByName(n);
+  return it.hasNext() ? it.next() : parent.createFolder(n);
+}
+
+function _inRoot(file) {
+  const queue = [];
+  const seen = {};
+  const ps = file.getParents();
+  while (ps.hasNext()) queue.push(ps.next());
+  let steps = 0;
+  while (queue.length && steps < 40) {
+    const f = queue.shift(); steps++;
+    const id = f.getId();
+    if (id === FOLDER_ID) return true;
+    if (seen[id]) continue;
+    seen[id] = 1;
+    const pp = f.getParents();
+    while (pp.hasNext()) queue.push(pp.next());
+  }
+  return false;
+}
+
+function _validEmails(s) {
+  const list = String(s || '').split(',').map(function (x) { return x.trim(); }).filter(String);
+  if (!list.length || list.length > 10) return '';
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    if (a.indexOf('@') < 1 || a.indexOf(' ') >= 0 || a.lastIndexOf('.') < a.indexOf('@')) return '';
+  }
+  return list.join(',');
+}
+
+function _saveAlarms(items) {
+  const clean = [];
+  (Array.isArray(items) ? items : []).slice(0, 300).forEach(function (a) {
+    if (!a || !a.id || String(a.date || '').length !== 10 || String(a.date).charAt(4) !== '-') return;
+    const to = _validEmails(a.to);
+    if (!to) return;
+    clean.push({ id: String(a.id).slice(0, 40), date: String(a.date), to: to,
+      subject: String(a.subject || '계약 갱신 준비 알림').slice(0, 200), body: String(a.body || '').slice(0, 4000) });
+  });
+  PropertiesService.getScriptProperties().setProperty('ALARMS', JSON.stringify(clean));
+  _ensureTrigger();
+  return { ok: true, count: clean.length };
+}
+
+function _ensureTrigger() {
+  const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'sendContractAlarms'; });
+  if (!has) ScriptApp.newTrigger('sendContractAlarms').timeBased().everyDays(1).atHour(8).inTimezone('Asia/Seoul').create();
+}
+
+// 매일 아침: 재계약 준비일이 된(지난 14일 이내) 계약을 한 번씩만 메일로 알림
+function sendContractAlarms() {
+  const props = PropertiesService.getScriptProperties();
+  const list = JSON.parse(props.getProperty('ALARMS') || '[]');
+  const sent = JSON.parse(props.getProperty('ALARM_SENT') || '{}');
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const from = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), 'Asia/Seoul', 'yyyy-MM-dd');
+  list.forEach(function (a) {
+    const key = a.id + '|' + a.date;
+    if (a.date <= today && a.date >= from && !sent[key]) {
+      MailApp.sendEmail({ to: a.to, subject: a.subject, body: a.body, name: '내손안의 굿윌 사무실' });
+      sent[key] = today;
+    }
+  });
+  props.setProperty('ALARM_SENT', JSON.stringify(sent));
 }
 
 function _json(obj) {
@@ -4884,10 +4963,11 @@ function openDriveGasModal(){
     <h2 style="margin-top:0">문서 첨부파일 구글 드라이브 연동 설정 (1회 설치)</h2>
     <p class="small">아래 코드를 복사해 구글 Apps Script에 한 번만 배포해 두면, 내부기안·발송공문·업무연락서에서 올린 모든 첨부파일(HWP·PDF·이미지·엑셀 등)이 지정된 구글 드라이브 폴더에 자동 저장됩니다.</p>
     <ol class="small" style="padding-left:18px;line-height:1.7;margin:8px 0">
-      <li><a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">script.google.com ↗</a> 에 구글 드라이브 폴더 소유 계정으로 접속해 <b>새 프로젝트</b>를 만듭니다.</li>
-      <li>아래 코드를 전체 복사해 붙여넣고 저장(Ctrl+S)합니다.</li>
-      <li>우측 상단 <b>배포 → 새 배포 → 웹 앱</b> 선택 후, <b>실행 주체: 나</b> / <b>액세스 권한: 모든 사용자</b>로 배포합니다.</li>
-      <li>발급된 <b>웹 앱 URL</b>을 복사해 「구글 시트 연동 → 드라이브 업로드 웹훅 연결」에 붙여넣으면 완료됩니다.</li>
+      <li><a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">script.google.com ↗</a>에 드라이브 폴더 소유 계정(기관 계정)으로 들어가, 예전에 만든 프로젝트가 있으면 열고 없으면 <b>새 프로젝트</b>를 만듭니다.</li>
+      <li>아래 코드로 <b>전부 바꿔</b> 붙여넣고 저장(Ctrl+S)합니다.</li>
+      <li>위쪽 함수 목록에서 <b>setup</b>을 고르고 <b>실행</b> → 권한을 허용합니다(드라이브 저장, 계약 알람 메일, 매일 아침 8시 알람).</li>
+      <li>처음이면 <b>배포 → 새 배포 → 웹 앱</b>(실행 주체: 나 / 액세스: 모든 사용자). 이미 배포했다면 <b>배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포</b>(주소는 그대로).</li>
+      <li>웹 앱 주소를 「구글 시트 연동 → 드라이브 업로드 웹훅 연결」에 붙여넣습니다. 계약서류는 「첨부문서/계약서류/연도/번호 사업명」 폴더에 저장됩니다.</li>
     </ol>
     <textarea class="in" id="gas_code" readonly style="height:240px;font-family:monospace;font-size:12px;line-height:1.45">${esc(DOC_DRIVE_GAS_CODE)}</textarea>
     <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">
@@ -7756,6 +7836,387 @@ async function rbMirror(list){
 }
 rbMirrorBase(typeof OTE!=='undefined'?OTE:[]);
 {const _ss=store.set;store.set=function(k,v){_ss.call(store,k,v);if(k==='ote')rbMirror(_asArr(v,[])).catch(()=>{})}}
+
+/* ===== v40 계약 관리: 계약대장 · 내부기안 '계약' 양식 · 계약 첨부서류 자동 작성 · 드라이브 보관 · 이메일 알람 ===== */
+const CT_ORG='굿윌스토어 밀알송파점';
+const CT_DOCS=[
+ ['contract','계약서','물품제조·구매(용역) 등 표준계약서',true],
+ ['reason','수의계약사유서','수의계약사유서',true],
+ ['integrity','청렴이행','청렴계약이행서약서',true],
+ ['pledge','수의계약각서','수의계약 각서 (별표1 배제사유 포함)',true],
+ ['deposit','계약보증금지급각서','계약보증금지급각서',true],
+ ['quote','수의계약견적서','견적서',true],
+ ['calc','산출기초조사서','산출기초조사서',true],
+ ['defect','계약및하자보증이행각서','하자보수 이행 및 보증금 지급각서',true],
+ ['claim','대금청구서','대금지급청구서',true],
+ ['stamp','수입인지','수입인지 (스캔본만)',false]];
+const CT_DOC_DEF={contract:1,reason:1,integrity:1,pledge:1,deposit:1,quote:1,calc:0,defect:0,claim:1};
+let CT=_asArr(store.get('contracts',[]),[]);
+try{if(Array.isArray(KVK)&&!KVK.includes('contracts'))KVK.push('contracts');if(typeof KVNAME==='object')KVNAME.contracts='계약대장';if(Array.isArray(KV_ALL_KEYS)&&!KV_ALL_KEYS.includes('contracts'))KV_ALL_KEYS.push('contracts')}catch(e){}
+try{const _hs0=hydrateState;hydrateState=function(){_hs0.apply(this,arguments);try{CT=_asArr(store.get('contracts',[]),[])}catch(e){}}}catch(e){}
+
+/* ---- 숫자·날짜 ---- */
+const ctNum=v=>{const n=+String(v??'').replace(/[^\d.-]/g,'');return isFinite(n)?n:0};
+const ctW=v=>{const n=Math.round(ctNum(v));return n?n.toLocaleString('ko-KR'):'0'};
+function wonKor(v){let n=Math.floor(Math.abs(ctNum(v)));if(!n)return '영';const d='영일이삼사오육칠팔구',u=['천','백','십',''],big=['','만','억','조'];let s='',i=0;
+  while(n>0){const c=n%10000;if(c){const ds=String(c).padStart(4,'0');let t='';for(let k=0;k<4;k++){const x=+ds[k];if(x)t+=d[x]+u[k]}s=t+big[i]+s}n=Math.floor(n/10000);i++}return s}
+const ctDK=s=>{if(!/^\d{4}-\d{2}-\d{2}/.test(s||''))return '        년      월      일';const[y,m,d]=s.split('-');return `${y}년 ${+m}월 ${+d}일`};
+const ctDDot=s=>/^\d{4}-\d{2}-\d{2}/.test(s||'')?s.slice(0,10).replace(/-/g,'. ')+'.':'      .      .      .';
+const ctDShort=s=>/^\d{4}-\d{2}-\d{2}/.test(s||'')?`${+s.slice(0,4)}.${+s.slice(5,7)}.${+s.slice(8,10)}.`:'';
+const ctDays=(a,b)=>{try{return Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/864e5)}catch(e){return NaN}};
+const ctAddDays=(s,n)=>{try{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}catch(e){return ''}};
+const ctCeoDef=()=>{try{const a=(ACCTS||[]).find(x=>x&&x.rk==='원장'&&!x.off);return a?a.n:''}catch(e){return ''}};
+function ctNew(){return {kind:'물품',title:'',cdate:TODAY_S,start:'',end:'',dlv:'',prep:'',est:'',amt:'',unit:'식',qty:'1',fund:'',place:'지정장소',etc:'1. 제품하자 시 동일규격 물품으로 교체해야 함.',note:'',oceo:ctCeoDef(),
+  vname:'',vceo:'',vbiz:'',vaddr:'',vtel:'',vtype:'',
+  reason:'소액계약',basis:'지방자치단체를 당사자로 하는 계약에 관한 법률 시행령 제25조 제1항 제5호 나목. 추정가격이 2천만원 이하인 물품의 제조·구매계약 또는 용역계약',rdate:'',reporter:'',checker:'',
+  depRate:'10',delay:'0.08%',defRate:'2',defPeriod:'1년',bank:'',acct:'',holder:'',claimDate:'',
+  qdate:'',calcMethod:'비교견적 (견적가격 비교)',c1n:'',c1a:'',c2n:'',c2a:'',c3n:'',c3a:'',
+  items:'',inLedger:true,mailOn:false,mailTo:'',docs:Object.assign({},CT_DOC_DEF)}}
+function ctFill(c){c=Object.assign(ctNew(),c||{});c.docs=Object.assign({},CT_DOC_DEF,c.docs||{});
+  c._amt=ctNum(c.amt);c._est=ctNum(c.est);c._dep=Math.round(c._amt*ctNum(c.depRate)/100);c._def=Math.round(c._amt*ctNum(c.defRate)/100);
+  c._dlv=c.dlv||(c.start||c.end?`${ctDDot(c.start)} ~ ${ctDDot(c.end)}`:'');
+  c._prep=c.prep||(c.end?ctAddDays(c.end,-30):'');
+  c._items=ctItems(c);return c}
+function ctItems(c){const L=String(c.items||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\t|\|/).map(x=>x.trim());const q=ctNum(p[3]),pr=ctNum(p[4]);return {n:p[0]||'',s:p[1]||'',u:p[2]||'',q:p[3]||'',p:p[4]||'',a:(q&&pr)?Math.round(q*pr):ctNum(p[5])}});
+  if(L.length)return L;
+  return c.title?[{n:c.title,s:'',u:c.unit||'',q:c.qty||'',p:ctNum(c.qty)?Math.round(ctNum(c.amt)/ctNum(c.qty)):'',a:ctNum(c.amt)}]:[]}
+const ctKindName=c=>c.kind==='공사'?'공사명':c.kind==='용역'?'용역명':'물품명';
+
+/* ---- 서류 양식 (A4 한 장 = .ctpg) ---- */
+(function(){try{const s=document.createElement('style');s.id='ctcss';s.textContent=`
+.ctpg{position:relative;width:794px;height:1123px;box-sizing:border-box;padding:70px 66px 60px;background:#fff;color:#000;font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:15.5px;line-height:1.75;letter-spacing:-.01em;overflow:hidden;text-align:left;box-shadow:0 1px 6px rgba(0,0,0,.22);margin:0 0 14px}
+.ctpg *{box-sizing:border-box}
+.ctpg .ttl{text-align:center;font-size:30px;font-weight:800;letter-spacing:.35em;margin:0 0 26px}
+.ctpg .ttl.sm{font-size:25px;letter-spacing:.08em}
+.ctpg table{width:100%;border-collapse:collapse;margin:0 0 18px}
+.ctpg th,.ctpg td{border:1px solid #333;padding:9px 12px;vertical-align:middle;font-size:15px;line-height:1.55}
+.ctpg th{background:#f3f3f3;font-weight:700;text-align:center;white-space:nowrap}
+.ctpg .box{border:1.5px solid #333;padding:0}
+.ctpg p{margin:0 0 12px}
+.ctpg .ind{text-indent:1em}
+.ctpg .ctr{text-align:center}
+.ctpg .dt{text-align:center;margin:34px 0 30px;letter-spacing:.08em;font-size:16px}
+.ctpg .sgn{margin:0 0 0 auto;width:max-content;line-height:2.1}
+.ctpg .to{font-weight:800;font-size:20px;margin-top:40px}
+.ctpg .lbl{font-size:13px;color:#333;margin:0 0 4px}
+.ctpg .sm13{font-size:13px;line-height:1.6}
+.ctpg .ps{font-size:12.4px;line-height:1.55}
+.ctpg ol,.ctpg ul{margin:4px 0 8px;padding-left:22px}
+.ctpg .num td{text-align:right}
+.ctpg .mk{display:inline-block;min-width:1em}
+.ctpg .blank{color:#b00}
+.ctvbar .btn{white-space:nowrap;flex:0 0 auto}
+.ctpg.cc th,.ctpg.cc td{padding:5px 9px;font-size:13.4px;line-height:1.42}
+.ctpg .nl{padding-left:1.4em;text-indent:0}
+.ctpg .nl div{padding-left:1.3em;text-indent:-1.3em;margin:1px 0}
+.ctpgw{transform-origin:0 0}
+body.ot-printing .ctpg{box-shadow:none;margin:0;page-break-before:always;break-before:page}
+.ctlg td,.ctlg th{white-space:nowrap;font-size:12.5px;padding:6px 8px}
+.ctlg td.wrap{white-space:normal;min-width:160px}
+.ctlg tr.warn td{background:var(--warn-soft)}
+.ctlg .ctname{font-weight:700;color:var(--accent);text-decoration:none;cursor:pointer;background:none;border:0;padding:0;font:inherit;text-align:left}
+.ctdc{display:inline-block;min-width:34px;text-align:center;border-radius:6px;padding:1px 6px;font-size:11.5px;cursor:pointer;border:1px solid var(--line);background:var(--panel)}
+.ctdc.g{background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:700}
+.ctdc.s{background:var(--info-soft);color:var(--info);border-color:transparent;font-weight:700}
+.ctfs{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.ctfs legend{font-weight:700;font-size:13px;padding:0 6px}
+.ctfs .row{gap:8px}
+.ctfs label.f{flex:1 1 150px;min-width:0}
+.ctvw{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px}
+.ctvw nav button{display:flex;justify-content:space-between;width:100%;text-align:left;margin:0 0 4px}
+.ctvw nav button[aria-selected=true]{border-color:var(--accent);background:var(--accent-soft)}
+@media (max-width:760px){.ctvw{grid-template-columns:1fr}}
+`;document.head.appendChild(s)}catch(e){}})();
+const ctBlank=(v,w)=>v?esc(v):`<span class="blank">${w||'(미입력)'}</span>`;
+const ctSign=(rows)=>`<div class="sgn">${rows.map(([k,v])=>`<div><span style="display:inline-block;min-width:150px">${k}</span> : ${v}</div>`).join('')}</div>`;
+function ctPgQuote(c){return `<div class="ctpg"><div class="box"><div class="ttl" style="padding:34px 0 30px;margin:0;border-bottom:1px solid #333">견 &nbsp; 적 &nbsp; 서</div>
+<table style="margin:0;border-left:0;border-right:0"><tr><th style="width:150px;border-left:0">건 &nbsp; 명</th><td colspan="2" style="border-right:0">${ctBlank(c.title)}</td></tr>
+<tr><th style="border-left:0">견적금액</th><td class="ctr"><b>금 ${wonKor(c.amt)}원</b></td><td style="width:200px;border-right:0" class="ctr"><b>₩${ctW(c.amt)}.-</b></td></tr>
+<tr><th style="border-left:0">납품기한</th><td colspan="2" style="border-right:0">${ctDShort(c.start)} ~ ${ctDShort(c.end)}</td></tr></table>
+<div style="padding:30px 34px 34px"><p class="ind">본인은 「지방자치단체를 당사자로 하는 계약에 관한 법률」에 의한 물품 제조 및 구매 계약 입찰 유의서에 따라 응찰하며 이 견적이 귀 기관에 의하여 수락되면 물품구매(제조)계약일반조건, 동 계약 품질관리특수조건, 규격서에 따라 위의 견적금액으로 납품기한내에 물품을 완성(납품)할 것을 확약하며 견적서를 제출합니다.</p>
+<div class="dt">${ctDK(c.qdate||c.cdate)}</div>
+${ctSign([['입 찰 자 &nbsp; 주 &nbsp; &nbsp; 소',ctBlank(c.vaddr)],['상호또는명칭',ctBlank(c.vname)],['대 표 자 성 명',ctBlank(c.vceo)+' &nbsp; (인)']])}
+<div class="to">${CT_ORG} 귀하</div></div></div></div>`}
+function ctPgPledge(c){return `<div class="ctpg"><div class="lbl">&lt;별지 1&gt;</div><div class="ttl" style="letter-spacing:1em">각 서</div>
+<table><tr><th style="width:190px">업 체 명</th><td>${ctBlank(c.vname)}</td></tr><tr><th>대 표 자</th><td>${ctBlank(c.vceo)}</td></tr><tr><th>소 재 지</th><td>${ctBlank(c.vaddr)}</td></tr><tr><th>업종(등록)</th><td>${esc(c.vtype||'')}</td></tr></table>
+<p class="ind" style="margin-top:26px">상기 본인(법인)은 귀 기관과 수의계약을 체결함에 있어서 붙임 배제사유 중 어느 사유에도 해당되지 않으며 차후에 이러한 사실이 발견된 경우 계약의 해제·해지 및 부정당업자 제재 처분을 받아도 하등의 이유를 제기하지 않겠습니다.</p>
+<p style="margin-top:18px">붙임 : &lt;별표1&gt; 수의계약 배제사유 1부.</p>
+<div class="dt">${ctDDot(c.cdate)}</div>
+${ctSign([['업체명',ctBlank(c.vname)],['대표자',ctBlank(c.vceo)+' &nbsp;(인)']])}
+<div class="to" style="margin-top:70px">${CT_ORG} 귀하</div></div>`}
+function ctPgExcl(){const L=['견적서 제출 마감일 현재 부도 · 파산 · 해산 · 영업정지 등이 확정된 경우','입찰참가자격 제한기간 중에 있는 자(법 제31조 제5항에 해당되는 경우 예외)','견적서 제출 마감일을 기준으로 시행령 제92조 또는 다른 법령에 따라 부실이행, 담합행위, 입찰 · 계약 서류의 허위 · 위조 제출, 입찰 · 낙찰 · 계약이행 관련 뇌물 제공으로 부정당업자 제재 처분을 받고 그 종료일로부터 6개월이 지나지 아니한 자(법 제31조 제5항에 해당되는 경우 예외)','공사 또는 기술용역의 경우 기술자 보유현황이 관련법령에 따른 업종등록 기준에 미달하는 자<div class="ps" style="margin:4px 0 0 8px;text-indent:0">※ 기술자 보유현황의 심사는 「낙찰자결정기준」 제2장 시설공사 적격심사 세부기준 &lt;별지 2&gt;의 그밖에 해당공사 수행능력상 결격여부, 제3장 기술용역 적격심사 세부기준 &lt;별표&gt;의 기술인력 평가방법을 준용한다. 이때 ‘입찰공고일’은 ‘안내공고일’로 ‘적격심사서류 제출마감일’은 ‘견적서 제출마감일’로 본다.</div>','견적서 제출 마감일 기준 최근 3개월 이내에 해당 지방자치단체의 입찰 · 계약 및 그 이행과 관련하여 10일 이상 지연배상금 부과, 정당한 이행명령 거부, 불법하도급, 5회 이상 하자보수 또는 물의를 일으키는 등 신용이 떨어져 계약 체결이 곤란하다고 판단되는 자','견적서 제출 마감일 기준 최근 3개월 이내에 해당 지방자치단체와의 계약 및 그 이행과 관련하여 정당한 이유 없이 계약에 응하지 아니하거나 포기서를 제출한 사실이 있는 자<div class="ps" style="margin:4px 0 0 8px;text-indent:0">※ 정당한 이유 없이 계약을 체결하지 아니하는 경우는 시행령 제92조 제1항 제6호에 따른 입찰참가자격 제한에는 해당되지 아니하나 수의계약 배제사유에 해당됨.</div>','수의계약 체결일 현재 법 제33조에 해당하는 자<div class="nl"><div>1. 지방자치단체의 장 또는 지방의회의원의 배우자인 사업자(법인은 대표자)</div><div>2. 지방자치단체의 장 또는 지방의회의원(배우자 포함)의 직계 존·비속인 사업자</div><div>3. 지방자치단체의 장 또는 지방의회의원이 자본금 총액의 50%이상을 소유한 자</div><div>4. 지방자치단체의 장 또는 지방의회의원 가족(배우자, 직계존·비속)의 합산금액이 자본금 총액의 50% 이상을 소유한 사업자</div><div>5. 지방자치단체의 장 또는 지방의회의원 소유업체의 계열회사 등</div></div>','발주기관이 제한한 자격요건 등을 충족하지 아니한 자','그밖에 계약담당자가 계약이행능력이 없다고 판단되는 명백한 증거가 있는 자','재난복구공사(용역)의 경우 결격여부 심사일 현재 계약금액 5천만 원 이상 해당 업종 관급공사 또는 계약금액 2천만 원 이상 관급용역이 3건 이상인 자<div class="ps" style="margin:4px 0 0 8px;text-indent:0">(단, 제3절의 “1”에 따른 2인 이상 견적서 제출 수의계약에 한한다)</div>'];
+ const N='①②③④⑤⑥⑦⑧⑨⑩';
+ return `<div class="ctpg" style="font-size:13.6px;line-height:1.6"><div class="lbl">&lt;별표 1&gt;</div><div class="box"><div class="ttl sm" style="padding:16px 0;margin:0;background:#f3f3f3;border-bottom:1px solid #333">수의계약 배제사유</div><div style="padding:12px 16px">${L.map((t,i)=>`<div style="margin:0 0 7px;padding-left:1.2em;text-indent:-1.2em">${N[i]} ${t}</div>`).join('')}</div></div></div>`}
+function ctPgDefect(c){return `<div class="ctpg"><div class="ttl sm" style="border:2px solid #333;padding:16px 0;letter-spacing:.2em">하자보수 이행 및 보증금 지급각서</div>
+<table><tr><th style="width:170px">${c.kind==='물품'?'건 &nbsp; 명':'공사명'}</th><td colspan="3">${ctBlank(c.title)}</td></tr>
+<tr><th>계약금액</th><td colspan="3">일금${wonKor(c.amt)}원정 (₩ ${ctW(c.amt)} )</td></tr>
+<tr><th>계약일자</th><td>${ctDK(c.cdate)}</td><th style="width:120px">완료일자</th><td>${ctDK(c.end)}</td></tr>
+<tr><th>하자보증금률</th><td colspan="3">계약금액의 &nbsp;${esc(c.defRate)}%</td></tr>
+<tr><th>하자보증금액</th><td colspan="3">일금${wonKor(c._def)}원정 (₩${ctW(c._def)})</td></tr>
+<tr><th>하자보증<br>책임기간</th><td colspan="3">${esc(c.defPeriod)}</td></tr></table>
+<p class="ind" style="margin-top:22px">본인은 귀청에서 시행하는 장기 공사에 대한 계약을 이행함에 있어 국가를 당사자로 하는 계약에 관한 법률 제21조 및 동법시행령 제71조 및 동법시행규칙 제70조 제2항의 규정에 의거 하자보수보증금을 면제받은 바,</p>
+<p class="ind">하자책임 기간내에 하자 발견시 즉시 실액변상 또는 재시공할 것을 확약하며, 이를 이행치 않을 경우에는 귀기관의 어떠한 조치에도 이의를 제기하지 않겠으며, 동사유 발생일로부터 30일 이내에 하자보수보증금 일금${wonKor(c._def)}원정(₩${ctW(c._def)}원)에 해당하는 금액을 현금으로 납입할 것을 확약하며 각서로 제출합니다.</p>
+<div class="dt">${ctDK(c.cdate)}</div>
+${ctSign([['주 &nbsp; &nbsp; &nbsp; &nbsp; 소',ctBlank(c.vaddr)],['상호또는명칭',ctBlank(c.vname)],['대 표 자 성 명',ctBlank(c.vceo)+' &nbsp;(인)']])}
+<div class="to">${CT_ORG} 귀하</div></div>`}
+function ctPgReason(c){return `<div class="ctpg"><div class="box"><div class="ttl" style="padding:30px 0 28px;margin:0;border-bottom:1px solid #333;letter-spacing:.6em">수의계약사유서</div>
+<table style="margin:0"><tr><th style="width:190px;border-left:0">구 &nbsp; &nbsp; 분</th><th style="border-right:0">내 &nbsp; &nbsp; &nbsp; 용</th></tr>
+<tr><th style="border-left:0">건 &nbsp; 명</th><td style="border-right:0">${ctBlank(c.title)}</td></tr>
+<tr><th style="border-left:0">소요금액</th><td style="border-right:0">금 ${ctW(c.amt)}원</td></tr>
+<tr><th style="border-left:0">관련근거<br>(법규 등)</th><td style="border-right:0">- ${esc(c.basis)}</td></tr>
+<tr><th style="border-left:0">수의계약사유</th><td style="border-right:0">- ${esc(c.reason)}</td></tr>
+<tr><th style="border-left:0">수의계약대상자</th><td style="border-right:0;line-height:1.9">◎ 상 &nbsp; &nbsp; &nbsp; &nbsp; 호 : ${ctBlank(c.vname)}<br>◎ 사업자등록번호 : ${ctBlank(c.vbiz)}<br>◎ 성 &nbsp; &nbsp; &nbsp; &nbsp; 명 : ${ctBlank(c.vceo)}<br>◎ 주 &nbsp; &nbsp; &nbsp; &nbsp; 소 : ${ctBlank(c.vaddr)}</td></tr></table>
+<div style="padding:46px 34px 40px"><p class="ctr" style="font-size:17px">상기의 사유로 수의계약이 체결되었음을 보고합니다.</p>
+<div class="dt">${ctDK(c.rdate||c.cdate)}</div>
+${ctSign([['보고자 성명',ctBlank(c.reporter,'(보고자)')+' &nbsp;(인)'],['확인자 성명',ctBlank(c.checker,'(확인자)')+' &nbsp;(인)']])}</div></div></div>`}
+function ctPgIntegrity(c){return `<div class="ctpg" style="padding:52px 58px 46px;font-size:12.6px;line-height:1.58"><div class="lbl">&lt;계약상대자용&gt;</div>
+<div style="text-align:center;font-size:23px;font-weight:800;letter-spacing:.04em;border-bottom:2px solid #000;padding:0 0 8px;margin:0 0 12px">${CT_ORG} 청렴계약이행서약서</div>
+<p class="ind" style="margin:0 0 6px">당사는 부패 없는 투명한 기업경영과 공정한 행정이 사회발전과 국가 경쟁력에 중요한 관건이 됨을 깊이 인식하며, 국제적으로도 OECD뇌물방지 협약이 발효되고 부패기업 및 국가에 대한 제재가 강화되는 추세에 맞추어 청렴계약제 시행 취지에 적극 호응하여 굿윌스토어에서 시행하는 모든 계약에 참여함에 있어 당사 및 하도급업체(하도급업체와 직·간접적으로 업무를 수행한 자 포함)의 임직원과 대리인은</p>
+<ol style="padding-left:18px;margin:0 0 6px">
+<li style="margin:0 0 4px">입찰가격의 유지나 특정인의 낙찰을 위한 담합을 하거나 다른 업체와 협정, 결의, 합의하여 입찰의 자유경쟁을 부당하게 저해하는 일체의 불공정한 행위를 않겠습니다.<br>이를 위반하여 경쟁입찰에 있어서 입찰가격을 서로 상의하여 미리 입찰가격협정을 주도하여 낙찰을 받은 자는 굿윌스토어(이하 굿윌로 함)에서 발주하는 입찰에 입찰참가자격제한 처분을 받는 날부터 2년 동안 참가하지 않겠으며, 경쟁입찰에 있어서 특정인의 낙찰을 위하여 담합을 주도한 자는 굿윌에서 발주하는 입찰에 입찰참가자격제한 처분을 받는 날부터 11개월 이상 1년 1개월 미만 동안 참가하지 않고, 입찰자간에 서로 상의하여 미리 입찰가격을 협정하거나 특정인의 낙찰을 위하여 담합하는 자는 굿윌에서 발주하는 입찰에 입찰참가자격제한 처분을 받는 날부터 5개월 이상 7개월 미만 동안 참가하지 않으며, 위와 같이 담합 등 불공정행위를 한 사실이 드러날 경우 독점규제 및 공정거래에 관한 법률에 따라 공정거래위원회에 발주관서가 고발하여 과징금등을 부과토록 하는데 이의를 제기하지 않겠습니다.</li>
+<li style="margin:0 0 4px">입찰·낙찰 또는 계약체결·계약이행 과정(준공 이후도 포함)에서 굿윌 관계자에게 직·간접적으로 금품·향응 등의 뇌물(친인척 등에 대한 부정한 취업 제공 포함)이나 부당한 이익을 제공하지 않겠으며, 이를 위반하였을 때에는 다음 각호 각목의 1에 해당하는 기간 동안 굿윌에서 시행하는 입찰에 참가하지 않겠습니다.<div style="padding-left:12px">1) 2억원 이상의 뇌물이나 부당한 이익을 제공 : 2년<br>2) 1억원 이상 2억원 미만의 뇌물이나 부당한 이익을 제공 : 1년<br>3) 1천만원 이상 1억원 미만의 뇌물이나 부당한 이익을 제공 : 6개월<br>4) 1천만원 미만의 뇌물이나 부당한 이익을 제공 : 3개월</div></li>
+<li style="margin:0 0 4px">입찰, 계약체결, 계약이행과 관련하여 굿윌 관계자에게 뇌물(친인척 등에 대한 부정한 취업 제공 포함)을 제공한 사실이 드러날 경우에는 「지방계약법」 제30조의2에 따라 계약체결 이전의 경우에는 낙찰자결정 취소, 공사착공 전에는 계약취소, 공사착공이후에는 발주처에서 전체 또는 일부 계약을 해지하여도 감수하고 민·형사상 이의를 제기하지 않겠습니다.</li>
+<li style="margin:0 0 4px">회사 임·직원이 굿윌 관계자에게 뇌물(친인척 등에 대한 부정한 취업 제공 포함)을 제공하거나 담합 등 불공정 행위를 하지 않도록 하는 회사윤리강령과 내부비리 제보자에 대해서도 일체의 불이익처분을 하지 않는 사규를 제정토록 노력하고 업체의 임·직원(하도급업체나 하도급업체와 직·간접적으로 업무 수행하는 자를 포함)과 대리인이 굿윌 관계자에게 뇌물(친인척 등에 대한 부정한 취업 제공 포함)을 제공하거나 담합 등 불공정 행위를 하지 않도록 하는 업체윤리강령과 내부비리 제보자에 대하여도 일체의 불이익 처분을 하지 않는 사규를 제정하도록 적극 노력하고, 제보된 위반사항에 대하여 뇌물(친인척 등에 대한 부정한 취업 제공 포함)을 제공하거나 담합 등 불공정한 행위가 있는 것으로 판명된 경우 해당 업체는 입찰에 참가하지 않겠습니다.</li>
+<li style="margin:0 0 4px">본건 입찰, 계약체결, 계약이행, 준공과 관련하여 굿윌 운영법인과 감독관청에서 요구하는 자료제출, 서류 열람, 현장 확인 등 활동에 적극 협조하겠습니다.</li>
+<li style="margin:0 0 4px">본건 관련 하도급 계약체결 및 이행과 관련하여 법령에 위반되는 하도급(일괄하도급, 무면허 하도급, 재하도급)을 하지 않겠으며, 하도급자로부터 금품을 수수하거나 부당 또는 불공정한 행위를 하지 아니하겠습니다.</li>
+<li style="margin:0 0 4px">경쟁입찰과 관련한 담합으로 인하여 발주처에 손해를 가했을 경우 다음 각 호의 금액을 배상토록 하겠습니다.<div style="padding-left:12px">1) 담합에 따라 결정된 낙찰가격과 담합이 없었을 경우 형성되었으리라고 인정되는 가격의 차액<br>2) 담합으로 인하여 입찰이 유찰된 경우 입찰공고 및 현장설명회 개최 등 재입찰 절차에 따라 소요되는 각종 행정비용<br>3) 담합으로 인하여 당해 발주사업 기간의 연장이나 지연에 따라 발주처에 주는 직·간접적인 손해<br>4) 기타 발주처가 입증하는 담합으로 인한 유·무형의 손해<br>5) 위 내용에도 불구하고 구체적인 손해액 산정이 곤란하거나 불가능한 경우에는 계약금액의 10%를 배상토록 하겠습니다.</div></li></ol>
+<p class="ind" style="margin:0 0 8px">위 청렴계약이행서약은 상호신뢰를 바탕으로 한 약속으로써 반드시 지킬 것이며, 낙찰자로 결정될시 본 서약내용을 그대로 계약특수조건으로 계약하여 이행하고, 입찰참가자격제한, 계약해지 등 굿윌의 조치와 관련하여 당사가 굿윌을 상대로 손해배상을 청구하거나 당사를 배제하는 입찰에 관하여 민·형사상 이의를 제기하지 않을 것을 서약합니다.</p>
+<div class="ctr" style="font-size:15px;letter-spacing:.15em;margin:8px 0 6px">${ctDDot(c.cdate)}</div>
+<div style="text-align:right;font-size:15px;font-weight:700">서 약 자 : ${ctBlank(c.vname)} 대표 ${ctBlank(c.vceo)} (인/서명)</div></div>`}
+function ctPgContract(c){const it=c._items,sum=it.reduce((s,x)=>s+ctNum(x.a),0);
+ const att=[['integrity','청렴계약이행서약서'],['pledge','수의계약 각서'],['reason','수의계약사유서']].filter(([k])=>c.docs[k]).map(([,n])=>n);
+ return `<div class="ctpg cc" style="padding:44px 50px 36px;font-size:13.6px;line-height:1.5"><table style="margin:0;border:1.5px solid #333">
+<tr><td colspan="2" rowspan="2" style="font-size:21px;font-weight:800;text-align:center;letter-spacing:.02em">물품제조·구매(용역) 등 표준계약서</td><td style="width:200px;font-size:13.5px">계약번호 제 &nbsp; &nbsp; &nbsp; 호</td></tr>
+<tr><td style="font-size:13.5px">공고번호 제 &nbsp; &nbsp; &nbsp; 호</td></tr></table>
+<table style="margin:0;border:1.5px solid #333;border-top:0"><colgroup><col style="width:42px"><col style="width:190px"><col></colgroup>
+<tr><th rowspan="2" style="line-height:1.4">계<br>약<br>자</th><th>발주처</th><td>${CT_ORG}</td></tr>
+<tr><th>계약상대자</th><td style="line-height:1.5">· 상 &nbsp; 호 : ${ctBlank(c.vname)}<br>· 주 &nbsp; 소 : ${ctBlank(c.vaddr)}<br>· 대표자 : ${ctBlank(c.vceo)}<br>· 사업자등록번호 : ${ctBlank(c.vbiz)}<br>· 전화번호 : ${esc(c.vtel||'')}</td></tr>
+<tr><th rowspan="9" style="line-height:1.4">계<br>약<br>내<br>용</th><th>${ctKindName(c)}</th><td>${ctBlank(c.title)}</td></tr>
+<tr><th>계약금액</th><td>금 ${ctW(c.amt)}원정(금 ${wonKor(c.amt)}원정) VAT포함</td></tr>
+<tr><th>총제조부기금액</th><td>금 ${ctW(c.amt)}원정(금 ${wonKor(c.amt)}원정) VAT포함</td></tr>
+<tr><th>계약보증금</th><td>${c._dep?`금 ${ctW(c._dep)}원정(금 ${wonKor(c._dep)}원정)`:'-'}</td></tr>
+<tr><th>지연배상금률</th><td>${esc(c.delay||'-')}</td></tr>
+<tr><th style="font-size:13.5px">물가변동계약금액조정방법</th><td>-</td></tr>
+<tr><th>계약기간<br>(납품일자)</th><td>${ctDDot(c.start)} ~ ${ctDDot(c.end)}</td></tr>
+<tr><th>납품장소</th><td>${esc(c.place||'')}</td></tr>
+<tr><th>기타사항<br>(A/S기간등)</th><td style="white-space:pre-line">${esc(c.etc||'')}</td></tr>
+<tr><td colspan="3" style="padding:10px 16px;line-height:1.6"><p class="ind" style="margin:0 0 6px">발주처 ${CT_ORG}과 계약상대자 ${ctBlank(c.vname)}은 계약문서에 의하여 위 ${c.kind==='물품'?'물품에 대한 구매계약':c.kind+'에 대한 계약'}을 체결하고 신의에 따라 성실히 계약상의 의무를 이행할 것을 확약하며, 이 계약의 증거로서 계약서를 작성하여 당사자가 기명날인한 후 각각 1통씩 보관한다.</p>
+${att.length?`<div style="padding-left:6px">붙임 ${att.map((n,i)=>(i?'<br><span style="padding-left:3em"></span>':'')+(i+1)+'. '+n+' 1부.').join('')} &nbsp;끝.</div>`:''}
+<div class="ctr" style="font-weight:700;font-size:14.5px;margin:8px 0 6px">${ctDDot(c.cdate)}</div>
+<div style="padding-left:150px;line-height:1.85">발 주 처 &nbsp; ${CT_ORG} &nbsp;대표 ${ctBlank(c.oceo,'(대표)')} &nbsp; &nbsp; (인)<br>계약상대자 &nbsp; &nbsp; ${ctBlank(c.vname)} &nbsp;대표 ${ctBlank(c.vceo)} &nbsp; &nbsp; (인)</div></td></tr>
+<tr><td colspan="3" style="padding:10px 14px"><div class="ctr" style="font-weight:800;letter-spacing:.3em;margin:0 0 6px">물품내역서</div>
+<table style="margin:0" class="num"><tr><th>품명</th><th>규격</th><th style="width:60px">단위</th><th style="width:80px">수량</th><th style="width:100px">단가</th><th style="width:120px">금액</th></tr>
+${(it.length?it:[{n:'',s:'',u:'',q:'',p:'',a:''}]).slice(0,6).map(x=>`<tr><td style="text-align:center">${esc(x.n)}</td><td style="text-align:center">${esc(x.s)}</td><td style="text-align:center">${esc(x.u)}</td><td>${x.q!==''?ctW(x.q):''}</td><td>${x.p!==''?esc(String(x.p).includes('.')?x.p:ctW(x.p)):''}</td><td>${x.a!==''?ctW(x.a):''}</td></tr>`).join('')}
+${it.length>1?`<tr><th colspan="5">합계</th><td><b>${ctW(sum)}</b></td></tr>`:''}</table></td></tr></table></div>`}
+function ctPgDeposit(c){const days=(c.start&&c.end)?ctDays(c.start,c.end)+1:'';return `<div class="ctpg"><div class="box" style="padding:56px 40px 50px;min-height:990px">
+<div class="ttl" style="letter-spacing:.3em;margin:0 0 40px">계약보증금지급각서</div>
+<div style="line-height:2.4;font-size:16px">○ 건 &nbsp; &nbsp; &nbsp; &nbsp; 명 : ${ctBlank(c.title)}<br>○ 계 약 금 액 : 금${ctW(c.amt)}원(금${wonKor(c.amt)}원)<br>○ 계 약 일 자 : ${ctDK(c.cdate)}<br>○ 계약 이행 기간 : ${days?days+'일간':''}(계약기간 : ${ctDShort(c.start)} ~ ${ctDShort(c.end)})<br>○ 계 약 보 증 금 : 금${ctW(c._dep)}원(금${wonKor(c._dep)}원)</div>
+<p class="ind" style="margin-top:34px">귀사와 상기 계약을 체결함에 있어서 지방자치단체를 당사자로 하는 계약에 관한 법률 제15조제3항(계약보증금세입조치) 및 동시행령 제54조(계약보증금세입조치)의 규정에 의하여 해당 계약보증금이 귀사에 귀속사유가 발생할 때에는 즉시 현금으로 납입할 것을 확약하고, 지방자치단체를 당사자로 하는 계약에 관한 법률 시행령 제53조 제2항의 규정(계약보증금납입확약)에 의거 본 각서를 제출합니다.</p>
+<div class="dt">${ctDK(c.cdate)}</div>
+${ctSign([['주 &nbsp; &nbsp; &nbsp; &nbsp; 소',ctBlank(c.vaddr)],['상호 또는 법인명칭',ctBlank(c.vname)],['대 &nbsp; &nbsp; 표 &nbsp; &nbsp; 자',ctBlank(c.vceo)+' &nbsp; &nbsp;(인)']])}
+<div class="to">${CT_ORG} 귀하</div></div></div>`}
+function ctPgClaim(c){const ca=ctNum(c.claimAmt)||ctNum(c.amt);return `<div class="ctpg"><div class="box" style="padding:60px 56px 50px;min-height:990px">
+<div class="ttl" style="letter-spacing:.3em;margin:0 0 26px">대금지급청구서</div><div class="ctr" style="font-weight:800;letter-spacing:.5em;font-size:18px;margin:0 0 26px">[ 청구내역 ]</div>
+<div style="line-height:2.3;font-size:16px">계 약 명 : ${ctBlank(c.title)}<br>계약금액 : ₩${ctW(c.amt)}원<br>기 성 액 : ₩ -<br>청 구 액 : ₩${ctW(ca)}원(금${wonKor(ca)}원정)<br>잔 &nbsp; &nbsp; 액 : ₩ ${ctNum(c.amt)-ca>0?ctW(ctNum(c.amt)-ca)+'원':'-'}<br>입금계좌 : ${esc(c.bank||'')} &nbsp; ${esc(c.acct||'')}${c.holder?`(예금주: ${esc(c.holder)})`:''}</div>
+<p class="ctr" style="margin:40px 0 0;font-size:17px">위와 같이 대금을 청구함.</p>
+<div class="dt">${ctDDot(c.claimDate)}</div>
+${ctSign([['상 &nbsp; &nbsp; &nbsp; 호',ctBlank(c.vname)],['대 표 자',ctBlank(c.vceo)+' &nbsp; &nbsp; &nbsp;(인)'],['사업자등록번호',ctBlank(c.vbiz)],['주 &nbsp; &nbsp; &nbsp; 소',ctBlank(c.vaddr)]])}
+<div class="to">${CT_ORG} 대표 &nbsp;귀하</div></div></div>`}
+function ctPgCalc(c){const R=[[c.c1n,c.c1a],[c.c2n,c.c2a],[c.c3n,c.c3a]].filter(r=>r[0]||r[1]);const lo=R.map(r=>ctNum(r[1])).filter(Boolean);return `<div class="ctpg"><div class="ttl" style="letter-spacing:.4em">산출기초조사서</div>
+<table><tr><th style="width:170px">건 &nbsp; 명</th><td>${ctBlank(c.title)}</td></tr><tr><th>조사일자</th><td>${ctDK(c.qdate||c.cdate)}</td></tr><tr><th>조사방법</th><td>${esc(c.calcMethod||'')}</td></tr><tr><th>수량 · 단위</th><td>${esc(c.qty||'')} ${esc(c.unit||'')}</td></tr></table>
+<div style="font-weight:700;margin:6px 0 6px">■ 업체별 견적 비교</div>
+<table class="num"><tr><th style="width:60px">순번</th><th>업체명</th><th style="width:200px">견적금액(원)</th><th style="width:110px">비고</th></tr>
+${(R.length?R:[['',''],['','']]).map((r,i)=>`<tr><td style="text-align:center">${i+1}</td><td style="text-align:left">${esc(r[0]||'')}</td><td>${r[1]?ctW(r[1]):''}</td><td style="text-align:center">${lo.length&&ctNum(r[1])===Math.min(...lo)?'최저':''}</td></tr>`).join('')}</table>
+<div style="font-weight:700;margin:6px 0 6px">■ 예정가격 결정</div>
+<table><tr><th style="width:170px">예정가격(A)</th><td>금 ${ctW(c.est)}원 (금 ${wonKor(c.est)}원)</td></tr><tr><th>계약금액(B)</th><td>금 ${ctW(c.amt)}원 · 계약율 ${c._est?(c._amt/c._est*100).toFixed(1)+'%':'-'}</td></tr><tr><th>계약상대자</th><td>${ctBlank(c.vname)}</td></tr></table>
+<p style="margin-top:20px">위와 같이 산출기초를 조사하였습니다.</p>
+<div class="dt">${ctDK(c.qdate||c.cdate)}</div>
+${ctSign([['조 사 자',ctBlank(c.reporter,'(조사자)')+' &nbsp;(인)'],['확 인 자',ctBlank(c.checker,'(확인자)')+' &nbsp;(인)']])}</div>`}
+const CT_PG={contract:c=>[ctPgContract(c)],reason:c=>[ctPgReason(c)],integrity:c=>[ctPgIntegrity(c)],pledge:c=>[ctPgPledge(c),ctPgExcl()],deposit:c=>[ctPgDeposit(c)],quote:c=>[ctPgQuote(c)],calc:c=>[ctPgCalc(c)],defect:c=>[ctPgDefect(c)],claim:c=>[ctPgClaim(c)],stamp:()=>[]};
+function ctPages(c,keys){c=ctFill(c);const out=[];(keys||CT_DOCS.map(d=>d[0]).filter(k=>c.docs[k])).forEach(k=>{if(CT_PG[k])CT_PG[k](c).forEach(h=>out.push({k,h}))});return out}
+function ctAttLines(c){c=ctFill(c);return CT_DOCS.filter(([k])=>c.docs[k]&&CT_PG[k]&&k!=='stamp').map(([k,,full])=>full.replace(' (별표1 배제사유 포함)',''))}
+function ctAttText(c){return ctAttLines(c).map((n,i)=>(i+1)+'. '+n+' 1부.').join('\n')}
+function ctBody(c){c=ctFill(c);const rate=c._est?(c._amt/c._est*100).toFixed(1)+'%':'';
+ return `1. 관련: ${c.title?c.title+' 수의계약 추진':''}\n2. 위와 관련하여 아래와 같이 계약을 체결하고자 합니다.\n3. 계약내용\n  가. 사업명: ${c.title}\n  나. 계약기간: ${ctDDot(c.start)} ~ ${ctDDot(c.end)}${c.dlv?` (납품일: ${c.dlv})`:''}\n  다. 예정가격: 금 ${ctW(c.est)}원\n  라. 계약금액: 금 ${ctW(c.amt)}원(금 ${wonKor(c.amt)}원정, VAT포함)${rate?` · 계약율 ${rate}`:''}\n  마. 수량: ${c.qty} ${c.unit}\n  바. 계약업체: ${c.vname} (대표 ${c.vceo}, 사업자등록번호 ${c.vbiz})\n  사. 계약방법: 수의계약 (${c.reason})\n  아. 재원: ${c.fund}`}
+const ctScale=z=>h=>`<div class="ctpgw" style="zoom:${z}">${h}</div>`;
+
+/* ---- 입력 양식 (기안 화면 · 대장 수정 공용) ---- */
+const CT_FIELDS=[
+ ['계약 기본',[['kind','구분','sel',['물품','용역','공사']],['title','사업명(계약명)'],['cdate','계약일','date'],['start','계약 시작일','date'],['end','계약 종료일','date'],['dlv','납품일(공사일)','text','비우면 계약기간'],['prep','재계약 준비일','date'],['est','예정가격(A)','num'],['amt','계약금액(B, VAT포함)','num'],['unit','단위'],['qty','수량'],['fund','재원'],['place','납품장소'],['oceo','발주처 대표(원장)'],['etc','기타사항(A/S기간 등)','area'],['note','비고']]],
+ ['계약업체',[['vname','상호(업체명)'],['vceo','대표자'],['vbiz','사업자등록번호'],['vtel','전화번호'],['vaddr','주소'],['vtype','업종(등록)']]],
+ ['수의계약',[['reason','수의계약 사유'],['basis','관련근거(법규 등)','area'],['rdate','사유서 보고일','date'],['reporter','보고자(조사자)'],['checker','확인자']]],
+ ['보증 · 대금',[['depRate','계약보증금률(%)','num'],['delay','지연배상금률'],['defRate','하자보증금률(%)','num'],['defPeriod','하자보증 책임기간'],['claimDate','대금 청구일','date'],['bank','입금 은행'],['acct','계좌번호'],['holder','예금주']]],
+ ['견적 · 산출기초',[['qdate','견적일(조사일)','date'],['calcMethod','조사방법'],['c1n','비교업체 1'],['c1a','견적금액 1','num'],['c2n','비교업체 2'],['c2a','견적금액 2','num'],['c3n','비교업체 3'],['c3a','견적금액 3','num']]],
+ ['물품내역',[['items','줄마다 한 품목: 품명 | 규격 | 단위 | 수량 | 단가 (엑셀에서 복사해 붙여도 됩니다)','area','예) 재고의류 |  | 개 | 14110 | 779.6']]]];
+function ctFormHtml(c,px,opt){opt=opt||{};c=Object.assign(ctNew(),c||{});const dis=opt.locked?'disabled':'';
+ const fld=([k,l,t,a])=>{const id=px+k,v=c[k]??'';
+  if(t==='sel')return `<label class="f">${l}<select class="in" id="${id}" ${dis}>${a.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></label>`;
+  if(t==='area')return `<label class="f" style="flex:1 1 100%">${l}<textarea class="in" id="${id}" rows="2" placeholder="${esc(a||'')}" ${dis}>${esc(v)}</textarea></label>`;
+  return `<label class="f">${l}<input class="in" id="${id}" type="${t==='date'?'date':'text'}" ${t==='num'?'inputmode="numeric"':''} value="${esc(t==='num'&&v!==''?ctW(v):v)}" placeholder="${esc(a||'')}" ${dis}></label>`};
+ return CT_FIELDS.map(([g,L])=>`<fieldset class="ctfs"><legend>${g}</legend><div class="row" style="flex-wrap:wrap">${L.map(fld).join('')}</div></fieldset>`).join('')+
+ `<fieldset class="ctfs"><legend>함께 작성할 첨부서류</legend><div class="row" style="flex-wrap:wrap;gap:6px 14px">${CT_DOCS.filter(d=>d[3]).map(([k,,full])=>`<label class="small" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="${px}doc_${k}" ${c.docs&&c.docs[k]?'checked':''} ${dis} style="width:auto"> ${esc(full)}</label>`).join('')}</div></fieldset>
+ <fieldset class="ctfs"><legend>계약대장 · 알람</legend><div class="row" style="flex-wrap:wrap;gap:8px 14px;align-items:flex-end">${opt.draft?`<label class="small" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;flex:0 0 auto"><input type="checkbox" id="${px}inLedger" ${c.inLedger!==false?'checked':''} ${dis} style="width:auto"> <b>계약대장에 포함</b> (작성 완료하면 자동 등록)</label>`:''}
+ <label class="small" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;flex:0 0 auto"><input type="checkbox" id="${px}mailOn" ${c.mailOn?'checked':''} ${dis} style="width:auto"> 재계약 준비일에 이메일 알람</label>
+ <label class="f" style="flex:1 1 220px">받을 이메일 (여러 명은 쉼표로)<input class="in" id="${px}mailTo" type="email" value="${esc(c.mailTo||'')}" placeholder="name@goodwillstore.org" ${dis}></label></div></fieldset>`}
+function ctFormRead(px,base){const c=Object.assign(ctNew(),base||{});CT_FIELDS.forEach(([,L])=>L.forEach(([k,,t])=>{const el=document.getElementById(px+k);if(!el)return;let v=el.value;if(t==='num')v=String(v).replace(/[^\d.]/g,'');c[k]=v}));
+ c.docs=Object.assign({},c.docs||{});CT_DOCS.forEach(([k])=>{const el=document.getElementById(px+'doc_'+k);if(el)c.docs[k]=el.checked});
+ ['inLedger','mailOn'].forEach(k=>{const el=document.getElementById(px+k);if(el)c[k]=el.checked});const mt=document.getElementById(px+'mailTo');if(mt)c.mailTo=mt.value.trim();return c}
+
+/* ---- 계약대장 저장 ---- */
+let _ctT=null;
+function saveCT(){store.set('contracts',CT);clearTimeout(_ctT);_ctT=setTimeout(ctAlarmSync,1500)}
+const ctCanEdit=r=>!!ME&&(isAdm()||ME.t==='재활행정팀'||ME.rk==='사무국장'||ME.rk==='원장'||(r&&r.by===ME.n));
+function ctNextNo(year){const ns=CT.filter(x=>x&&!x.del&&String(x.year)===String(year)).map(x=>+x.no||0);return (ns.length?Math.max(...ns):0)+1}
+function ctUpsert(data,key){let r=key?CT.find(x=>x.id===key||(data.dlId&&x.dlId===data.dlId)||(data.pumNo&&x.pumNo===data.pumNo)):null;
+ if(!r){const y=(data.cdate||data.start||TODAY_S).slice(0,4);r={id:'ct'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),year:y,no:ctNextNo(y),at:NOW(),by:ME?ME.n:'',files:{},imgs:{}};CT.push(r)}
+ Object.assign(r,data,{upd:NOW(),updBy:ME?ME.n:''});saveCT();return r}
+function ctStatus(r){const c=ctFill(r);if(!c.end)return {k:'',t:''};const d=ctDays(TODAY_S,c.end);
+ if(d<0)return {k:'end',t:'계약 종료',d};if(r.ren==='갱신')return {k:'ren',t:'갱신 예정',d};if(r.ren==='종료')return {k:'stop',t:'종료 예정',d};
+ if(d<=31)return {k:'warn',t:`갱신 여부 확인 · D-${d}`,d};return {k:'',t:'',d}}
+
+/* ---- 드라이브: 계약별 폴더 업로드 · 서류 이미지 저장 · 이메일 알람 ---- */
+let _hookInfo=null;
+async function ctHookInfo(){const h=getDriveHook();if(!h)return null;if(_hookInfo&&_hookInfo.h===h)return _hookInfo;
+ try{const r=await fetch(h,{method:'GET'});const j=await r.json();_hookInfo={h,v:(j&&j.v)||1}}catch(e){_hookInfo={h,v:0}}return _hookInfo}
+const ctFolderPath=r=>['계약서류',String(r.year||TODAY_S.slice(0,4)),`${String(r.no||0).padStart(3,'0')} ${String(r.title||'계약').slice(0,40)}`];
+async function ctUploadBlob(r,name,mime,base64,size){const h=getDriveHook();
+ if(h){const info=await ctHookInfo();if(!info||info.v<2)throw new Error('드라이브 연동 코드가 예전 버전입니다. 관리자가 「구글 시트 연동 → Apps Script 설치 코드」를 새 버전으로 다시 배포해야 계약별 폴더에 저장됩니다');
+  const resp=await fetch(h,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upload',path:ctFolderPath(r),docNo:'',name,mime,base64})});const j=await resp.json();
+  if(!j||!j.ok)throw new Error((j&&j.error)||'구글 드라이브 업로드에 실패했습니다');if(j.folderUrl)r.folderUrl=j.folderUrl;
+  return {id:'cf'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,mime:j.mime||mime,size,fileId:j.fileId,viewUrl:j.viewUrl,thumbUrl:j.thumbUrl||('https://drive.google.com/thumbnail?id='+j.fileId+'&sz=w1600'),at:NOW(),by:ME?ME.n:''}}
+ if(size>700*1024)throw new Error('드라이브 업로드 웹훅이 연결되지 않아 700KB 이하 이미지만 임시로 넣을 수 있습니다. 관리자에게 드라이브 연동을 요청하세요');
+ return {id:'cf'+Date.now().toString(36),name,mime,size,dataUrl:'data:'+mime+';base64,'+base64,at:NOW(),by:ME?ME.n:''}}
+async function ctUploadFile(r,key,file){const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=rej;fr.readAsDataURL(file)});
+ const lab=(CT_DOCS.find(d=>d[0]===key)||[0,'첨부'])[1];const f=await ctUploadBlob(r,(file.name.startsWith(lab)?'':lab+'_')+file.name,file.type||'application/octet-stream',b64,file.size);
+ r.files=r.files||{};(r.files[key]=r.files[key]||[]).push(f);saveCT();return f}
+async function ctSaveImagesToDrive(r,onStep){if(!window.html2canvas)throw new Error('이미지 도구를 불러오지 못했습니다. 잠시 뒤 다시 시도하세요');
+ const P=ctPages(r);if(!P.length)throw new Error('만들 서류가 없습니다');const host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;width:794px';document.body.appendChild(host);
+ r.imgs={};try{if(document.fonts)await document.fonts.ready;for(let i=0;i<P.length;i++){host.innerHTML=P[i].h;const cv=await window.html2canvas(host.firstElementChild,{scale:2,backgroundColor:'#ffffff',width:794,height:1123});
+  const b64=cv.toDataURL('image/png').split(',')[1];const lab=(CT_DOCS.find(d=>d[0]===P[i].k)||[0,'서류'])[1];const n=P.filter((x,j)=>j<i&&x.k===P[i].k).length;
+  const f=await ctUploadBlob(r,`${lab}${n?'_'+(n+1):''}.png`,'image/png',b64,b64.length*0.75);(r.imgs[P[i].k]=r.imgs[P[i].k]||[]).push(f);if(onStep)onStep(i+1,P.length)}}
+ finally{host.remove()}r.imgsAt=NOW();saveCT()}
+async function ctAlarmSync(){try{const h=getDriveHook();if(!h)return;const info=await ctHookInfo();if(!info||info.v<2)return;
+ const items=CT.filter(r=>r&&!r.del&&r.mailOn&&r.mailTo&&r.ren!=='종료').map(r=>{const c=ctFill(r);return c._prep?{id:r.id,date:c._prep,to:r.mailTo,subject:`[계약 갱신 준비] ${c.title} (${ctDDot(c.end)} 종료)`,
+  body:`${CT_ORG} 계약대장 알림입니다.\n\n사업명: ${c.title}\n계약업체: ${c.vname} (대표 ${c.vceo})\n계약기간: ${ctDDot(c.start)} ~ ${ctDDot(c.end)}\n계약금액: ${ctW(c.amt)}원\n재계약 준비일: ${ctDDot(c._prep)}\n\n계약 갱신 여부를 확인해 주세요.\n내손안의 굿윌 사무실 › 문서관리 › 계약대장\nhttps://rudxo77-gif.github.io/goodwill-office/#contracts`}:null}).filter(Boolean);
+ await fetch(h,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'alarms',items})})}catch(e){}}
+
+/* ---- 계약대장 화면 ---- */
+let ctQ='',ctY='',ctF='';
+const CT_COLS=['품의서 번호','NO.','사업명','계약기간','재계약 준비일','이메일 알람','예정가격(A)','계약금액(B)','납품일(공사일)','단위','수량','계약율(%)(B/A)','계약업체','대표자','주소','수의계약 사유','재원','비고',...CT_DOCS.map(d=>d[1])];
+function ctDocCell(r,k){const c=ctFill(r),n=(r.files&&r.files[k]||[]).length;
+ if(k==='stamp'){const need=ctNum(c.amt)>10000000;return n?`<button type="button" class="ctdc s" data-ctv="${r.id}" data-k="${k}" title="스캔본 ${n}개">첨부</button>`:`<span class="small">${need?'<b style="color:var(--warn)">필요</b>':'-'}</span>`}
+ if(n)return `<button type="button" class="ctdc s" data-ctv="${r.id}" data-k="${k}" title="스캔본 ${n}개${c.docs[k]?' · 자동 작성본 있음':''}">스캔${n>1?n:''}</button>`;
+ if(c.docs[k])return `<button type="button" class="ctdc g" data-ctv="${r.id}" data-k="${k}" title="입력값으로 자동 작성된 서류">작성</button>`;
+ return '<span class="small">-</span>'}
+function ctList(){return CT.filter(r=>r&&!r.del).filter(r=>!ctY||String(r.year)===ctY).filter(r=>{if(!ctQ)return true;const s=[r.title,r.vname,r.vceo,r.pumNo,r.reason,r.fund,r.note].join(' ');return s.includes(ctQ)})
+ .filter(r=>{if(!ctF)return true;const s=ctStatus(r).k;return ctF==='warn'?s==='warn':ctF==='end'?s==='end':s!=='end'}).sort((a,b)=>(String(b.year)+String(b.no).padStart(4,'0')).localeCompare(String(a.year)+String(a.no).padStart(4,'0')))}
+function ctView(){const L=ctList(),yrs=[...new Set(CT.filter(r=>r&&!r.del).map(r=>String(r.year)))].sort().reverse();const warn=CT.filter(r=>r&&!r.del&&ctStatus(r).k==='warn');
+ return `<div class="page-h"><div><h1>계약대장</h1><p>내부기안의 <b>계약</b> 양식에서 <b>계약대장에 포함</b>을 체크하고 작성 완료하면 자동으로 들어옵니다. 사업명을 누르면 계약서와 첨부서류를 이미지로 볼 수 있습니다.</p></div>
+ <div class="row" style="gap:6px;flex:0 0 auto">${ctCanEdit()?'<button type="button" class="btn sm" id="ct_add">계약 직접 등록</button>':''}<button type="button" class="btn sm" id="ct_xlsx">엑셀 받기</button></div></div>
+ ${warn.length?`<section class="card" style="margin-bottom:12px;border-color:var(--warn);background:var(--warn-soft)"><b>계약 종료 1개월 이내 ${warn.length}건 · 갱신 여부를 정해 주세요</b><div class="small" style="margin-top:4px">${warn.map(r=>esc(r.title)+' ('+ctDDot(r.end)+' 종료)').join(' · ')}</div></section>`:''}
+ <section class="card"><div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px">
+ <label class="f" style="flex:0 0 120px">연도<select class="in" id="ct_y"><option value="">전체</option>${yrs.map(y=>`<option ${y===ctY?'selected':''}>${y}</option>`).join('')}</select></label>
+ <label class="f" style="flex:0 0 160px">상태<select class="in" id="ct_f"><option value="">전체</option><option value="live" ${ctF==='live'?'selected':''}>진행 중</option><option value="warn" ${ctF==='warn'?'selected':''}>종료 1개월 이내</option><option value="end" ${ctF==='end'?'selected':''}>종료</option></select></label>
+ <label class="f" style="flex:1 1 220px">검색<input class="in" id="ct_q" value="${esc(ctQ)}" placeholder="사업명·업체·품의서 번호"></label><span class="small" style="align-self:center">${L.length}건</span></div>
+ <div class="tbl-wrap" style="overflow-x:auto"><table class="ctlg"><thead><tr>${CT_COLS.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+ ${L.length?L.map(r=>{const c=ctFill(r),st=ctStatus(r),rate=c._est?(c._amt/c._est*100).toFixed(1):'';
+  return `<tr class="${st.k==='warn'?'warn':''}"><td>${esc(r.pumNo||'-')}</td><td>${esc(r.year)}-${String(r.no).padStart(3,'0')}</td>
+  <td class="wrap"><button type="button" class="ctname" data-ctv="${r.id}">${esc(c.title||'(사업명 없음)')}</button>${st.t?`<div style="margin-top:3px"><span class="pill ${st.k==='warn'?'warn':st.k==='end'?'':'info'}">${esc(st.t)}</span>${st.k==='warn'&&ctCanEdit(r)?` <button type="button" class="btn sm" data-ren="갱신" data-id="${r.id}">갱신</button> <button type="button" class="btn sm" data-ren="종료" data-id="${r.id}">종료</button>`:''}${(st.k==='ren'||st.k==='stop')&&ctCanEdit(r)?` <button type="button" class="btn sm" data-ren="" data-id="${r.id}">되돌리기</button>`:''}</div>`:''}</td>
+  <td>${ctDShort(c.start)} ~ ${ctDShort(c.end)}</td><td>${ctDShort(c._prep)}</td><td>${r.mailOn&&r.mailTo?`<span class="pill ok" title="${esc(r.mailTo)}">켜짐</span>`:'-'}</td>
+  <td style="text-align:right">${c.est?ctW(c.est):''}</td><td style="text-align:right"><b>${ctW(c.amt)}</b></td><td>${esc(c.dlv||'')}</td><td>${esc(c.unit||'')}</td><td style="text-align:right">${esc(c.qty||'')}</td><td style="text-align:right">${rate}</td>
+  <td>${esc(c.vname)}</td><td>${esc(c.vceo)}</td><td class="wrap">${esc(c.vaddr)}</td><td>${esc(c.reason)}</td><td>${esc(c.fund)}</td><td class="wrap">${esc(c.note)}</td>
+  ${CT_DOCS.map(([k])=>`<td style="text-align:center">${ctDocCell(r,k)}</td>`).join('')}</tr>`}).join(''):`<tr><td colspan="${CT_COLS.length}" class="small">등록된 계약이 없습니다. 내부기안에서 <b>계약</b> 양식으로 기안하거나 <b>계약 직접 등록</b>을 누르세요.</td></tr>`}
+ </tbody></table></div><p class="small" style="margin:8px 0 0"><span class="ctdc g">작성</span> 입력값으로 자동 작성된 서류 · <span class="ctdc s">스캔</span> 날인본을 스캔해 올린 서류 · 수입인지는 계약금액 1천만원 초과일 때 '필요'로 표시합니다(세액은 인지세법 기준 확인).</p></section>`}
+function ctBind(){const re=()=>route();
+ const q=$('#ct_q');if(q)q.oninput=()=>{ctQ=q.value.trim();clearTimeout(q._t);q._t=setTimeout(()=>{const pos=q.selectionStart;re();const n=$('#ct_q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}},350)};
+ const y=$('#ct_y');if(y)y.onchange=()=>{ctY=y.value;re()};const f=$('#ct_f');if(f)f.onchange=()=>{ctF=f.value;re()};
+ document.querySelectorAll('#main [data-ctv]').forEach(b=>b.onclick=()=>ctOpenViewer(b.dataset.ctv,b.dataset.k));
+ document.querySelectorAll('#main [data-ren]').forEach(b=>b.onclick=()=>{const r=CT.find(x=>x.id===b.dataset.id);if(!r)return;r.ren=b.dataset.ren;r.renAt=NOW();r.renBy=ME.n;saveCT();toast(r.ren?`'${r.title}' ${r.ren} 예정으로 표시했습니다`:'표시를 지웠습니다');re()});
+ const a=$('#ct_add');if(a)a.onclick=()=>ctOpenEditor(null);
+ const x=$('#ct_xlsx');if(x)x.onclick=()=>{if(!window.XLSX){toast('엑셀 도구를 불러오지 못했습니다. 잠시 뒤 다시 시도하세요');return}
+  const rows=ctList().map(r=>{const c=ctFill(r);return [r.pumNo||'',`${r.year}-${String(r.no).padStart(3,'0')}`,c.title,`${ctDShort(c.start)} ~ ${ctDShort(c.end)}`,ctDShort(c._prep),r.mailOn?r.mailTo:'',ctNum(c.est)||'',ctNum(c.amt)||'',c.dlv,c.unit,c.qty,c._est?+(c._amt/c._est*100).toFixed(1):'',c.vname,c.vceo,c.vaddr,c.reason,c.fund,c.note,...CT_DOCS.map(([k])=>(r.files&&r.files[k]&&r.files[k].length)?'스캔':c.docs[k]?'작성':'')]});
+  const ws=XLSX.utils.aoa_to_sheet([CT_COLS,...rows]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'계약대장');XLSX.writeFile(wb,'계약대장_'+TODAY_S+'.xlsx')}}
+
+/* ---- 계약서·첨부서류 이미지 보기 ---- */
+function ctOpenViewer(id,k0){const r=CT.find(x=>x.id===id);if(!r)return;const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='1120px';box.style.width='96vw';box.style.maxHeight='92vh';box.style.overflowY='auto';
+ let cur=k0||'contract';const can=ctCanEdit(r);
+ const draw=()=>{const c=ctFill(r),docs=CT_DOCS.filter(([k])=>c.docs[k]||(r.files&&r.files[k]&&r.files[k].length)||(r.imgs&&r.imgs[k]));if(!docs.some(d=>d[0]===cur))cur=(docs[0]||['contract'])[0];
+  const files=(r.files&&r.files[cur])||[],imgs=(r.imgs&&r.imgs[cur])||[],pages=(CT_PG[cur]&&c.docs[cur])?CT_PG[cur](c):[];const st=ctStatus(r);
+  box.innerHTML=`<div class="sec-h" style="margin:0 0 10px;align-items:flex-start"><div><h2 style="margin:0">${esc(c.title||'(사업명 없음)')}</h2><div class="small">${esc(r.year)}-${String(r.no).padStart(3,'0')} · 품의서 ${esc(r.pumNo||'-')} · ${esc(c.vname)} · ${ctW(c.amt)}원 · ${ctDShort(c.start)} ~ ${ctDShort(c.end)} ${st.t?`<span class="pill ${st.k==='warn'?'warn':'info'}">${esc(st.t)}</span>`:''}</div></div>
+  <div class="row ctvbar" style="gap:6px;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end">${r.folderUrl?`<a class="btn sm" href="${esc(r.folderUrl)}" target="_blank" rel="noopener">드라이브 폴더 ↗</a>`:''}${can?'<button type="button" class="btn sm" id="cv_drive">서류 이미지 드라이브에 저장</button><button type="button" class="btn sm" id="cv_edit">계약 정보 수정</button>':''}<button type="button" class="btn sm" id="cv_print">전체 인쇄</button><button type="button" class="btn sm" id="cv_pdf">전체 PDF</button><button type="button" class="btn sm" id="cv_x">닫기</button></div></div>
+  <div class="ctvw"><nav aria-label="서류">${docs.map(([k,lab])=>{const n=(r.files&&r.files[k]||[]).length;return `<button type="button" class="btn sm" data-d="${k}" aria-selected="${k===cur}"><span>${esc(lab)}</span><span class="small">${n?'스캔 '+n:c.docs[k]?'작성':''}</span></button>`}).join('')||'<p class="small">서류가 없습니다.</p>'}
+  ${can?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><label class="btn sm pri" style="cursor:pointer;width:100%;justify-content:center">날인본 스캔 올리기<input type="file" id="cv_up" accept="image/*,application/pdf" multiple hidden></label><select class="in" id="cv_upk" style="margin-top:6px">${CT_DOCS.map(([k,lab])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(lab)}</option>`).join('')}</select><p class="small" style="margin:6px 0 0">${getDriveHook()?'계약별 드라이브 폴더에 저장됩니다.':'드라이브 연동 전에는 700KB 이하 이미지만 임시로 넣을 수 있습니다.'}</p></div>`:''}</nav>
+  <div><div class="small" id="cv_msg" style="min-height:1.2em"></div>
+  ${files.length?`<h3 style="font-size:14px;margin:0 0 6px">날인본 스캔 (${files.length})</h3>${files.map(f=>{const src=f.dataUrl||f.thumbUrl||'';return `<div style="margin:0 0 12px">${(String(f.mime||'').startsWith('image/')||f.thumbUrl)&&src?`<img src="${esc(src)}" alt="${esc(f.name)}" style="max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff">`:''}<div class="small">${esc(f.name)} · ${esc(f.at||'')} ${f.viewUrl?`<a href="${esc(f.viewUrl)}" target="_blank" rel="noopener">원본 열기 ↗</a>`:''} ${can?`<button type="button" class="btn sm" data-rmf="${esc(f.id)}">빼기</button>`:''}</div></div>`}).join('')}`:''}
+  ${pages.length?`<h3 style="font-size:14px;margin:${files.length?'14px':'0'} 0 6px">입력값으로 작성된 서류${imgs.length?` <span class="small">· 드라이브 이미지 저장됨 ${esc(r.imgsAt||'')}</span>`:''}</h3><div id="cv_pages">${pages.map(ctScale(0.86)).join('')}</div>`:files.length?'':'<p class="small">이 서류는 자동 작성 양식이 없습니다. 날인본을 스캔해 올려 주세요.</p>'}</div></div>`;
+  box.querySelector('#cv_x').onclick=()=>m.close();
+  box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{cur=b.dataset.d;draw()});
+  box.querySelector('#cv_print').onclick=()=>{const P=ctPages(r).map(x=>x.h);if(P.length)otPrint(P);else toast('인쇄할 작성 서류가 없습니다')};
+  box.querySelector('#cv_pdf').onclick=()=>{const P=ctPages(r).map(x=>x.h);if(P.length)otPDF(P,'계약서류_'+(c.title||'계약'));else toast('작성 서류가 없습니다')};
+  const ed=box.querySelector('#cv_edit');if(ed)ed.onclick=()=>{m.close();ctOpenEditor(r.id)};
+  const dv=box.querySelector('#cv_drive');if(dv)dv.onclick=async()=>{const msg=box.querySelector('#cv_msg');dv.disabled=true;try{await ctSaveImagesToDrive(r,(i,n)=>{msg.textContent=`드라이브에 서류 이미지 저장 중 ${i}/${n}`});toast('서류 이미지를 계약 폴더에 저장했습니다');draw()}catch(e){msg.textContent=e.message||String(e);dv.disabled=false}};
+  const up=box.querySelector('#cv_up');if(up)up.onchange=async()=>{const k=box.querySelector('#cv_upk').value,msg=box.querySelector('#cv_msg');for(const file of [...up.files]){msg.textContent=file.name+' 올리는 중…';try{await ctUploadFile(r,k,file)}catch(e){msg.textContent=e.message||String(e);return}}cur=k;toast('날인본을 올렸습니다');draw();if(CUR==='contracts')route()};
+  box.querySelectorAll('[data-rmf]').forEach(b=>b.onclick=()=>{if(!confirm('이 스캔본을 계약대장에서 뺄까요? (드라이브의 파일은 그대로 남습니다)'))return;Object.keys(r.files||{}).forEach(k=>{r.files[k]=(r.files[k]||[]).filter(f=>f.id!==b.dataset.rmf)});saveCT();draw();if(CUR==='contracts')route()})};
+ draw()}
+function ctOpenEditor(id){const r=id?CT.find(x=>x.id===id):null;const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='980px';box.style.width='96vw';box.style.maxHeight='92vh';box.style.overflowY='auto';
+ box.innerHTML=`<h2 style="margin-top:0">${r?'계약 정보 수정':'계약 직접 등록'}</h2><p class="small">입력한 값으로 계약서와 첨부서류가 자동으로 작성됩니다. 품의서 번호는 내부기안 시행번호입니다.</p>
+ <div class="row"><label class="f" style="flex:0 0 260px">품의서 번호<input class="in" id="ce_pumNo" value="${esc(r&&r.pumNo||'')}" placeholder="예) 굿윌송파2026-03-001"></label></div>
+ ${ctFormHtml(r||ctNew(),'ce_',{})}<div class="row" style="justify-content:space-between;margin-top:12px">${r&&(isAdm()||r.by===ME.n)?'<button type="button" class="btn" id="ce_del" style="color:var(--bad)">계약 삭제</button>':'<span></span>'}<span class="row" style="gap:6px"><button type="button" class="btn" id="ce_x">취소</button><button type="button" class="btn pri" id="ce_ok">저장</button></span></div>`;
+ box.querySelector('#ce_x').onclick=()=>m.close();
+ box.querySelector('#ce_ok').onclick=()=>{const c=ctFormRead('ce_',r||{});if(!c.title.trim()){toast('사업명을 입력해 주세요');return}c.pumNo=box.querySelector('#ce_pumNo').value.trim();
+  const rec=ctUpsert(c,r&&r.id);m.close();toast(r?'계약 정보를 고쳤습니다':`계약대장에 ${rec.year}-${String(rec.no).padStart(3,'0')}로 등록했습니다`);if(CUR==='contracts')route()};
+ const del=box.querySelector('#ce_del');if(del)del.onclick=()=>{if(!confirm('이 계약을 계약대장에서 지울까요? 드라이브의 파일은 그대로 남습니다.'))return;r.del=true;r.delAt=NOW();r.delBy=ME.n;saveCT();m.close();toast('계약을 지웠습니다');route()}}
+
+/* ---- 메뉴 연결 ---- */
+try{NAVG.contracts='docs';const _gd=GTABS.docs;GTABS.docs=()=>{const t=_gd();const i=t.findIndex(x=>x[0]==='docledger');t.splice(i>=0?i+1:t.length,0,['contracts','계약대장']);return t}}catch(e){}
+V.contracts=[ctView,ctBind];
+
+/* ---- 내부기안 '계약' 양식 ---- */
+PRE['계약']=['계약 체결','1. 관련: \n2. 위와 관련하여 아래와 같이 계약을 체결하고자 합니다.\n3. 계약내용\n  가. 사업명: \n  나. 계약기간: \n  다. 계약금액: \n  라. 계약업체: '];
+const isCtDraft=()=>!!(DOC.draft&&DOC.draft.ctype==='계약');
+function ctDraftView(){let h=draftView();
+ if(isCtDraft())h=h.replace('data-k="계약" aria-selected="false"','data-k="계약" aria-selected="true"');
+ if(isCtDraft()){const lk=!!DOC.draft.locked;const c=DOC.draft.ct||ctNew();
+  h=h.replace('<div id="docatt"></div>',`<div id="docatt"></div><section style="margin:6px 0 4px;padding:10px 12px;border:1.5px solid var(--accent);border-radius:12px;background:var(--accent-soft)"><div class="sec-h" style="margin:0 0 4px"><b>계약 정보 · 첨부서류 자동 작성</b>${lk?'':`<button type="button" class="btn sm" id="ct_refill">계약 내용으로 본문·붙임 다시 채우기</button>`}</div><p class="small" style="margin:0 0 4px">여기 적은 값이 본문, 붙임, 그리고 오른쪽 아래 첨부서류(계약서·사유서·각서 등)에 함께 들어갑니다. 업체 이름·대표자·사업자번호·날짜를 한 번만 적으면 됩니다.</p><div id="ctfm">${ctFormHtml(c,'cd_',{draft:true,locked:lk})}</div></section>`);
+  h=h.replace('<section><div id="pv"></div>','<section><div id="pv"></div><div id="ctpv"></div>')}
+ return h}
+function ctDraftBind(){draftBind();if(!isCtDraft())return;
+ const drawPv=()=>{const el=$('#ctpv');if(!el)return;const P=ctPages(DOC.draft.ct||ctNew());const z=Math.min(1,((el.clientWidth||794)-2)/794);el.innerHTML=P.length?`<div class="small" style="margin:6px 0">첨부서류 미리보기 ${P.length}쪽 · 인쇄·PDF 때 기안문 뒤에 함께 나갑니다</div>`+P.map(p=>ctScale(z)(p.h)).join(''):''};
+ let prog=false;
+ const syncText=force=>{const d=DOC.draft;if(!d||d.locked)return;if(!force&&d.ctAuto===false){drawPv();return}const c=d.ct;prog=true;
+  const t=$('#title');if(t&&(force||!t.value.trim()||t.value===d.ctTitle||t.value==='계약 체결')){const nt=(c.title?c.title+' ':'')+'계약 체결';t.value=nt;d.ctTitle=nt}
+  const b=$('#body');if(b)b.value=ctBody(c);const a=$('#att');if(a)a.value=ctAttText(c);
+  if(b)b.dispatchEvent(new Event('input'));prog=false;DOC.draft.ctAuto=true;store.set('doc',DOC);drawPv()};
+ const fm=$('#ctfm');if(fm){const on=()=>{DOC.draft.ct=ctFormRead('cd_',DOC.draft.ct||{});store.set('doc',DOC);syncText(false)};fm.addEventListener('input',on);fm.addEventListener('change',on)}
+ const b=$('#body');if(b)b.addEventListener('input',()=>{if(!prog&&DOC.draft){DOC.draft.ctAuto=false;store.set('doc',DOC)}});
+ const rf=$('#ct_refill');if(rf)rf.onclick=()=>{syncText(true);toast('계약 내용으로 본문과 붙임을 다시 채웠습니다')};
+ if(DOC.draft.ctAuto!==false&&!DOC.draft.locked)syncText(false);else drawPv()}
+V.draft=[ctDraftView,ctDraftBind];
+// keep
+const _ctKeep={draft:(DOC&&DOC.draft)?{ctype:DOC.draft.ctype,ct:DOC.draft.ct,ctAuto:DOC.draft.ctAuto,ctTitle:DOC.draft.ctTitle}:null};
+/* 기안 저장 때 계약 정보·종류를 함께 보관 (draftBind0의 upd가 DOC.draft를 새로 만들기 때문) */
+try{const _st0=store.set;store.set=function(k,v){if(k==='doc'&&v&&v.draft&&_ctKeep.draft){const d=v.draft;if(d.ctype===undefined&&_ctKeep.draft.ctype)['ctype','ct','ctAuto','ctTitle'].forEach(x=>{if(_ctKeep.draft[x]!==undefined)d[x]=_ctKeep.draft[x]})}if(k==='doc'&&v&&v.draft)_ctKeep.draft={ctype:v.draft.ctype,ct:v.draft.ct,ctAuto:v.draft.ctAuto,ctTitle:v.draft.ctTitle};return _st0.apply(this,arguments)}}catch(e){}
+/* 양식 탭: '계약'을 누르면 계약 정보 칸을 열고, 다른 양식을 누르면 닫음 */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pt .tab');if(!b||CUR!=='draft'||(DOC.draft&&DOC.draft.locked))return;
+ DOC.draft=DOC.draft||{};if(b.dataset.k==='계약'){DOC.draft.ctype='계약';if(!DOC.draft.ct)DOC.draft.ct=ctNew();DOC.draft.ctAuto=true}else{DOC.draft.ctype=''}
+ _ctKeep.draft={ctype:DOC.draft.ctype,ct:DOC.draft.ct,ctAuto:DOC.draft.ctAuto,ctTitle:DOC.draft.ctTitle};store.set('doc',DOC)},true);
+/* 새 문서 작성: 계약 정보 지우기 */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#doc_new');if(!b||CUR!=='draft')return;_ctKeep.draft=null},true);
+/* 인쇄 · PDF: 계약 기안이면 첨부서류를 기안문 뒤에 붙임 */
+try{const _bc=bindCopy;bindCopy=function(text,fn,warn,onPrint,getFiles){_bc.apply(this,arguments);if(CUR!=='draft'||!isCtDraft())return;
+ const extra=()=>ctPages(DOC.draft.ct||ctNew()).map(p=>p.h);
+ const pdf=$('#pdf');if(pdf)pdf.onclick=()=>{if(typeof onPrint==='function')onPrint();const p=$('#paperbox');if(!p)return;otPDF([p.outerHTML.replace('id="paperbox"',''),...extra()],fn)};
+ const prt=$('#prt');if(prt)prt.onclick=()=>{const p=$('#paperbox');if(!p)return;if(typeof onPrint==='function')onPrint();const inc=!!($('#prt_att')&&$('#prt_att').checked);const fls=typeof getFiles==='function'?(getFiles()||[]):[];
+  docPrintWithAtts(p.outerHTML.replace('id="paperbox"','')+extra().join(''),fls,inc,'')}}}catch(e){}
+/* 작성 완료 · 결재 때 계약대장에 자동 등록 */
+try{const _sd=_syncDocToLedger;_syncDocToLedger=function(kind,o,ap,mode){const rec=_sd.apply(this,arguments);
+ try{if(kind==='내부기안'&&rec&&mode!=='reserve'&&o&&o.ctype==='계약'&&o.ct&&o.ct.inLedger!==false){const c=Object.assign({},o.ct);
+  const ex=CT.find(x=>x&&!x.del&&(x.dlId===rec.id||x.pumNo===rec.no));const done=Object.keys(ap||{}).filter(k=>ap[k]&&ap[k].at).length;
+  const r=ctUpsert(Object.assign(c,{pumNo:rec.no,dlId:rec.id,draftSt:done?'결재 '+done+'단계 진행':'작성 완료'}),ex&&ex.id);if(mode==='complete')setTimeout(()=>toast(`계약대장에 ${r.year}-${String(r.no).padStart(3,'0')}로 등록했습니다`),900)}}catch(e){console.error('contract sync',e)}
+ return rec}}catch(e){}
+/* 즐겨찾기 목록에 계약대장 */
+try{const _fc=favCatalog;favCatalog=function(){const C=_fc.apply(this,arguments);if(!C.some(c=>c.k==='docs:contracts'))C.push({k:'docs:contracts',g:'문서관리',l:'계약대장',h:'#contracts'});return C}}catch(e){}
+if(ME&&['contracts','draft'].includes((location.hash||'').slice(1)))try{route()}catch(e){}
 
 /* v36 오류 수정: 초과근무 시간 계산 함수가 빠져 있었음 */
 if(typeof otDurMin==='undefined'){var otDurMin=function(a,b,brk){return otSpanMins(a,b,brk||0)}}
