@@ -765,7 +765,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v37';
+const APP_VER='v38';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -1216,7 +1216,7 @@ const ltabs=()=>LTABS_ALL.filter(t=>!t[2]||isAdm());
 function leaveView0(){
   const LG=ledger();
   if(!ltabs().some(t=>t[0]===lTab))lTab='mine';
-  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rbx:rbxTab,led:()=>ledTab(LG)}[lTab]();
+  let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rbx:rbxTab,rbw:()=>rbEmb('work'),rbo:()=>rbEmb('ord'),rbt:()=>rbEmb('ot'),led:()=>ledTab(LG)}[lTab]();
   if(!isAdm()&&(lTab==='rot'||lTab==='holi'))body='<p class="small">보기 전용입니다. 순번 변경과 교체 기록은 관리자 계정에서 합니다.</p><fieldset class="ro" disabled>'+body+'</fieldset>';
   return `<div class="page-h"><div><h1>근무상황</h1><p>연가·공가·대휴의 발생·사용과 근무 편성, 당직, 초과근무를 한곳에서 관리합니다. 영업팀은 주간 근무 편성표로 직원별 근무·휴무·연가를 한눈에 봅니다. 연가는 결재권자의 승인 뒤에 표에 나타납니다.</p></div></div>
   <div class="tabs" id="lt">${ltabs().map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===lTab}">${t[1]}</button>`).join('')}</div>${body}`;
@@ -1401,7 +1401,7 @@ function ledBind(){
 }
 function leaveBind0(){
   document.querySelectorAll('#lt .tab').forEach(b=>b.onclick=()=>{lTab=b.dataset.t;sel=null;schEdit=false;schDraft=null;route()});
-  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rbx:rbxBind,led:ledBind})[lTab]();
+  ({mine:mineBind,status:statusBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rbx:rbxBind,rbw:rbEmbBind,rbo:rbEmbBind,rbt:rbEmbBind,led:ledBind})[lTab]();
   if(!isAdm())document.querySelectorAll('fieldset.ro .tab,fieldset.ro #ex,fieldset.ro .hn-btn').forEach(b=>b.disabled=false);
 }
 
@@ -3124,7 +3124,7 @@ function docApproveById(id){
   toast(nextAfter?(ns.lab+' 승인 완료 · 다음 결재권자('+nextAfter.lab+' '+nextAfter.nm+')에게 전달되었습니다'):'최종 결재 완료 · 시행 처리되었습니다');
   return true;
 }
-const apprCount=()=>ME?(apprList().length+docPendingForMe().length+(typeof extPendingForMe==='function'?extPendingForMe().length:0)):0;
+const apprCount=()=>ME?(apprList().length+docPendingForMe().length+(typeof extPendingForMe==='function'?extPendingForMe().length:0)+(typeof rbPend==='function'?rbPend():0)):0;
 function homeAppr(){
   const n=apprCount();if(!n)return '';
   return `<a class="card" href="#appr" style="display:flex;align-items:center;gap:12px;margin-bottom:14px;text-decoration:none;color:inherit;border-color:var(--warn)"><span class="pill warn">결재 대기</span><b>${n}건이 내 결재를 기다리고 있습니다</b><span class="small" style="margin-left:auto">결재함 열기 ▶</span></a>`;
@@ -7669,6 +7669,70 @@ function rbxBind(){
   const b=document.getElementById('rbxre');if(b)b.onclick=()=>{rbxLoad(true);route()};
   document.querySelectorAll('#rbxt .tab').forEach(x=>x.onclick=()=>{RBX.m=x.dataset.k;route()});
 }
+
+
+/* ======== v38 · 굿윌 로드북 합치기 ========
+   근무상황부·출장명령서·초과근무명령서는 로드북과 같은 자료(수파베이스 docs) 하나만 씀.
+   이 앱에서는 로드북 화면을 그대로 안에 띄움(자동 로그인: office-api rb_sso → 로드북 ?sso=코드).
+   예전 사무실 앱 자체 탭(초과근무 명령서·출장명령서·근무상황부·로드북 연동)은 숨김. */
+const RB_URL='https://rudxo77-gif.github.io/goodwill-roadbook/';
+const RBQ={work:'tab=work',ord:'tab=ord',ot:'tab=work&sub=ot',ap:'tab=ap',trip:'tab=trip'};
+for(let i=LTABS_ALL.length-1;i>=0;i--)if(['ot','trip','worklog','rbx'].includes(LTABS_ALL[i][0]))LTABS_ALL.splice(i,1);
+LTABS_ALL.splice(1,0,['rbw','근무상황부'],['rbo','출장명령서'],['rbt','초과근무 명령서']);
+const RBDESC={work:'근무상황부(출장·교육·외출·연가 등)를 적고 결재받습니다. 결재선: 팀장 → 사무국장 → 원장',
+  ord:'출장명령서를 적고 결재받습니다. 결재선: 협조(인사) → 팀장 → 사무국장 → 원장. 결재가 끝나면 PDF가 드라이브에 저장됩니다.',
+  ot:'초과근무를 적습니다. 날짜·팀마다 명령서가 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재합니다. 월 단위는 한꺼번에 인쇄만 합니다.',
+  ap:'근무상황부·출장명령서·초과근무명령서·차량 월간 보고서 결재입니다. 고른 건에 손가락으로 한 번 서명하면 처리됩니다.',
+  trip:'차량운행일지입니다. 운전하는 직원은 로드북 주소를 휴대폰 홈 화면에 따로 설치해 써도 됩니다.'};
+async function rbSso(){if(!SRV)return {ok:false,error:'서버 연결 후 사용할 수 있습니다'};return await srv('rb_sso',{})}
+function rbEmb(k,h){
+  return `<div class="rbemb"><div class="row" style="margin-bottom:8px;align-items:center;gap:8px"><span class="small" style="flex:1 1 260px">${esc(RBDESC[k]||'')}</span>
+   <button type="button" class="btn sm" id="rbnew" style="flex:0 0 auto;width:auto">새 창으로 열기</button></div>
+   <iframe id="rbf" data-k="${k}" title="굿윌 로드북" allow="clipboard-write" style="display:block;width:100%;height:${h||'calc(100vh - 230px)'};min-height:560px;border:1px solid var(--line);border-radius:14px;background:#f2f2f7"></iframe>
+   <p class="small" id="rbmsg" style="margin:6px 0 0"></p></div>`;
+}
+async function rbEmbBind(){
+  const f=document.getElementById('rbf');if(!f)return;const k=f.dataset.k;
+  const nb=document.getElementById('rbnew');
+  if(nb)nb.onclick=async()=>{const w=window.open('about:blank','_blank');const j=await rbSso();const u=RB_URL+'?'+RBQ[k]+(j&&j.ok&&j.code?'&sso='+encodeURIComponent(j.code):'');if(w)w.location=u;else location.href=u};
+  const j=await rbSso();
+  if(!document.body.contains(f))return;
+  if(j&&j.ok&&j.code)f.src=RB_URL+'?embed=1&'+RBQ[k]+'&sso='+encodeURIComponent(j.code);
+  else{f.src=RB_URL+'?embed=1&'+RBQ[k];const m=document.getElementById('rbmsg');if(m)m.textContent=(j&&j.error)||'로드북 자동 로그인에 실패했습니다. 로드북 화면에서 직접 로그인해 주세요.'}
+}
+/* 로드북 결재 대기 건수: 로드북 화면이 알려 주는 숫자, 없으면 rb 불러오기로 계산 */
+function rbPend(){
+  if(RBX.pend!=null)return RBX.pend;const D=RBX.d;if(!D||!ME)return 0;
+  const dept=n=>{const a=(D.accounts||[]).find(x=>x.n===n);return a?a.d:''};
+  const own=(r,s)=>s==='stf'?r.who:s==='tl'?((D.owners&&D.owners.tl||{})[r.team||dept(r.who)]||''):((D.owners||{})[s]||'');
+  const SL={works:['tl','dir','ceo'],orders:['hr','tl','dir','ceo'],otms:['hr','tl','dir','ceo'],reports:['stf','tl','dir','ceo']};
+  let n=0;Object.keys(SL).forEach(k=>(D[k]||[]).forEach(r=>SL[k].forEach(s=>{const g=r.sig&&r.sig[s];if(!(g&&g.n)&&own(r,s)===ME.n)n++})));return n;
+}
+addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.gwRoadbook)return;
+  if(ME&&e.data.gwRoadbook.name&&e.data.gwRoadbook.name!==ME.n)return;
+  const p=+e.data.gwRoadbook.pending||0;if(RBX.pend!==p){RBX.pend=p;try{renderNav(CUR)}catch(_){}}});
+setTimeout(()=>{if(ME&&SRV)rbxLoad(true).then(()=>{try{renderNav(CUR)}catch(_){}})},2500);
+/* 결재함: 맨 위에 로드북 서류 결재 화면 */
+function rbApprView(){return `<section class="card" style="margin-bottom:14px"><h2 style="margin-top:0">근무상황부 · 출장명령서 · 초과근무 결재 ${rbPend()?`<span class="pill warn">${rbPend()}건</span>`:''}</h2>${rbEmb('ap','70vh')}</section>`+apprView()}
+function rbApprBind(){apprBind();rbEmbBind()}
+V.appr=[rbApprView,rbApprBind];
+/* 굿윌 로드북 메뉴: 차량운행일지를 이 앱 안에서 */
+function rbView2(){return `<div class="page-h"><div><h1>굿윌 로드북</h1><p>차량운행일지와 차량 관리입니다. 따로 쓰려면 <a href="${RB_URL}" target="_blank" rel="noopener">${RB_URL.replace('https://','')}</a> 를 휴대폰 홈 화면에 추가하고 이름·PIN으로 로그인하세요.</p></div></div>`+rbEmb('trip')}
+V.roadbook=[rbView2,rbEmbBind];
+/* 토요당직·보안당직 초과근무(이 앱 화면에서 켜고 끄는 것)는 로드북 초과근무로도 그대로 반영 */
+let RBM=null;
+const rbOtRow=e=>{const a=acctOf(e.n)||{};return {id:'ox'+e.id,who:e.n,team:otT(a)||e.team||'',d:e.d,t1:e.t1,t2:e.t2,brk:+e.brk||0,cls:e.cls==='휴일'?'휴일':'평일',work:e.work||'',due:e.due||'',c1:e.c1||'',c2:e.c2||'',src:e.src||'',auto:true,office:1}};
+function rbMirrorBase(list){RBM={};(list||[]).filter(e=>e&&+e.auto>=2).forEach(e=>RBM[e.id]=JSON.stringify(e))}
+async function rbMirror(list){
+  if(!SRV||!RBM||!ME)return;
+  const cur={};(list||[]).filter(e=>e&&+e.auto>=2).forEach(e=>cur[e.id]=JSON.stringify(e));
+  const up=Object.keys(cur).filter(id=>cur[id]!==RBM[id]),del=Object.keys(RBM).filter(id=>!(id in cur));RBM=cur;
+  const bad=j=>!j||!j.ok||(j.data&&j.data.error);
+  if(up.length){const j=await srv('rb',{fn:'api_save',args:{items:up.map(id=>({kind:'ot',row:rbOtRow(JSON.parse(cur[id]))}))}});if(bad(j)&&!(j&&j.noacct))toast('로드북 초과근무에 반영하지 못했습니다: '+((j&&(j.error||j.data&&j.data.error))||''))}
+  for(const id of del){const j=await srv('rb',{fn:'api_delete',args:{kind:'ot',id:'ox'+id}});if(bad(j)&&!(j&&j.noacct))toast('로드북 초과근무를 지우지 못했습니다: '+((j&&(j.error||j.data&&j.data.error))||''))}
+}
+rbMirrorBase(typeof OTE!=='undefined'?OTE:[]);
+{const _ss=store.set;store.set=function(k,v){_ss.call(store,k,v);if(k==='ote')rbMirror(_asArr(v,[])).catch(()=>{})}}
 
 /* v36 오류 수정: 초과근무 시간 계산 함수가 빠져 있었음 */
 if(typeof otDurMin==='undefined'){var otDurMin=function(a,b,brk){return otSpanMins(a,b,brk||0)}}
