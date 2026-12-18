@@ -765,7 +765,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v38';
+const APP_VER='v39';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -2192,7 +2192,7 @@ const canMod=p=>BOARD.mode==='local'||(p&&p.aid&&p.aid===BOARD.me.id)||BOARD.me.
 const canAdmin=()=>BOARD.mode==='local'||BOARD.me.canEdit||BOARD.me.isOwner;
 function boardChanged(){if(CUR==='board')renderBoardList();else if(CUR==='home')route()}
 async function boardInit(){
-  const local=()=>{BOARD.mode='local';BOARD.posts=store.get('bposts',[]);BOARD.cmts=store.get('bcmts',[]);boardChanged()};
+  const local=()=>{BOARD.mode='local';BOARD.posts=_asArr(store.get('bposts',[]),[]);BOARD.cmts=_asArr(store.get('bcmts',[]),[]);boardChanged()};
   let db=null;
   try{
     if(window.claude){
@@ -4398,10 +4398,20 @@ function favCatalog(){
 const FAV_DEF=['leave:mine','docs:draft','docs:official','roadbook'];
 const favGet=()=>{const m=store.get('favs',{});return Array.isArray(m[ME.id])?m[ME.id]:FAV_DEF.slice()};
 const favPut=l=>{const m=store.get('favs',{});m[ME.id]=l.slice(0,FAV_MAX);store.set('favs',m)};
+/* 자주 가는 인터넷 페이지 (제목 + 주소 버튼). 사람마다 따로, 이 기기에 저장 */
+const FL_MAX=12;
+const flNorm=u=>{u=String(u||'').trim();if(!u)return '';if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;try{const x=new URL(u);return /^https?:$/.test(x.protocol)&&x.hostname.includes('.')?x.href:''}catch(e){return ''}};
+const flKind=u=>{try{const x=new URL(u),h=x.hostname,p=x.pathname;
+  if(h==='docs.google.com')return p.startsWith('/spreadsheets')?'구글 시트':p.startsWith('/document')?'구글 문서':p.startsWith('/presentation')?'구글 슬라이드':p.startsWith('/forms')?'구글 설문':'구글 문서도구';
+  if(h==='drive.google.com')return '구글 드라이브';if(h==='calendar.google.com')return '구글 캘린더';if(h==='mail.google.com')return 'Gmail';
+  return h.replace(/^www\./,'')}catch(e){return ''}};
+const flGet=()=>{const m=_asObj(store.get('favlinks',{}),{});return _asArr(m[ME.id],[]).filter(x=>x&&flNorm(x.u)).slice(0,FL_MAX)};
+const flPut=l=>{const m=_asObj(store.get('favlinks',{}),{});m[ME.id]=l.slice(0,FL_MAX);store.set('favlinks',m)};
 function favCard(){
   const C=favCatalog(),by=Object.fromEntries(C.map(c=>[c.k,c])),L=favGet().map(k=>by[k]).filter(Boolean);
   return `<section class="card" style="margin-top:14px" id="favc"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">자주 쓰는 작업 <span class="small" style="font-weight:500">${L.length}/${FAV_MAX}</span></h2><button class="btn sm" style="flex:0 0 auto;width:auto" data-fv="__edit">편집</button></div>
-  ${L.length?`<div class="row" style="gap:8px">${L.map(c=>`<button class="btn" data-fv="${esc(c.k)}" style="text-align:left"><span class="small" style="display:block;line-height:1.1">${esc(c.g)}</span><b>${esc(c.l)}</b></button>`).join('')}</div>`:'<p class="small" style="margin:0">아직 고른 작업이 없습니다. “편집”에서 메뉴의 탭을 골라 담을 수 있습니다 (최대 '+FAV_MAX+'개).</p>'}</section>`;
+  ${L.length?`<div class="row" style="gap:8px">${L.map(c=>`<button class="btn" data-fv="${esc(c.k)}" style="text-align:left"><span class="small" style="display:block;line-height:1.1">${esc(c.g)}</span><b>${esc(c.l)}</b></button>`).join('')}</div>`:'<p class="small" style="margin:0">아직 고른 작업이 없습니다. “편집”에서 메뉴의 탭을 골라 담을 수 있습니다 (최대 '+FAV_MAX+'개).</p>'}
+  ${(()=>{const K=flGet();return `<h3 style="margin:14px 0 8px;font-size:14px">자주 가는 인터넷 페이지</h3>`+(K.length?`<div class="row" style="gap:8px">${K.map(x=>`<a class="btn" href="${esc(flNorm(x.u))}" target="_blank" rel="noopener noreferrer" title="${esc(flNorm(x.u))}" style="text-align:left;flex-direction:column;align-items:flex-start;gap:0"><span class="small" style="display:block;line-height:1.1">${esc(flKind(flNorm(x.u)))} ↗</span><b>${esc(x.t||flKind(flNorm(x.u)))}</b></a>`).join('')}</div>`:'<p class="small" style="margin:0">자주 여는 구글 시트나 홈페이지를 “편집”에서 제목과 주소로 넣으면 여기 버튼으로 생깁니다.</p>')})()}</section>`;
 }
 function homeView(){
   let h=homeView0();
@@ -4435,13 +4445,17 @@ function favGo(k){
 }
 function favEdit(){
   const C=favCatalog(),by=Object.fromEntries(C.map(c=>[c.k,c]));
-  let L=favGet().filter(k=>by[k]);
+  let L=favGet().filter(k=>by[k]),K=flGet().map(x=>({t:x.t||'',u:flNorm(x.u)})),fin={t:'',u:''};
   const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='640px';box.style.maxHeight='88vh';box.style.overflowY='auto';
   const draw=()=>{
     const groups=[...new Set(C.map(c=>c.g))];
-    box.innerHTML=`<h2>자주 쓰는 작업 편집</h2><p class="small">홈 화면에 나열할 작업을 최대 ${FAV_MAX}개까지 고릅니다. 나만 적용됩니다.</p>
+    box.innerHTML=`<h2>자주 쓰는 작업·인터넷 페이지 편집</h2><p class="small">홈 화면에 나열할 작업을 최대 ${FAV_MAX}개까지 고릅니다. 나만 적용됩니다.</p>
     <h3 style="margin:10px 0 6px;font-size:14px">내 작업 (${L.length}/${FAV_MAX})</h3>
     <div>${L.map((k,i)=>`<div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:4px"><span style="flex:1 1 auto;min-width:0"><span class="small">${esc(by[k].g)}</span> · <b>${esc(by[k].l)}</b></span><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="up" data-i="${i}"${i?'':' disabled'}>↑</button><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="dn" data-i="${i}"${i<L.length-1?'':' disabled'}>↓</button><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="rm" data-i="${i}">빼기</button></div>`).join('')||'<p class="small">없음</p>'}</div>
+    <h3 style="margin:18px 0 6px;font-size:14px">자주 가는 인터넷 페이지 (${K.length}/${FL_MAX})</h3>
+    <p class="small" style="margin:0 0 6px">구글 시트, 홈페이지 등 주소를 붙여 넣고 제목을 적으면 홈 화면에 버튼이 생깁니다. 누르면 새 창으로 열립니다.</p>
+    <div>${K.map((x,i)=>`<div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:4px"><span style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(x.t||flKind(x.u))}</b> <span class="small">${esc(flKind(x.u))}</span></span><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="lup" data-i="${i}"${i?'':' disabled'}>↑</button><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="ldn" data-i="${i}"${i<K.length-1?'':' disabled'}>↓</button><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="led" data-i="${i}">고치기</button><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="lrm" data-i="${i}">빼기</button></div>`).join('')}</div>
+    ${K.length<FL_MAX?`<div class="row" style="gap:6px;align-items:flex-end;margin-top:6px"><label class="small" style="flex:1 1 140px;display:grid;gap:2px">제목<input id="flt" maxlength="30" placeholder="예) 연가관리 시트" value="${esc(fin.t)}"></label><label class="small" style="flex:3 1 260px;display:grid;gap:2px">주소<input id="flu" inputmode="url" placeholder="https://docs.google.com/spreadsheets/…" value="${esc(fin.u)}"></label><button class="btn sm" style="flex:0 0 auto;width:auto" data-x="ladd">+ 추가</button></div><p class="small" id="flerr" style="color:var(--bad);min-height:1.2em;margin:4px 0 0"></p>`:`<p class="small" style="color:var(--warn)">${FL_MAX}개를 모두 넣었습니다. 더 넣으려면 먼저 빼 주세요.</p>`}
     <h3 style="margin:14px 0 6px;font-size:14px">추가할 수 있는 작업</h3>
     ${groups.map(g=>{const it=C.filter(c=>c.g===g&&!L.includes(c.k));return it.length?`<div class="small" style="margin:8px 0 4px">${esc(g)}</div><div class="row" style="gap:6px">${it.map(c=>`<button class="btn sm" style="flex:0 0 auto;width:auto" data-x="add" data-k="${esc(c.k)}"${L.length>=FAV_MAX?' disabled':''}>+ ${esc(c.l)}</button>`).join('')}</div>`:''}).join('')}
     ${L.length>=FAV_MAX?`<p class="small" style="color:var(--warn)">${FAV_MAX}개를 모두 골랐습니다. 더 담으려면 먼저 빼 주세요.</p>`:''}
@@ -4450,13 +4464,22 @@ function favEdit(){
   draw();
   m.onclick=e=>{
     const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,i=+b.dataset.i;
-    if(x==='add'){if(L.length<FAV_MAX&&!L.includes(b.dataset.k))L.push(b.dataset.k)}
+    const ti=box.querySelector('#flt'),ui=box.querySelector('#flu');if(ti)fin.t=ti.value;if(ui)fin.u=ui.value;
+    if(x==='ladd'){const u=flNorm(fin.u),er=box.querySelector('#flerr');
+      if(!u){if(er)er.textContent='주소를 확인해 주세요. http:// 또는 https:// 로 시작하는 인터넷 주소만 넣을 수 있습니다.';return}
+      if(K.some(y=>y.u===u)){if(er)er.textContent='이미 넣은 주소입니다.';return}
+      K.push({t:fin.t.trim().slice(0,30)||flKind(u),u});fin.t='';fin.u=''}
+    else if(x==='lrm')K.splice(i,1);
+    else if(x==='led'){fin.t=K[i].t;fin.u=K[i].u;K.splice(i,1)}
+    else if(x==='lup'&&i>0)[K[i-1],K[i]]=[K[i],K[i-1]];
+    else if(x==='ldn'&&i<K.length-1)[K[i+1],K[i]]=[K[i],K[i+1]];
+    else if(x==='add'){if(L.length<FAV_MAX&&!L.includes(b.dataset.k))L.push(b.dataset.k)}
     else if(x==='rm')L.splice(i,1);
     else if(x==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
     else if(x==='dn'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];
     else if(x==='reset')L=FAV_DEF.filter(k=>by[k]);
     else if(x==='cancel'){m.close();return}
-    else if(x==='save'){favPut(L);m.close();toast('저장했습니다');route();return}
+    else if(x==='save'){if(fin.u.trim()&&flNorm(fin.u)&&K.length<FL_MAX&&!K.some(y=>y.u===flNorm(fin.u)))K.push({t:fin.t.trim().slice(0,30)||flKind(flNorm(fin.u)),u:flNorm(fin.u)});favPut(L);flPut(K);m.close();toast('저장했습니다');route();return}
     draw();
   };
 }
@@ -6859,7 +6882,7 @@ function hydrateState(){
 function kvApply(force){
   if(!KVL.pend||!Object.keys(KVL.pend).length)return false;
   if(!force&&!kvSafe()){setTimeout(()=>kvApply(),4000);return true}
-  for(const k in KVL.pend){const x=KVL.pend[k];if(x.v==null)continue;const s=JSON.stringify(x.v);try{localStorage.setItem('gw_'+k,s)}catch(e){}KVL.ver[k]=x.ver;KVL.last[k]=s}
+  for(const k in KVL.pend){const x=KVL.pend[k];if(x.v==null)continue;let xv=x.v;for(let i=0;i<4&&typeof xv==='string'&&/^\s*[\[{"]/.test(xv);i++){try{xv=JSON.parse(xv)}catch(e){break}}const s=JSON.stringify(xv);try{localStorage.setItem('gw_'+k,s)}catch(e){}KVL.ver[k]=x.ver;KVL.last[k]=s}
   kvSave();KVL.pend=null;
   hydrateState();
   if(ME&&!srvBooting)route();
