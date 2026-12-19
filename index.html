@@ -1595,7 +1595,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v55';
+const APP_VER='v56';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -2227,8 +2227,7 @@ function homeView0(){
       <p>${esc(ME.t||'밀알송파점')} · ${esc(ME.n)} ${rankLabel(ME)} · 근태, 업무요청, 제출 기한을 한눈에 봅니다.</p>
     </div>
     <div class="h-qbar">
-      <button type="button" class="btn sm pri" id="hq_req">+ 업무요청</button>
-      <button type="button" class="btn sm" id="hq_todo">내 To Do${BOARD.posts.filter(p=>!p.x&&!p.done&&normBCat(p)==='To Do List'&&(p.ownerId===ME.id||(!p.ownerId&&p.by===ME.n))).length?' ('+BOARD.posts.filter(p=>!p.x&&!p.done&&normBCat(p)==='To Do List'&&(p.ownerId===ME.id||(!p.ownerId&&p.by===ME.n))).length+')':''}</button>
+      <button type="button" class="btn sm pri" id="hq_todo">내 To Do${BOARD.posts.filter(p=>!p.x&&!p.done&&normBCat(p)==='To Do List'&&(p.ownerId===ME.id||(!p.ownerId&&p.by===ME.n))).length?' ('+BOARD.posts.filter(p=>!p.x&&!p.done&&normBCat(p)==='To Do List'&&(p.ownerId===ME.id||(!p.ownerId&&p.by===ME.n))).length+')':''}</button>
       <a class="btn sm" href="#draft">내부기안</a>
       <a class="btn sm" href="#leave">근무상황</a>
     </div>
