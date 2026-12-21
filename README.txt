@@ -2,6 +2,12 @@ AMIGO (아미고) — Administration Management In Goodwill Office 배포 파일
 이 폴더의 파일 5개(index.html, manifest.json, sw.js, icon-192.png, icon-512.png)를 GitHub 저장소에 올립니다.
 실제 직원 정보나 비밀번호는 이 파일들에 넣지 마세요.
 
+[v67 변경사항]
+- 계약 담당자: 6개 중 선택 (계약 내부문서 작성 화면)
+- 보내는 사람: 계약 내부문서 작성 화면에서 선택, 메일 창은 그 값을 사용
+- 대표 회신 메일: goodwillsongpa@naver.com 고정
+- 보내는 사람·담당자 목록은 코드에 고정 (CT_CONTACTS)
+
 [v66 변경사항]
 - 보내는 사람 기본값: director-songpa@goodwillstore.org (계약 설정에서 목록 변경)
 - 대표 회신 메일: goodwillsongpa@naver.com (계약 설정에서 변경, 메일의 답장 주소로 지정)
