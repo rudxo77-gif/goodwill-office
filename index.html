@@ -2050,7 +2050,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v67';
+const APP_VER='v68';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -8381,7 +8381,7 @@ async function savePDF(fn,warn){
 .a4 .mt{width:636px;border-collapse:collapse;table-layout:fixed;border:2px solid #000;margin-top:27.4px}
 .a4 .mt>tbody>tr>th,.a4 .mt>tbody>tr>td,.a4 .mt>tr>th,.a4 .mt>tr>td{border:1px solid #000;padding:0 8px;font-size:16.8px;line-height:25px;color:#000;background:#fff;font-weight:400;vertical-align:middle}
 .a4 .mt>tbody>tr>th{text-align:center;padding:0;white-space:nowrap;font-size:16.3px}
-.a4 .mt td.hd1{font-size:14.4px;line-height:24px;white-space:nowrap}
+.a4 .mt td.hd1{font-size:14.4px;line-height:24px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .a4 .mt td.lf b{font-size:17.6px}
 .a4 .mt td.bd .bl{font-size:16.4px}
 .a4 .mt td.lf{text-align:left;vertical-align:middle}

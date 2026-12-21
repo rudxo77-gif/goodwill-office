@@ -2,6 +2,9 @@ AMIGO (아미고) — Administration Management In Goodwill Office 배포 파일
 이 폴더의 파일 5개(index.html, manifest.json, sw.js, icon-192.png, icon-512.png)를 GitHub 저장소에 올립니다.
 실제 직원 정보나 비밀번호는 이 파일들에 넣지 마세요.
 
+[v68 변경사항]
+- 업무연락서 발신 칸: 긴 전화·이메일·담당자 문구가 칸 밖으로 넘치지 않고 자동으로 줄바꿈
+
 [v67 변경사항]
 - 계약 담당자: 6개 중 선택 (계약 내부문서 작성 화면)
 - 보내는 사람: 계약 내부문서 작성 화면에서 선택, 메일 창은 그 값을 사용
