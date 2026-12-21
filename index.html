@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>내손안의 굿윌 사무실</title>
+<title>AMIGO 아미고 — Administration Management In Goodwill Office</title>
+<meta name="apple-mobile-web-app-title" content="AMIGO 아미고">
 <meta name="claude:search" content="내손안의 굿윌 사무실 — 휴가·당직, 문서 작성, 게시판, 매뉴얼을 한 화면에서 처리하는 업무 대시보드 초안입니다. 게시판과 PDF 저장, 직인 날인 기능이 있습니다. 휴가관리대장(연가, 대휴, 영업팀 주간 스케줄러, 토요당직과 보안당직 로테이션), 내부기안·발송공문·업무연락서 작성기와 표 만들기, 굿윌 로드북 바로가기, 담당별 업무 매뉴얼 메뉴가 있습니다. 왼쪽 메뉴로 이동하고 값은 모두 예시입니다. 짙은 초록 사이드바와 밝은 업무 화면으로 구성된 관리자 대시보드입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
 <style>
@@ -1286,6 +1287,459 @@ table.hol select.hsel.mod {
   height: 100%;
 }
 
+/* === v58 감성 메모장 (Emotional Stationery Notepad) === */
+.bmemo-stage {
+  position: relative;
+  border-radius: 24px;
+  padding: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(180, 155, 130, 0.28);
+  box-shadow: 0 18px 42px -18px rgba(92, 68, 48, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transition: background 0.35s ease, border-color 0.35s ease;
+  background:
+    radial-gradient(circle at 12% 16%, rgba(255, 232, 206, 0.85) 0%, transparent 48%),
+    radial-gradient(circle at 88% 18%, rgba(246, 214, 205, 0.72) 0%, transparent 46%),
+    radial-gradient(circle at 75% 88%, rgba(226, 234, 219, 0.78) 0%, transparent 52%),
+    linear-gradient(135deg, #FBF6EE 0%, #F4EAE0 52%, #EFE5DC 100%);
+}
+.bmemo-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.32;
+  background-image: radial-gradient(rgba(120, 96, 74, 0.14) 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+}
+.bmemo-stage[data-theme="sunset"] {
+  border-color: rgba(214, 152, 134, 0.32);
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255, 214, 186, 0.88) 0%, transparent 50%),
+    radial-gradient(circle at 86% 22%, rgba(244, 194, 208, 0.78) 0%, transparent 48%),
+    radial-gradient(circle at 50% 92%, rgba(252, 228, 200, 0.75) 0%, transparent 55%),
+    linear-gradient(140deg, #FDF2EB 0%, #F8E2DC 52%, #F3DCE4 100%);
+}
+.bmemo-stage[data-theme="sage"] {
+  border-color: rgba(140, 168, 146, 0.32);
+  background:
+    radial-gradient(circle at 14% 18%, rgba(220, 236, 222, 0.88) 0%, transparent 50%),
+    radial-gradient(circle at 88% 20%, rgba(242, 238, 218, 0.82) 0%, transparent 48%),
+    radial-gradient(circle at 68% 90%, rgba(206, 226, 214, 0.76) 0%, transparent 54%),
+    linear-gradient(135deg, #F4F7F2 0%, #EAF0E8 52%, #E8EEE6 100%);
+}
+.bmemo-stage[data-theme="dusk"] {
+  border-color: rgba(154, 150, 192, 0.34);
+  background:
+    radial-gradient(circle at 14% 16%, rgba(224, 218, 246, 0.86) 0%, transparent 50%),
+    radial-gradient(circle at 86% 22%, rgba(240, 216, 234, 0.78) 0%, transparent 48%),
+    radial-gradient(circle at 70% 90%, rgba(210, 224, 244, 0.78) 0%, transparent 54%),
+    linear-gradient(135deg, #F4F2FA 0%, #ECE8F6 52%, #E8ECF6 100%);
+}
+.bmemo-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.bmemo-side {
+  background: rgba(255, 253, 249, 0.74);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 18px;
+  padding: 14px;
+  box-shadow: 0 8px 24px -14px rgba(82, 62, 44, 0.16);
+}
+.bmemo-side-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.bmemo-side-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #5C4B3E;
+  letter-spacing: -0.01em;
+}
+.bmemo-add-btn {
+  border: 1px solid rgba(164, 134, 108, 0.34);
+  background: rgba(255, 255, 255, 0.9);
+  color: #5C4B3E;
+  border-radius: 99px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.bmemo-add-btn:hover {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -4px rgba(92, 68, 48, 0.2);
+}
+.bmemo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.bmemo-item {
+  text-align: left;
+  width: 100%;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.56);
+  border-radius: 12px;
+  padding: 10px 11px;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+.bmemo-item:hover {
+  background: rgba(255, 255, 255, 0.88);
+  transform: translateY(-1px);
+}
+.bmemo-item.active {
+  background: #FFFDF9;
+  border-color: rgba(186, 148, 114, 0.45);
+  box-shadow: 0 6px 16px -10px rgba(92, 68, 48, 0.25);
+}
+.bmemo-item-t {
+  font-size: 13px;
+  font-weight: 700;
+  color: #3D3129;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bmemo-item-p {
+  font-size: 11.5px;
+  color: #847467;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bmemo-item-d {
+  font-size: 10.5px;
+  color: #A29285;
+  margin-top: 4px;
+}
+.bmemo-paper {
+  position: relative;
+  background: #FFFCF7;
+  border-radius: 18px;
+  padding: 28px 30px 20px;
+  border: 1px solid rgba(212, 195, 178, 0.58);
+  box-shadow:
+    0 16px 36px -18px rgba(84, 62, 42, 0.22),
+    0 2px 6px rgba(84, 62, 42, 0.05);
+}
+.bmemo-tape {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.6deg);
+  width: 112px;
+  height: 24px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(235, 212, 186, 0.76), rgba(243, 224, 200, 0.84), rgba(232, 208, 182, 0.76));
+  box-shadow: 0 2px 6px rgba(92, 68, 48, 0.12);
+  border-left: 1px dashed rgba(176, 148, 120, 0.38);
+  border-right: 1px dashed rgba(176, 148, 120, 0.38);
+  pointer-events: none;
+}
+.bmemo-stage[data-theme="sunset"] .bmemo-tape {
+  background: linear-gradient(90deg, rgba(244, 198, 188, 0.78), rgba(250, 214, 206, 0.86), rgba(244, 198, 188, 0.78));
+}
+.bmemo-stage[data-theme="sage"] .bmemo-tape {
+  background: linear-gradient(90deg, rgba(198, 218, 202, 0.78), rgba(214, 230, 216, 0.86), rgba(198, 218, 202, 0.78));
+}
+.bmemo-stage[data-theme="dusk"] .bmemo-tape {
+  background: linear-gradient(90deg, rgba(206, 198, 236, 0.78), rgba(222, 216, 244, 0.86), rgba(206, 198, 236, 0.78));
+}
+.bmemo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed rgba(196, 178, 160, 0.55);
+  margin-bottom: 14px;
+}
+.bmemo-date {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #9A8472;
+  text-transform: uppercase;
+}
+.bmemo-sub {
+  font-size: 12px;
+  color: #A49282;
+  margin-top: 2px;
+}
+.bmemo-themes {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(245, 238, 230, 0.72);
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(208, 190, 172, 0.4);
+}
+.bmemo-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.bmemo-dot:hover { transform: scale(1.14); }
+.bmemo-dot.on {
+  box-shadow: 0 0 0 2px #7D6450;
+  transform: scale(1.1);
+}
+.bmemo-title-in {
+  width: 100%;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-size: 19px;
+  font-weight: 700;
+  color: #362C24;
+  padding: 4px 2px 10px;
+  letter-spacing: -0.02em;
+}
+.bmemo-title-in::placeholder { color: #B9A99A; font-weight: 500; }
+.bmemo-body-in {
+  width: 100%;
+  min-height: 352px;
+  resize: vertical;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  font-size: 15px;
+  line-height: 32px;
+  color: #3F352E;
+  padding: 0 4px 16px;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    rgba(196, 178, 160, 0.34) 31px,
+    rgba(196, 178, 160, 0.34) 32px
+  );
+  background-attachment: local;
+  font-family: inherit;
+}
+.bmemo-body-in::placeholder { color: #B8A99B; }
+.bmemo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(196, 178, 160, 0.48);
+}
+.bmemo-meta {
+  font-size: 12px;
+  color: #938273;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.bmemo-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.bmemo-btn {
+  border: 1px solid rgba(182, 158, 136, 0.45);
+  background: #FFFFFF;
+  color: #5C4B3E;
+  border-radius: 10px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+.bmemo-btn:hover {
+  background: #FAF4EC;
+  transform: translateY(-1px);
+}
+.bmemo-btn.save {
+  background: #6D5645;
+  border-color: #6D5645;
+  color: #FFFDF9;
+  box-shadow: 0 4px 12px -4px rgba(109, 86, 69, 0.45);
+}
+.bmemo-btn.save:hover {
+  background: #594536;
+}
+.bmemo-btn.del {
+  color: #B45348;
+  border-color: rgba(196, 118, 108, 0.35);
+}
+.bmemo-btn.del:hover {
+  background: #FDF2F1;
+}
+@media (max-width: 780px) {
+  .bmemo-stage { padding: 16px; border-radius: 18px; }
+  .bmemo-grid { grid-template-columns: 1fr; gap: 14px; }
+  .bmemo-list { flex-direction: row; overflow-x: auto; max-height: none; padding-bottom: 4px; }
+  .bmemo-item { flex: 0 0 170px; }
+  .bmemo-paper { padding: 24px 18px 16px; }
+  .bmemo-body-in { min-height: 280px; }
+}
+
+/* === v59 AMIGO (아미고) Brand Identity === */
+.amigo-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.amigo-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.amigo-mark {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #2563EB 0%, #4F46E5 100%);
+  box-shadow: 0 6px 14px -4px rgba(37, 99, 235, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.amigo-mark svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.amigo-word {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.amigo-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.1;
+}
+.amigo-en {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: #0F172A;
+}
+.amigo-kr {
+  font-size: 11px;
+  font-weight: 700;
+  color: #2563EB;
+  background: #EFF6FF;
+  border: 1px solid #DBEAFE;
+  padding: 2px 7px;
+  border-radius: 99px;
+  letter-spacing: -0.01em;
+}
+.amigo-sub {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748B;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  margin-top: 3px;
+}
+.amigo-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 4px 8px;
+  width: fit-content;
+}
+.amigo-branch img {
+  height: 14px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .amigo-en { color: #F8FAFC; }
+  :root:not([data-theme="light"]) .amigo-kr { color: #93C5FD; background: rgba(37, 99, 235, 0.22); border-color: rgba(96, 165, 250, 0.35); }
+  :root:not([data-theme="light"]) .amigo-sub { color: #94A3B8; }
+  :root:not([data-theme="light"]) .amigo-branch { color: #CBD5E1; background: rgba(30, 41, 59, 0.72); border-color: var(--line); }
+}
+:root[data-theme="dark"] .amigo-en { color: #F8FAFC; }
+:root[data-theme="dark"] .amigo-kr { color: #93C5FD; background: rgba(37, 99, 235, 0.22); border-color: rgba(96, 165, 250, 0.35); }
+:root[data-theme="dark"] .amigo-sub { color: #94A3B8; }
+:root[data-theme="dark"] .amigo-branch { color: #CBD5E1; background: rgba(30, 41, 59, 0.72); border-color: var(--line); }
+
+.amigo-login-wrap {
+  max-width: 430px;
+}
+.amigo-login-hero {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #EFF6FF 0%, #EEF2FF 55%, #F0F9FF 100%);
+  border: 1px solid #DBEAFE;
+}
+.amigo-login-hero .amigo-mark {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+.amigo-login-hero .amigo-mark svg {
+  width: 26px;
+  height: 26px;
+}
+.amigo-login-hero .amigo-en {
+  font-size: 23px;
+}
+.amigo-login-hero .amigo-sub {
+  font-size: 10.5px;
+  color: #475569;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .amigo-login-hero {
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.18) 0%, rgba(79, 70, 229, 0.18) 100%);
+    border-color: rgba(96, 165, 250, 0.28);
+  }
+}
+:root[data-theme="dark"] .amigo-login-hero {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.18) 0%, rgba(79, 70, 229, 0.18) 100%);
+  border-color: rgba(96, 165, 250, 0.28);
+}
+
 /* Protect A4, PDF, Paper & Print Layouts Completely */
 .paper,
 .a4,
@@ -1311,7 +1765,7 @@ const store={get(k,d){try{const v=localStorage.getItem('gw_'+k);if(v==null)retur
 const _asArr=(v,fb=[])=>{if(Array.isArray(v))return v;if(typeof v==='string'){try{const p=JSON.parse(v);if(Array.isArray(p))return p}catch(e){}}return fb};
 const _asObj=(v,fb={})=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'){try{const p=JSON.parse(v);if(p&&typeof p==='object'&&!Array.isArray(p))return p}catch(e){}}return fb};
 function _gwResetAndReload(){try{Object.keys(localStorage).forEach(k=>{if(k.startsWith('gw_'))localStorage.removeItem(k)})}catch(e){}try{sessionStorage.clear()}catch(e){}const done=()=>location.reload();try{const p=[];if('caches' in window)p.push(caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))));if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)p.push(navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))));Promise.all(p).finally(done)}catch(e){done()}}
-function _showBootError(err){try{const s=$('#side'),m=$('#main');if(s&&!s.innerHTML)s.innerHTML='<div class="brand"><b class="ttl"><small>내손안의</small>굿윌 사무실</b><span>밀알송파점</span></div>';if(m){m.innerHTML='<section class="card" style="max-width:460px;margin:40px auto"><h2>화면을 불러오는 중 문제가 발생했습니다</h2><p class="small">이 기기에 남아 있던 이전 버전 임시 데이터 또는 캐시가 충돌했을 수 있습니다. 아래 버튼을 누르면 임시 캐시만 정리하고 다시 로그인합니다(서버 데이터는 안전합니다).</p><p class="small" style="color:var(--bad);word-break:break-all">'+esc(String(err&&err.message||err||'알 수 없는 오류'))+'</p><div class="row" style="margin-top:12px"><button class="btn pri" id="_gw_rst">캐시·임시 데이터 초기화 후 다시 열기</button></div></section>';const b=$('#_gw_rst');if(b)b.onclick=_gwResetAndReload}}catch(e){}}
+function _showBootError(err){try{const s=$('#side'),m=$('#main');if(s&&!s.innerHTML)s.innerHTML='<div class="brand"><b class="ttl"><small>AMIGO</small>아미고</b><span>밀알송파점</span></div>';if(m){m.innerHTML='<section class="card" style="max-width:460px;margin:40px auto"><h2>화면을 불러오는 중 문제가 발생했습니다</h2><p class="small">이 기기에 남아 있던 이전 버전 임시 데이터 또는 캐시가 충돌했을 수 있습니다. 아래 버튼을 누르면 임시 캐시만 정리하고 다시 로그인합니다(서버 데이터는 안전합니다).</p><p class="small" style="color:var(--bad);word-break:break-all">'+esc(String(err&&err.message||err||'알 수 없는 오류'))+'</p><div class="row" style="margin-top:12px"><button class="btn pri" id="_gw_rst">캐시·임시 데이터 초기화 후 다시 열기</button></div></section>';const b=$('#_gw_rst');if(b)b.onclick=_gwResetAndReload}}catch(e){}}
 window.addEventListener('error',e=>{try{const m=$('#main');if(m&&!m.innerHTML.trim())_showBootError(e.error||e.message)}catch(_){}});
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2000)}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('복사했습니다')}catch(e){toast('복사하지 못했습니다. 미리보기를 직접 선택해 복사하세요')}}
@@ -1458,7 +1912,8 @@ const lvOK=l=>!l.x&&(l.st===undefined||l.st==='승인');
 const usedOf=(n,Y)=>{const yr=String(Y||TODAY_S.slice(0,4));return leave.filter(l=>l.n===n&&lvOK(l)&&String(l.d||'').startsWith(yr)&&(!l.kind||l.kind==='연차')).reduce((a,b)=>a+b.days,0)};
 
 /* ---------- 로그인·계정 ---------- */
-const brandHtml=()=>'<div class="brand"><span class="logoplate"><img src="'+IMG.s+'" alt="굿윌스토어 로고"></span><b class="ttl"><small>내손안의</small>굿윌 사무실</b><span>밀알송파점</span></div>';
+const AMIGO_SVG='<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 5.5L7.5 25.5M16 5.5L24.5 25.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.2 18.8C12.7 20.6 19.3 20.6 20.8 18.8" stroke="#93E8FF" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const brandHtml=()=>'<div class="brand amigo-brand"><div class="amigo-top"><span class="amigo-mark">'+AMIGO_SVG+'</span><div class="amigo-word"><div class="amigo-name-row"><span class="amigo-en">AMIGO</span><span class="amigo-kr">아미고</span></div><div class="amigo-sub">Administration Management<br>In Goodwill Office</div></div></div><div class="amigo-branch"><img src="'+IMG.s+'" alt="굿윌스토어 로고"><span>굿윌스토어 밀알송파점</span></div></div>';
 function modal(html){const m=document.createElement('div');m.className='mdl';m.innerHTML='<div class="mbox" role="dialog" aria-modal="true">'+html+'</div>';document.body.appendChild(m);m.close=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()};return m}
 async function hashPin(id,pin){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('gw:'+id+':'+pin));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'p:'+btoa(id+pin)}}
 const SESS_MS=60*60*1000,FAILMAX=5,LOCK_MS=5*60*1000;
@@ -1595,16 +2050,18 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v56';
+const APP_VER='v61';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
   const bootHtml=boot?`<section class="card" style="margin-top:14px"><h2>처음 시작 안내</h2><p class="small">아직 관리자가 비밀번호를 정하지 않았습니다. 아래 관리자 계정으로 들어가 본인 비밀번호를 정하면 이 안내는 사라집니다. 이후 직원 계정과 임시 비밀번호는 '계정 관리'에서 만듭니다.</p><div class="tbl-wrap"><table><thead><tr><th>이름</th><th>임시 비밀번호</th></tr></thead><tbody>${ACCTS.filter(a=>a.adm&&!a.off&&a.tmp).map(a=>`<tr><td>${esc(a.n)}</td><td><code>${esc(a.tmp)}</code></td></tr>`).join('')}</tbody></table></div></section>`:'';
   $('#main').innerHTML=`<div class="page-h"><div><h1>로그인</h1><p>관리자가 등록해 둔 이름으로 들어갑니다. 이름이나 비밀번호를 모르면 관리자에게 문의하세요. 이 창을 닫거나 컴퓨터를 다시 켜면 다시 로그인해야 합니다.</p></div></div>
-  <div style="max-width:400px"><section class="card"><form id="lgf"><label class="f">이름<input class="in" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="등록된 이름"></label>
+  <div class="amigo-login-wrap"><section class="card">
+   <div class="amigo-login-hero"><span class="amigo-mark">${AMIGO_SVG}</span><div class="amigo-word"><div class="amigo-name-row"><span class="amigo-en">AMIGO</span><span class="amigo-kr">아미고</span></div><div class="amigo-sub">Administration Management In Goodwill Office</div></div></div>
+   <form id="lgf"><label class="f">이름<input class="in" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="등록된 이름"></label>
    <label class="f" style="margin-top:10px">비밀번호<input class="in" id="lp" type="password" autocomplete="current-password" maxlength="40"></label>
-   <button class="btn pri" id="lgb" style="margin-top:14px;width:100%;justify-content:center">로그인</button>
-   <p class="small" id="lerr" role="alert" style="color:var(--bad);min-height:1.4em;margin:8px 0 0"></p></form></section><div class="small" style="text-align:right;margin-top:6px;opacity:.65">내손안의 굿윌 사무실 ${APP_VER}</div>${bootHtml}</div>`;
+   <button class="btn pri" id="lgb" style="margin-top:14px;width:100%;justify-content:center">아미고 로그인</button>
+   <p class="small" id="lerr" role="alert" style="color:var(--bad);min-height:1.4em;margin:8px 0 0"></p></form></section><div class="small" style="text-align:right;margin-top:6px;opacity:.7">AMIGO 아미고 · ${APP_VER}</div>${bootHtml}</div>`;
   $('#lgf').onsubmit=async e=>{e.preventDefault();$('#lgb').disabled=true;const msg=await doLogin($('#lu').value,$('#lp').value);{const g=$('#lgb');if(g)g.disabled=false}if(msg){$('#lerr').textContent=msg;$('#lp').value='';$('#lp').focus()}};
   $('#lu').focus();
 }
@@ -3441,10 +3898,11 @@ const SAMPLE_POSTS=()=>[
 function boardView(){
   const note=SRV?'<span class="pill ok">공유 게시판 (서버 동기화)</span>':BOARD.mode==='shared'?'<span class="pill ok">공유 게시판</span>':BOARD.mode==='local'?'<span class="pill warn">이 브라우저에만 저장 · 다른 직원에게 보이지 않음</span>':'<span class="pill info">불러오는 중</span>';
   const reqCnt=boardPendingReqCount();
-  return `<div class="page-h"><div><h1>게시판</h1><p>공지, 업무요청, 자료실, 자유게시판과 나만의 To Do List를 한곳에서 관리합니다. ${note}</p></div><button class="btn pri" id="bnew">글쓰기</button></div>
+  const isMemo=bCat==='메모장';
+  return `<div class="page-h"><div><h1>게시판</h1><p>공지, 업무요청, 자료실, 자유게시판과 나만의 To Do List·메모장을 한곳에서 관리합니다. ${note}</p></div><button class="btn pri" id="bnew" style="display:${isMemo?'none':''}">글쓰기</button></div>
   <div id="bnotif"></div>
   <div id="bform"></div>
-  <div class="row" style="margin-bottom:12px;align-items:center"><div class="tabs" id="bc" style="margin:0;flex:2 1 340px">${['전체',...BCATS].map(c=>`<button class="tab" data-c="${c}" aria-selected="${c===bCat}">${c}${c==='업무요청'&&reqCnt?` <span class="pill bad" style="margin-left:4px;padding:0 6px;font-size:11px">${reqCnt}</span>`:''}</button>`).join('')}</div><input class="in" id="bq" value="${esc(bQ)}" placeholder="제목·내용·협조자 검색" aria-label="검색" style="flex:1 1 180px"></div>
+  <div class="row" style="margin-bottom:12px;align-items:center"><div class="tabs" id="bc" style="margin:0;flex:2 1 380px">${['전체',...BCATS,'메모장'].map(c=>`<button class="tab" data-c="${c}" aria-selected="${c===bCat}">${c}${c==='업무요청'&&reqCnt?` <span class="pill bad" style="margin-left:4px;padding:0 6px;font-size:11px">${reqCnt}</span>`:''}</button>`).join('')}</div><input class="in" id="bq" value="${esc(bQ)}" placeholder="제목·내용·협조자 검색" aria-label="검색" style="flex:1 1 180px;display:${isMemo?'none':''}"></div>
   <div id="btodo_bar" style="display:${bCat==='To Do List'?'flex':'none'};gap:6px;margin-bottom:12px;align-items:center">
     <button type="button" class="btn sm ${bTodoFilter==='all'?'pri':''}" data-tf="all">전체</button>
     <button type="button" class="btn sm ${bTodoFilter==='open'?'pri':''}" data-tf="open">진행 중</button>
@@ -3599,8 +4057,196 @@ function composerBind(){
   };
 }
 function renderComposer(){const h=$('#bform');if(!h)return;h.innerHTML=bOpen?composerHTML():'';if(bOpen)composerBind()}
+let _bmemoTimer=null;
+function _bmemoKey(){return 'bmemo_v1_'+((ME&&ME.id)||'guest');}
+function _bmemoNow(){
+  const d=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function _bmemoDateHead(){
+  const d=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  const wd=['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()];
+  return `${d.getFullYear()}. ${p(d.getMonth()+1)}. ${p(d.getDate())} · ${wd}`;
+}
+function _bmemoLoad(){
+  let st=store.get(_bmemoKey(),null);
+  if(!st||!Array.isArray(st.items)){
+    const id='m_'+Date.now();
+    st={theme:'cream',activeId:id,items:[{id,title:'',body:'',updatedAt:_bmemoNow()}]};
+    store.set(_bmemoKey(),st);
+  }
+  if(!st.items.length){
+    const id='m_'+Date.now();
+    st.items.push({id,title:'',body:'',updatedAt:_bmemoNow()});
+    st.activeId=id;
+    store.set(_bmemoKey(),st);
+  }
+  if(!st.items.some(x=>x.id===st.activeId))st.activeId=st.items[0].id;
+  if(!st.theme)st.theme='cream';
+  return st;
+}
+function _bmemoSaveState(st){store.set(_bmemoKey(),st);}
+function _bmemoTitle(m){
+  const t=(m.title||'').trim();
+  if(t)return t;
+  const first=(m.body||'').split(/\r?\n/).map(s=>s.trim()).find(Boolean);
+  return first?first.slice(0,22):'제목 없는 메모';
+}
+function _bmemoPreview(m){
+  const lines=(m.body||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!lines.length)return '내용 없음';
+  const idx=(m.title||'').trim()?0:(lines.length>1?1:0);
+  return lines[idx].slice(0,30);
+}
+function renderBoardMemo(el){
+  const st=_bmemoLoad();
+  const cur=st.items.find(x=>x.id===st.activeId)||st.items[0];
+  const themes=[
+    {id:'cream',label:'크림 페이퍼',bg:'linear-gradient(135deg,#F8E7D2,#E8D7C5)'},
+    {id:'sunset',label:'노을 파스텔',bg:'linear-gradient(135deg,#FCD5BE,#F2BDCB)'},
+    {id:'sage',label:'보태니컬 린넨',bg:'linear-gradient(135deg,#D5E8D8,#EAE6CF)'},
+    {id:'dusk',label:'새벽 라벤더',bg:'linear-gradient(135deg,#DCD4F6,#DCE6F7)'}
+  ];
+  const listHtml=st.items.map(m=>`<button type="button" class="bmemo-item ${m.id===cur.id?'active':''}" data-mid="${esc(m.id)}">
+    <div class="bmemo-item-t">${esc(_bmemoTitle(m))}</div>
+    <div class="bmemo-item-p">${esc(_bmemoPreview(m))}</div>
+    <div class="bmemo-item-d">${esc(m.updatedAt||'')}</div>
+  </button>`).join('');
+  el.innerHTML=`<section class="bmemo-stage" id="bmemo_stage" data-theme="${esc(st.theme)}">
+    <div class="bmemo-grid">
+      <aside class="bmemo-side">
+        <div class="bmemo-side-top">
+          <span class="bmemo-side-title">내 메모 (${st.items.length})</span>
+          <button type="button" class="bmemo-add-btn" id="bmemo_new">+ 새 메모</button>
+        </div>
+        <div class="bmemo-list" id="bmemo_list">${listHtml}</div>
+      </aside>
+      <div class="bmemo-paper">
+        <div class="bmemo-tape" aria-hidden="true"></div>
+        <div class="bmemo-head">
+          <div>
+            <div class="bmemo-date">${_bmemoDateHead()}</div>
+            <div class="bmemo-sub">나만 볼 수 있는 개인 메모장 · 떠오르는 생각을 편하게 적어두세요</div>
+          </div>
+          <div class="bmemo-themes" title="배경 감성 테마 변경">
+            ${themes.map(t=>`<button type="button" class="bmemo-dot ${st.theme===t.id?'on':''}" data-mth="${t.id}" title="${t.label}" aria-label="${t.label}" style="background:${t.bg}"></button>`).join('')}
+          </div>
+        </div>
+        <input class="bmemo-title-in" id="bmemo_t" value="${esc(cur.title||'')}" placeholder="제목 없이 바로 적으셔도 좋아요">
+        <textarea class="bmemo-body-in" id="bmemo_b" placeholder="아무 말이나 편하게 적어보세요. 입력하는 내용은 자동으로 저장되며, 아래 저장 버튼으로도 바로 저장할 수 있습니다.">${esc(cur.body||'')}</textarea>
+        <div class="bmemo-foot">
+          <div class="bmemo-meta">
+            <span id="bmemo_stat">저장됨 · ${esc(cur.updatedAt||'')}</span>
+            <span id="bmemo_cnt">${(cur.body||'').length}자</span>
+          </div>
+          <div class="bmemo-acts">
+            <button type="button" class="bmemo-btn" id="bmemo_copy">복사</button>
+            <button type="button" class="bmemo-btn del" id="bmemo_del">삭제</button>
+            <button type="button" class="bmemo-btn save" id="bmemo_save">저장</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>`;
+  const commit=(showToast)=>{
+    const s=_bmemoLoad();
+    const item=s.items.find(x=>x.id===s.activeId)||s.items[0];
+    const tEl=$('#bmemo_t'),bEl=$('#bmemo_b');
+    if(!item||!tEl||!bEl)return;
+    item.title=tEl.value;
+    item.body=bEl.value;
+    item.updatedAt=_bmemoNow();
+    _bmemoSaveState(s);
+    const stat=$('#bmemo_stat');if(stat)stat.textContent='저장됨 · '+item.updatedAt;
+    const cnt=$('#bmemo_cnt');if(cnt)cnt.textContent=item.body.length+'자';
+    const row=document.querySelector('#bmemo_list .bmemo-item[data-mid="'+item.id+'"]');
+    if(row){
+      const rt=row.querySelector('.bmemo-item-t'),rp=row.querySelector('.bmemo-item-p'),rd=row.querySelector('.bmemo-item-d');
+      if(rt)rt.textContent=_bmemoTitle(item);
+      if(rp)rp.textContent=_bmemoPreview(item);
+      if(rd)rd.textContent=item.updatedAt;
+    }
+    if(showToast)toast('메모를 저장했습니다');
+  };
+  const sched=()=>{
+    const bEl=$('#bmemo_b'),cnt=$('#bmemo_cnt'),stat=$('#bmemo_stat');
+    if(bEl&&cnt)cnt.textContent=bEl.value.length+'자';
+    if(stat)stat.textContent='작성 중...';
+    if(_bmemoTimer)clearTimeout(_bmemoTimer);
+    _bmemoTimer=setTimeout(()=>commit(false),500);
+  };
+  const tIn=$('#bmemo_t'),bIn=$('#bmemo_b');
+  if(tIn)tIn.oninput=sched;
+  if(bIn){
+    bIn.oninput=sched;
+    bIn.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(_bmemoTimer)clearTimeout(_bmemoTimer);commit(true)}};
+  }
+  const saveBtn=$('#bmemo_save');
+  if(saveBtn)saveBtn.onclick=()=>{if(_bmemoTimer)clearTimeout(_bmemoTimer);commit(true)};
+  const copyBtn=$('#bmemo_copy');
+  if(copyBtn)copyBtn.onclick=async()=>{
+    const txt=[($('#bmemo_t')&&$('#bmemo_t').value||'').trim(),($('#bmemo_b')&&$('#bmemo_b').value||'')].filter(Boolean).join('\n\n');
+    if(!txt){toast('복사할 내용이 없습니다');return}
+    try{await navigator.clipboard.writeText(txt);toast('메모 내용을 복사했습니다')}catch(e){toast('복사에 실패했습니다')}
+  };
+  const newBtn=$('#bmemo_new');
+  if(newBtn)newBtn.onclick=()=>{
+    if(_bmemoTimer)clearTimeout(_bmemoTimer);
+    commit(false);
+    const s=_bmemoLoad();
+    const id='m_'+Date.now()+'_'+Math.floor(Math.random()*1000);
+    s.items.unshift({id,title:'',body:'',updatedAt:_bmemoNow()});
+    s.activeId=id;
+    _bmemoSaveState(s);
+    renderBoardMemo(el);
+    $('#bmemo_b')&&$('#bmemo_b').focus();
+  };
+  const delBtn=$('#bmemo_del');
+  if(delBtn)delBtn.onclick=()=>{
+    const s=_bmemoLoad();
+    const curItem=s.items.find(x=>x.id===s.activeId);
+    const empty=!curItem||(!(curItem.title||'').trim()&&!(curItem.body||'').trim());
+    if(!empty&&!delBtn.dataset.s){
+      delBtn.dataset.s='1';delBtn.textContent='한 번 더 눌러 삭제';
+      setTimeout(()=>{if(delBtn){delBtn.dataset.s='';delBtn.textContent='삭제'}},3000);
+      return;
+    }
+    if(_bmemoTimer)clearTimeout(_bmemoTimer);
+    s.items=s.items.filter(x=>x.id!==s.activeId);
+    if(!s.items.length){
+      const id='m_'+Date.now();
+      s.items.push({id,title:'',body:'',updatedAt:_bmemoNow()});
+    }
+    s.activeId=s.items[0].id;
+    _bmemoSaveState(s);
+    renderBoardMemo(el);
+    toast('메모를 삭제했습니다');
+  };
+  document.querySelectorAll('#bmemo_list .bmemo-item').forEach(btn=>btn.onclick=()=>{
+    if(_bmemoTimer)clearTimeout(_bmemoTimer);
+    commit(false);
+    const s=_bmemoLoad();
+    s.activeId=btn.dataset.mid;
+    _bmemoSaveState(s);
+    renderBoardMemo(el);
+  });
+  document.querySelectorAll('#bmemo_stage .bmemo-dot').forEach(dot=>dot.onclick=()=>{
+    const s=_bmemoLoad();
+    s.theme=dot.dataset.mth;
+    _bmemoSaveState(s);
+    const stg=$('#bmemo_stage');if(stg)stg.setAttribute('data-theme',s.theme);
+    document.querySelectorAll('#bmemo_stage .bmemo-dot').forEach(x=>x.classList.toggle('on',x.dataset.mth===s.theme));
+  });
+}
 function renderBoardList(){
   const el=$('#bl');if(!el)return;
+  if(bCat==='메모장'){
+    if($('#bnotif'))$('#bnotif').innerHTML='';
+    renderBoardMemo(el);
+    return;
+  }
   const nf=$('#bnotif');
   if(nf){
     const pend=boardPendingReqCount();
@@ -3663,9 +4309,13 @@ function boardBind(){
   $('#bnew').onclick=()=>{bOpen=true;bEdit=null;BTBL=[];bLinks=[];bFiles=[];renderComposer();$('#btitle')&&$('#btitle').focus()};
   document.querySelectorAll('#bc .tab').forEach(b=>b.onclick=()=>{
     bCat=b.dataset.c;
+    const isMemo=bCat==='메모장';
     if(bCat!=='업무요청')bMineOnly=false;
+    if(isMemo&&bOpen){bOpen=false;bEdit=null;renderComposer()}
     document.querySelectorAll('#bc .tab').forEach(x=>x.setAttribute('aria-selected',x.dataset.c===bCat));
     if($('#btodo_bar'))$('#btodo_bar').style.display=bCat==='To Do List'?'flex':'none';
+    if($('#bnew'))$('#bnew').style.display=isMemo?'none':'';
+    if($('#bq'))$('#bq').style.display=isMemo?'none':'';
     renderBoardList();
   });
   document.querySelectorAll('#btodo_bar [data-tf]').forEach(b=>b.onclick=()=>{
@@ -6364,7 +7014,7 @@ function sendContractAlarms() {
   list.forEach(function (a) {
     const key = a.id + '|' + a.date;
     if (a.date <= today && a.date >= from && !sent[key]) {
-      MailApp.sendEmail({ to: a.to, subject: a.subject, body: a.body, name: '내손안의 굿윌 사무실' });
+      MailApp.sendEmail({ to: a.to, subject: a.subject, body: a.body, name: 'AMIGO 아미고 (굿윌스토어 밀알송파점)' });
       sent[key] = today;
     }
   });
@@ -7440,7 +8090,7 @@ function lvDoPrint(n,kind){
 
 /* ---- 주간 색상: 생산 · 할인 ---- */
 const WKC={'빨':['빨강','#ef4444','#fff'],'노':['노랑','#facc15','#3b2f00'],'초':['초록','#22c55e','#fff'],'파':['파랑','#3b82f6','#fff'],'검':['검정','#374151','#fff']};
-const WK_PROD=['노','초','파','검','빨'],WK_DISC=['빨','노','초','파','검'];
+const WK_PROD=['검','빨','노','초','파'],WK_DISC=['빨','노','초','파','검'];
 function wkInfo(d){
   const mon=mondayOf(d),k=Math.floor(diffD(mon,'2027-01-04')/7),m5=x=>((x%5)+5)%5;
   return{k,mon,n:k+1,prod:WK_PROD[m5(k)],disc:WK_DISC[m5(k)]};
