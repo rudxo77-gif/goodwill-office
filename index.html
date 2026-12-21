@@ -2050,7 +2050,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v61';
+const APP_VER='v62';
 function renderLogin(){
   $('#side').innerHTML=brandHtml();
   const boot=!SRV&&!ACCTS.some(a=>a.adm&&!a.off&&a.pin);
@@ -3087,6 +3087,7 @@ function _syncDocToLedger(kind, o, apMap, mode){
     attName:attName||(ex&&ex.attName)||'',
     pages:(o.pages!=null&&String(o.pages).trim()!=='')?String(o.pages).trim():((ex&&ex.pages)||'1'),
     method:kind==='발송공문'?((o.method||(ex&&ex.method)||'이메일')):((ex&&ex.method)||''),
+    toMail:kind==='발송공문'?((o.toMail!==undefined?o.toMail:(ex&&ex.toMail)||'')):((ex&&ex.toMail)||''),
     cat:kind==='발송공문'?((o.cat||(ex&&ex.cat)||'')):(DOC_CAT_MAP[mid]||(ex&&ex.cat)||''),
     note:(o.note!==undefined?o.note:(ex&&ex.note)||''),
     appr:JSON.parse(JSON.stringify(apMap||{})),
@@ -3280,13 +3281,13 @@ function offView0(){
   const raw=DOC.off||{};
   const dtDef=(!raw.dt||raw.dt==='2026. 12. 10.')?todayDocDate():raw.dt;
   const noDef=(!raw.no||/^굿윌송파2026-12-002$/.test(raw.no))?nextDocNo('발송공문','',docDateToISO(dtDef).slice(0,4)):raw.no;
-  const d=Object.assign({rc:'수신자 참조',title:'',body:'1. 귀 기관의 무궁한 발전을 기원합니다.\n2. 아래와 같이 협조를 요청드립니다.\n  가. 기간: \n  나. 내용: \n  다. 문의: 굿윌스토어 밀알송파점 (02-6913-9134)',att:'',dr:dl0.dr,mg:dl0.mg,tl:dl0.tl,sg:dl0.sg,sj:dl0.sj,no:noDef,dt:dtDef,pages:'1',method:'이메일',cat:'',note:'',locked:false,dlId:''},raw,{dt:dtDef,no:noDef});
+  const d=Object.assign({rc:'수신자 참조',title:'',body:'1. 귀 기관의 무궁한 발전을 기원합니다.\n2. 아래와 같이 협조를 요청드립니다.\n  가. 기간: \n  나. 내용: \n  다. 문의: 굿윌스토어 밀알송파점 (02-6913-9134)',att:'',dr:dl0.dr,mg:dl0.mg,tl:dl0.tl,sg:dl0.sg,sj:dl0.sj,no:noDef,dt:dtDef,pages:'1',method:'이메일',toMail:'',cat:'',note:'',locked:false,dlId:''},raw,{dt:dtDef,no:noDef});
   if(!d.dr&&!d.tl&&!d.sg&&!d.sj)Object.assign(d,dl0);
   const lk=!!d.locked;
   const dlRec=d.dlId?_dlFindById(d.dlId):null;
   return `<div class="page-h"><div><h1>발송공문</h1><p>외부 발송 공문은 팀과 관계없이 <b>굿윌송파 연도-순번(예: 굿윌송파 2026-004)</b> 형식으로 자동 채번됩니다. 작성 완료 후 기안자부터 결재를 진행해 주세요.</p></div>
   <div class="row" style="gap:6px;flex:0 0 auto"><button type="button" class="btn sm" id="doc_new">새 공문 작성</button></div></div>
-  ${lk?`<div class="card" style="margin-bottom:12px;border-color:var(--ok);background:var(--accent-soft);padding:12px 16px"><div class="row" style="align-items:center;justify-content:space-between;gap:10px"><div><span class="pill ok">작성 완료</span> <b>문서발송대장에 기록되었습니다 (${esc(d.no)})</b> ${dlRec&&dlRec.printed?'<span class="pill info">인쇄됨</span>':''}<div class="small" style="margin-top:4px">수정이 필요하면 <b>수정하기</b>를 누르세요. 아래에서 <b>기안자 승인(서명)</b>을 누르면 다음 결재권자의 결재함으로 전달됩니다.</div></div><button type="button" class="btn sm" id="doc_unlock" style="flex:0 0 auto">수정하기</button></div></div>`:''}
+  ${lk?`<div class="card" style="margin-bottom:12px;border-color:var(--ok);background:var(--accent-soft);padding:12px 16px"><div class="row" style="align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><span class="pill ok">작성 완료</span> <b>문서발송대장에 기록되었습니다 (${esc(d.no)})</b> ${dlRec&&dlRec.printed?'<span class="pill info">인쇄됨</span>':''} ${dlRec&&dlRec.mails&&dlRec.mails.length?`<span class="pill ok">메일 발송 ${dlRec.mails.length}회</span>`:''}<div class="small" style="margin-top:4px">수정이 필요하면 <b>수정하기</b>를 누르세요. 원장 결재 완료 후 <b>상대방에게 메일 발송</b>으로 직인이 날인된 공문 PDF를 바로 보낼 수 있습니다.</div></div><div class="row" style="gap:6px;flex:0 0 auto"><button type="button" class="btn sm ${apvAll(d)?'pri':''}" id="doc_mail" style="flex:0 0 auto">상대방에게 메일 발송</button><button type="button" class="btn sm" id="doc_unlock" style="flex:0 0 auto">수정하기</button></div></div></div>`:''}
   <div class="split"><section class="card form" id="docform">
    ${f('rc','수신 (공문 위쪽)',d.rc)}${f('rcl','수신자 (공문 아래쪽 · 위쪽과 다를 때 별도 입력)',d.rcl!==undefined?d.rcl:(dxGet().rcl||''),'area','공문 아래쪽 수신자 줄에 표시할 내용 (예: 굿윌스토어 밀알○○점 원장)')}${f('title','공문 제목',d.title)}${f('body','공문 본문',d.body,'area')}
    <div><b style="font-size:13px">표</b><div id="tb" style="margin-top:6px"></div></div>
@@ -3301,6 +3302,9 @@ function offView0(){
      ${f('cat','업무분류',d.cat||'','text','예: 인사, 총무')}
      ${f('note','비고',d.note||'','text','선택 입력')}
    </div>
+   <div class="row" id="toMail_wrap" style="${(d.method||'이메일')==='이메일'?'':'display:none'}">
+     <label class="f" style="flex:1 1 280px">상대방 이메일 (발송방법이 이메일일 때 수신처)<input class="in" id="toMail" type="email" value="${esc(d.toMail||'')}" placeholder="예: partner@org.or.kr (여러 명은 쉼표로 구분)"></label>
+   </div>
    <div class="row" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap">
      ${lk?`<button type="button" class="btn" id="doc_unlock2">수정하기</button>`:`<button type="button" class="btn" id="doc_reserve" title="작성 완료 전에 대장에 이 번호를 먼저 잡아둡니다">번호 선점 (대장 미리 등록)</button><button type="button" class="btn pri" id="doc_complete">작성 완료 (대장 기록)</button>`}
      ${dlRec&&dlRec.reserved&&!lk?'<span class="pill info" style="align-self:center">번호 선점됨</span>':''}
@@ -3314,7 +3318,7 @@ const activeApvRoles=n=>{const r=APV_ROLES.filter(([k])=>(n&&n[k]||'').trim());r
 const apvAll=n=>{const r=activeApvRoles(n);return r.length>0&&r.every(([k])=>APV[k]&&APV[k].at&&(n[k]||'').trim())};
 function offBind0(){
   const lk=!!(DOC.off&&DOC.off.locked);
-  const ids=['rc','rcl','title','body','att','dr','mg','tl','sg','sj','no','dt','pages','method','cat','note'];let cur={};
+  const ids=['rc','rcl','title','body','att','dr','mg','tl','sg','sj','no','dt','pages','method','toMail','cat','note'];let cur={};
   if(!Array.isArray(TBL.off))TBL.off=[];
   const applyLock=locked=>{
     const box=$('#docform');if(!box)return;
@@ -3352,6 +3356,7 @@ function offBind0(){
   document.querySelectorAll('#ot .tab').forEach(b=>b.onclick=()=>{offTab=b.dataset.v;draw()});
   const upd=()=>{
     ids.forEach(i=>cur[i]=gv(i));
+    const tmw=$('#toMail_wrap');if(tmw)tmw.style.display=(cur.method||'이메일')==='이메일'?'':'none';
     cur.tables=TBL.off;
     cur.files=Array.isArray(DOC.off&&DOC.off.files)?DOC.off.files:[];
     cur.locked=!!(DOC.off&&DOC.off.locked);
@@ -3404,6 +3409,7 @@ function offBind0(){
     if(rec){DOC.off.dlId=rec.id;DOC.off.no=rec.no;DOC.off.locked=true;store.set('doc',DOC);toast('작성 완료 · 문서발송대장에 기록되었습니다 ('+rec.no+')');route()}
   };
   const unlockFn=()=>{if(!DOC.off)return;DOC.off.locked=false;store.set('doc',DOC);toast('수정 모드로 전환했습니다');route()};
+  if($('#doc_mail'))$('#doc_mail').onclick=()=>{const rec=(DOC.off&&DOC.off.dlId)?_dlFindById(DOC.off.dlId):null;offOpenMail(rec||{id:(DOC.off&&DOC.off.dlId)||'',kind:'발송공문',no:cur.no,title:cur.title,party:cur.rc,method:cur.method,toMail:cur.toMail,appr:APV,files:cur.files||[],docData:DOC.off,st:apvAll(cur)?'시행':'작성완료'})};
   if($('#doc_unlock'))$('#doc_unlock').onclick=unlockFn;
   if($('#doc_unlock2'))$('#doc_unlock2').onclick=unlockFn;
   if($('#doc_new'))$('#doc_new').onclick=()=>{
@@ -3411,7 +3417,7 @@ function offBind0(){
     const dl0=docLineFor(ME),dt=todayDocDate();
     Object.keys(APV).forEach(k=>delete APV[k]);
     TBL.off=[];
-    DOC.off={rc:'수신자 참조',rcl:'',title:'',body:'1. 귀 기관의 무궁한 발전을 기원합니다.\n2. 아래와 같이 협조를 요청드립니다.\n  가. 기간: \n  나. 내용: \n  다. 문의: 굿윌스토어 밀알송파점 (02-6913-9134)',att:'',dr:dl0.dr,mg:dl0.mg,tl:dl0.tl,sg:dl0.sg,sj:dl0.sj,no:nextDocNo('발송공문','',TODAY_S.slice(0,4)),dt,pages:'1',method:'이메일',cat:'',note:'',locked:false,dlId:'',appr:{},tables:[]};
+    DOC.off={rc:'수신자 참조',rcl:'',title:'',body:'1. 귀 기관의 무궁한 발전을 기원합니다.\n2. 아래와 같이 협조를 요청드립니다.\n  가. 기간: \n  나. 내용: \n  다. 문의: 굿윌스토어 밀알송파점 (02-6913-9134)',att:'',dr:dl0.dr,mg:dl0.mg,tl:dl0.tl,sg:dl0.sg,sj:dl0.sj,no:nextDocNo('발송공문','',TODAY_S.slice(0,4)),dt,pages:'1',method:'이메일',toMail:'',cat:'',note:'',locked:false,dlId:'',appr:{},tables:[]};
     store.set('doc',DOC);toast('새 발송공문을 시작합니다');route();
   };
   const afl=$('#autofill_line');if(afl)afl.onclick=()=>{const l=docLineFor(ME);['dr','mg','tl','sg','sj'].forEach(k=>{const el=$('#'+k);if(el)el.value=l[k]||''});upd();toast('결재선을 자동 설정했습니다')};
@@ -5128,7 +5134,7 @@ function docApproveById(id){
   }else if(d.kind==='발송공문'&&DOC.off&&DOC.off.dlId===d.id){
     APV[ns.k]=d.appr[ns.k];DOC.off.appr=JSON.parse(JSON.stringify(d.appr));store.set('doc',DOC);
   }
-  toast(nextAfter?(ns.lab+' 승인 완료 · 다음 결재권자('+nextAfter.lab+' '+nextAfter.nm+')에게 전달되었습니다'):'최종 결재 완료 · 시행 처리되었습니다');
+  toast(nextAfter?(ns.lab+' 승인 완료 · 다음 결재권자('+nextAfter.lab+' '+nextAfter.nm+')에게 전달되었습니다'):(d.kind==='발송공문'?'최종 결재 완료 · 발송공문에 직인이 날인되었습니다. 문서대장이나 발송공문 화면에서 상대방에게 메일로 보낼 수 있습니다':'최종 결재 완료 · 시행 처리되었습니다'));
   return true;
 }
 const apprCount=()=>ME?(apprList().length+docPendingForMe().length+(typeof extPendingForMe==='function'?extPendingForMe().length:0)+(typeof rbPend==='function'?rbPend():0)):0;
@@ -5540,12 +5546,14 @@ function openDocModal(id){
         <span class="pill ${d.x?'bad':d.st==='시행'?'ok':'info'}">${esc(d.x?'취소':d.st)}</span>
         <b style="font-size:16px;margin-left:6px">${esc(d.no)} · ${esc(d.title)}</b>
         ${d.printed?'<span class="pill info" style="margin-left:6px">인쇄됨 '+(d.printedAt?esc(d.printedAt.slice(0,10)):'')+'</span>':'<span class="pill warn" style="margin-left:6px">미인쇄</span>'}
+        ${(d.kind==='발송공문'&&d.mails&&d.mails.length)?`<span class="pill ok" style="margin-left:6px">메일 발송 ${d.mails.length}회</span>`:''}
       </div>
       <div class="row" style="gap:6px;flex:0 0 auto">
         ${canMeApv?`<button type="button" class="btn sm pri" id="dm_apv">내 결재 승인 (${esc(ns.lab)})</button>`:''}
         ${(canRecallDoc(d)&&ns)?`<button type="button" class="btn sm" id="dm_recall" style="border-color:var(--warn);color:var(--warn)">회수(취소·수정)</button>`:''}
         ${(d.docData&&!d.x&&(d.recalled||d.st==='회수됨')&&(isAdm()||d.by===ME.n||(d.docData.dr&&d.docData.dr===ME.n)))?`<button type="button" class="btn sm pri" id="dm_reedit">수정하기 (편집기 열기)</button>`:''}
         ${paper?'<button type="button" class="btn sm" id="dm_prt">인쇄</button><label class="small" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="dm_prt_att" checked style="width:auto"> 첨부 포함</label><button type="button" class="btn sm" id="dm_pdf">PDF 저장</button>':''}
+        ${(!d.x&&d.kind==='발송공문'&&d.docData)?`<button type="button" class="btn sm${d.st==='시행'?' pri':''}" id="dm_mail">메일 발송</button>`:''}
         ${d.docData?'<button type="button" class="btn sm pri" id="dm_copy">복사해서 새 문서 작성</button>':''}
         <label class="btn sm" style="cursor:pointer;margin:0">스캔 이미지 첨부<input type="file" id="dm_scan" accept="image/*" style="display:none"></label>
       </div>
@@ -5583,6 +5591,7 @@ function openDocModal(id){
     docPrintWithAtts(p.outerHTML.replace('id="paperbox"',''),dmFiles(),inc,scanSrc||'');
     route();
   };
+  if(m.querySelector('#dm_mail'))m.querySelector('#dm_mail').onclick=()=>{m.close();offOpenMail(d)};
   if(m.querySelector('#dm_pdf'))m.querySelector('#dm_pdf').onclick=async()=>{
     const p=m.querySelector('#paperbox');if(!p)return;
     _markDocPrinted(d.id,d.no,d.kind);
@@ -5906,7 +5915,7 @@ function docLedgerView(){
        <td style="white-space:nowrap">${d.x?'-':`<button type="button" class="btn sm dlpr" data-i="${d.i}" style="${d.printed?'background:var(--accent-soft);color:var(--accent)':''}" title="인쇄 여부 전환 (대장 출력 시 표시되지 않음)">${d.printed?'인쇄됨 ✓':'미인쇄'}</button>`}</td>
        <td>${_dlSigBadges(d)}</td>
        <td>${d.x?'<span class="pill bad">취소</span>':`<select class="in dls" data-i="${d.i}" style="min-width:84px">${DST.map(s=>`<option ${d.st===s?'selected':''}>${s}</option>`).join('')}</select>`}</td>
-       <td style="white-space:nowrap">${d.x?'':`<button type="button" class="btn sm dl-open" data-id="${esc(d.id)}">보기</button> ${canMeApv?`<button type="button" class="btn sm pri dl-apv" data-id="${esc(d.id)}">승인(${esc(ns.lab)})</button> `:''}<button type="button" class="btn sm dlx" data-i="${d.i}">취소</button>`}</td>
+       <td style="white-space:nowrap">${d.x?'':`<button type="button" class="btn sm dl-open" data-id="${esc(d.id)}">보기</button> ${(d.kind==='발송공문'&&d.docData)?`<button type="button" class="btn sm${d.st==='시행'&&!(d.mails&&d.mails.length)?' pri':''} dl-mail" data-id="${esc(d.id)}" title="${d.mails&&d.mails.length?'메일 '+d.mails.length+'회 발송됨':'상대방에게 공문 PDF 메일 발송'}">${d.mails&&d.mails.length?'메일✓':'메일'}</button> `:''}${canMeApv?`<button type="button" class="btn sm pri dl-apv" data-id="${esc(d.id)}">승인(${esc(ns.lab)})</button> `:''}<button type="button" class="btn sm dlx" data-i="${d.i}">취소</button>`}</td>
      </tr>`;
    }).join('')||'<tr><td colspan="10" class="small">검색 결과가 없습니다.</td></tr>'}</tbody></table></div></section>`;
 }
@@ -5940,6 +5949,7 @@ function docLedgerBind(){
     d.printed=!d.printed;d.printedAt=d.printed?NOW():'';saveDL();route();
   });
   document.querySelectorAll('.dl-open').forEach(b=>b.onclick=e=>{e.preventDefault();openDocModal(b.dataset.id)});
+  document.querySelectorAll('.dl-mail').forEach(b=>b.onclick=()=>{const rec=_dlFindById(b.dataset.id);if(rec)offOpenMail(rec)});
   document.querySelectorAll('.dl-apv').forEach(b=>b.onclick=()=>{if(docApproveById(b.dataset.id))route()});
   document.querySelectorAll('.dlx').forEach(b=>b.onclick=()=>{if(!confirm('이 문서를 취소(취소선) 처리할까요?'))return;DL[+b.dataset.i].x=true;saveDL();route()});
 }
@@ -10568,6 +10578,106 @@ function ctOpenMail(r){const c=ctFill(r),ctx=ctCtxRec(r),cfg=ctCfg();const prev=
    r.vmail=to;if(cc)r.mymail=cc;r.mails=(r.mails||[]).concat([{at:NOW(),by:ME.n,to,cc,n:pdfs.length+selS.length,sealed:!!ctx.done}]);saveCT();
    m.close();toast(`${to}에게 메일을 보냈습니다 (첨부 ${pdfs.length+selS.length}개)`);if(CUR==='contracts')route()}
   catch(e){msg.textContent=e.message||String(e);go.disabled=false}}}
+
+
+/* ---- 발송공문 PDF(base64) 만들기 & 상대방 메일 발송 (v62) ---- */
+async function offPdfB64(o){
+ if(!window.html2canvas||!window.jspdf)throw new Error('PDF 도구를 불러오지 못했습니다. 잠시 뒤 다시 시도하세요');
+ if(o.sealed&&typeof sealFetch==='function'){try{await sealFetch('jik',o.dlId||'')}catch(e){}}
+ const host=document.createElement('div');host.className='pdfhost a4host';
+ host.innerHTML=offPaper(o);
+ const pb=host.querySelector('#paperbox');if(pb)pb.removeAttribute('id');
+ host.querySelectorAll('[data-noprint]').forEach(e=>e.remove());
+ document.body.appendChild(host);
+ try{
+  if(document.fonts)await document.fonts.ready;
+  const target=host.querySelector('.a4')||host.firstElementChild||host;
+  const c=await window.html2canvas(target,{scale:1.8,backgroundColor:'#ffffff',useCORS:true});
+  const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4',compress:true}),W=210,H=297;
+  const ih=c.height*W/c.width,img=c.toDataURL('image/jpeg',.88);
+  let y=0;pdf.addImage(img,'JPEG',0,0,W,ih);
+  while(y+H<ih-1){y+=H;pdf.addPage();pdf.addImage(img,'JPEG',0,-y,W,ih)}
+  return pdf.output('datauristring').split(',')[1];
+ }finally{host.remove()}
+}
+
+function offOpenMail(d){
+ if(!d)return;
+ const docData=(d.docData&&typeof d.docData==='object')?d.docData:(DOC&&DOC.off||{});
+ const o=Object.assign({},docData,{no:d.no||docData.no||'',dlId:d.id||docData.dlId||'',ap:d.appr||docData.appr||{}});
+ const roles=activeApvRoles(o);
+ o.sealed=(d.st==='시행')||(roles.length>0&&roles.every(([k])=>o.ap[k]&&o.ap[k].at&&(o[k]||'').trim()));
+ const x=dxGet();
+ const myInfo=(typeof STAFF_INFO==='object'&&STAFF_INFO&&ME)?(STAFF_INFO[ME.n]||STAFF_INFO[ME.id]||null):null;
+ const defCc=d.ccMail||(myInfo&&myInfo.email)||(typeof ctCfg==='function'&&ctCfg().mgrMail)||x.mail||'';
+ const defTo=d.toMail||docData.toMail||'';
+ const defSubj=`[${ORG} 굿윌스토어] ${d.title||o.title||'공문 발송'}${o.no?' ('+o.no+')':''}`;
+ const defBody=`안녕하세요, ${ORG} 굿윌스토어입니다.\n\n「${d.title||o.title||''}」 관련 공문${o.no?'('+o.no+')':''}을 첨부하여 송부드립니다.\n확인 후 문의 사항이 있으시면 회신 또는 아래 연락처로 연락 부탁드립니다.\n\n감사합니다.\n\n${ORG} 굿윌스토어 드림\n(전화: ${x.tel||'02-6913-9191'} / 이메일: ${x.mail||'goodwillsongpa@naver.com'})`;
+ const rawFiles=Array.isArray(d.files)?d.files:(Array.isArray(docData.files)?docData.files:[]);
+ const driveFiles=rawFiles.filter(f=>f&&f.fileId);
+ const localOnlyCount=rawFiles.length-driveFiles.length;
+ const hasScan=!!(d.scanFile&&d.scanFile.fileId);
+ const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='760px';box.style.width='94vw';box.style.maxHeight='92vh';box.style.overflowY='auto';
+ box.innerHTML=`<h2 style="margin-top:0">발송공문 메일 보내기</h2>
+  <div class="small" style="margin:-4px 0 10px;color:var(--muted)">${esc(o.no||'번호 미지정')} · 수신: ${esc(o.rc||d.party||'')}</div>
+  ${o.sealed?'<div class="ctrules" style="margin-bottom:10px;border-color:var(--ok);background:var(--accent-soft)"><b>최종 결재 완료</b> 원장 결재가 끝나 직인이 날인된 발송공문(시행문) PDF가 첨부됩니다.</div>':'<div class="ctrules" style="margin-bottom:10px;border-color:var(--warn)"><b>주의</b> 최종 결재가 끝나지 않아 발송공문에 직인이 없습니다. 원장 결재 완료 후 보내면 직인이 날인된 공문 PDF가 첨부됩니다.</div>'}
+  <div class="row" style="flex-wrap:wrap;gap:8px">
+   <label class="f" style="flex:1 1 260px">받는 사람 (상대방 이메일)<input class="in" id="om_to" value="${esc(defTo)}" placeholder="partner@org.or.kr (여러 명은 쉼표로 구분)"></label>
+   <label class="f" style="flex:1 1 260px">참조 (우리 담당자 · 회신 받을 주소)<input class="in" id="om_cc" value="${esc(defCc)}" placeholder="담당자 이메일"></label>
+  </div>
+  <label class="f">제목<input class="in" id="om_sj" value="${esc(defSubj)}"></label>
+  <label class="f">내용<textarea class="in" id="om_bd" rows="8">${esc(defBody)}</textarea></label>
+  <fieldset class="ctfs"><legend>첨부할 서류</legend><div style="display:grid;gap:5px">
+   <label class="small ckl"><input type="checkbox" id="om_inc_off" checked> 발송공문(시행문) PDF · ${esc((o.no?o.no+'_':'')+(o.title||'발송공문')+'.pdf')} ${o.sealed?'· <b>직인 포함</b>':'· 직인 미날인'}</label>
+   ${driveFiles.map((f,i)=>`<label class="small ckl"><input type="checkbox" data-omf="${i}" checked> 첨부문서 · ${esc(f.name||'첨부파일')}</label>`).join('')}
+   ${hasScan?`<label class="small ckl"><input type="checkbox" id="om_inc_scan"> 스캔본 · ${esc(d.scanFile.name||'스캔문서')}</label>`:''}
+  </div>${localOnlyCount?`<div class="small" style="margin-top:6px;color:var(--muted)">※ 드라이브에 업로드되지 않은 임시 첨부 ${localOnlyCount}건은 자동 첨부에서 제외됩니다.</div>`:''}</fieldset>
+  <div class="small" id="om_msg" style="min-height:1.3em"></div>
+  <div class="row" style="justify-content:flex-end;gap:6px"><button type="button" class="btn" id="om_x">취소</button><button type="button" class="btn pri" id="om_go">보내기</button></div>
+  ${(d.mails||[]).length?`<h3 style="font-size:13px;margin:12px 0 4px">보낸 기록</h3><div class="small">${d.mails.slice(-8).reverse().map(r=>`${esc(r.at)} · ${esc(r.by)} → ${esc(r.to)} (${r.n}개${r.sealed?' · 직인포함':' · 직인전'})`).join('<br>')}</div>`:''}`;
+ box.querySelector('#om_x').onclick=()=>m.close();
+ box.querySelector('#om_go').onclick=async()=>{
+  const msg=box.querySelector('#om_msg'),go=box.querySelector('#om_go');
+  const to=ctMails(box.querySelector('#om_to').value),cc=ctMails(box.querySelector('#om_cc').value),subject=box.querySelector('#om_sj').value.trim().slice(0,200),body=box.querySelector('#om_bd').value;
+  if(!ctMailOk(to)){msg.textContent='받는 사람 이메일을 확인해 주세요.';return}
+  if(cc&&!ctMailOk(cc)){msg.textContent='참조 이메일을 확인해 주세요.';return}
+  if(!subject){msg.textContent='제목을 입력해 주세요.';return}
+  const incOff=!!box.querySelector('#om_inc_off').checked;
+  const selFiles=[...box.querySelectorAll('[data-omf]:checked')].map(el=>driveFiles[+el.dataset.omf]).filter(Boolean);
+  const incScan=!!(hasScan&&box.querySelector('#om_inc_scan')&&box.querySelector('#om_inc_scan').checked);
+  const totalCnt=(incOff?1:0)+selFiles.length+(incScan?1:0);
+  if(!totalCnt){msg.textContent='보낼 서류를 하나 이상 선택해 주세요.';return}
+  const h=getDriveHook();if(!h){msg.textContent='드라이브·메일 연동(Apps Script)이 연결되지 않았습니다. 관리자에게 요청하세요.';return}
+  const info=await ctHookInfo();if(!info||info.v<3){msg.textContent='메일 발송은 Apps Script v3가 필요합니다. 관리자가 계정관리 › 구글 시트 연동 › Apps Script 설치 코드를 새로 배포해야 합니다.';return}
+  if(!confirm(`${to}${cc?' (참조 '+cc+')':''}에게 발송공문 서류 ${totalCnt}개를 메일로 보낼까요?`))return;
+  go.disabled=true;
+  try{
+   const pdfs=[];const safe=s=>String(s||'').replace(/[\\/:*?"<>|]/g,'_').slice(0,80);
+   if(incOff){
+    msg.textContent='발송공문 PDF 만드는 중…';
+    const pdfName=`${safe((o.no?o.no+'_':'')+(o.title||'발송공문'))}.pdf`;
+    pdfs.push({name:pdfName,base64:await offPdfB64(o)});
+   }
+   const fileIds=selFiles.map(f=>f.fileId).concat(incScan?[d.scanFile.fileId]:[]);
+   const size=pdfs.reduce((s,p)=>s+p.base64.length*0.75,0)+selFiles.reduce((s,f)=>s+(+f.size||0),0)+(incScan?(+d.scanFile.size||0):0);
+   if(size>22*1024*1024)throw new Error('첨부파일이 너무 큽니다(합계 22MB 이하). 첨부 수를 줄여 주세요');
+   msg.textContent='발송 허가를 받는 중…';
+   const tk=await srv('mail_ticket',{to,cc,subject,ref:d.id||o.no||'official'});
+   if(!tk||!tk.ok)throw new Error((tk&&tk.error)||'발송 허가를 받지 못했습니다');
+   msg.textContent='메일 보내는 중…';
+   const resp=await fetch(h,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'mail',ticket:tk.ticket,to,cc,subject,body,pdfs,fileIds})});
+   const j=await resp.json();if(!j||!j.ok)throw new Error((j&&j.error)||'메일을 보내지 못했습니다');
+   const rec=d.id?_dlFindById(d.id):null;
+   const targetRec=rec||d;
+   targetRec.toMail=to;if(cc)targetRec.ccMail=cc;targetRec.method='이메일';
+   if(targetRec.docData){targetRec.docData.toMail=to;targetRec.docData.method='이메일'}
+   targetRec.mails=(targetRec.mails||[]).concat([{at:NOW(),by:ME.n,to,cc,n:totalCnt,sealed:!!o.sealed}]);
+   if(rec)saveDL();
+   if(DOC&&DOC.off&&((d.id&&DOC.off.dlId===d.id)||(!d.id&&DOC.off.no===o.no))){DOC.off.toMail=to;DOC.off.method='이메일';store.set('doc',DOC)}
+   m.close();toast(`${to}에게 발송공문 메일을 보냈습니다 (첨부 ${totalCnt}개)`);route();
+  }catch(e){msg.textContent=e.message||String(e);go.disabled=false}
+ };
+}
 
 /* ---- 계약 설정 화면 ---- */
 function ctOpenSettings(){const cfg=ctCfg(),adm=isAdm();const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='820px';box.style.width='94vw';box.style.maxHeight='92vh';box.style.overflowY='auto';
