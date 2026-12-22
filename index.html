@@ -2050,7 +2050,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v71';
+const APP_VER='v72';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -10884,7 +10884,7 @@ function pcView(){if(isParcelDev())return psView();if(!canParcel())return denied
    <td><b>${esc(r.name||'(이름 없음)')}</b>${edited(r)?' <span class="pill info" title="기증자 정보를 고친 건입니다">수정됨</span>':''}</td>
    <td class="small" style="white-space:nowrap">${pcPhoneHtml(r)}</td>
    <td class="num"><b>${+r.boxes||0}</b>상자${+r.bags?` · ${+r.bags}가방`:''}</td>
-   <td class="small" style="white-space:nowrap">${pcWbCell(r)}${r.done_at?pcDoneMark(r):pcState(r).warn?`<div style="color:var(--bad);font-weight:700">⚠ ${esc(pcState(r).warn)}</div>`:pcState(r).ready?'<div class="pcdiff">딱 맞음 · 완료 가능</div>':''}</td>
+   <td class="small" style="white-space:nowrap">${pcWbCell(r)}${!r.done_at&&((PC.wbBy[r.id]||{}).n||0)<(+r.boxes||0)?' <button type="button" class="btn sm pcwbadd" data-id="'+esc(r.id)+'">+ 운송장</button>':''}${r.done_at?pcDoneMark(r):pcState(r).warn?`<div style="color:var(--bad);font-weight:700">⚠ ${esc(pcState(r).warn)}</div>`:pcState(r).ready?'<div class="pcdiff">딱 맞음 · 완료 가능</div>':''}</td>
    <td class="pcaddr">${pcAddrHtml(r)}</td>
    <td class="small" style="white-space:nowrap">${pcMD(r.received_on)}</td>
    <td style="white-space:nowrap"><b>${pcMD(r.pickup_on)}</b></td>
@@ -10903,6 +10903,7 @@ function pcView(){if(isParcelDev())return psView();if(!canParcel())return denied
   <div class="pcbar" style="margin-bottom:10px">
    ${PC.tab==='open'?`<button type="button" class="btn pri sm" id="pc_done" ${doneIds.length?'':'disabled'}>✔ 완료 처리 (${doneIds.length}건)</button>
    <label class="btn pri sm" style="cursor:pointer;margin:0">기증접수 엑셀 올리기<input type="file" id="pc_up" accept=".xlsx,.xls,.csv" hidden></label>
+   <button type="button" class="btn pri sm" id="pc_new">+ 기증 직접 등록</button>
    <button type="button" class="btn sm" id="pc_lotte">롯데택배 파일 받기</button>
    <label class="btn sm" style="cursor:pointer;margin:0">운송장 엑셀 올리기<input type="file" id="pc_wb" accept=".xlsx,.xls,.csv" hidden></label>
    <a class="btn sm" href="#pscan">현장 스캔 화면</a>
@@ -10931,6 +10932,8 @@ function pcBind(){if(isParcelDev())return psBind();if(!canParcel())return;
  const ex=$('#pc_ext');if(ex)ex.onclick=()=>{const ids=pcExtTargets();if(!ids.length)return;if(confirm(`${ids.length}건을 기증관리 프로그램에 입력했나요?\n'기증관리프로그램' 탭으로 옮깁니다.`))pcExt(ids)};
  const uex=$('#pc_unext');if(uex)uex.onclick=()=>{const ids=[...PC.sel];if(!ids.length){toast('되돌릴 건을 먼저 고르세요');return}pcExt(ids,true)};
  const xl=$('#pc_xl');if(xl)xl.onclick=pcExport;
+ const nw=$('#pc_new');if(nw)nw.onclick=pcOpenNew;
+ document.querySelectorAll('.pcwbadd').forEach(b=>b.onclick=e=>{e.stopPropagation();pcOpenEdit(b.dataset.id);setTimeout(()=>{const i=document.querySelector('.pe_wbn');if(i){i.scrollIntoView({block:'center'});i.focus()}},60)});
  const lg=$('#pc_log');if(lg)lg.onclick=pcRevealLog;
  document.querySelectorAll('.pctb .pcpii').forEach(b=>b.onclick=e=>{e.stopPropagation();pcShow(b.dataset.id)});
  const dy=$('#pc_days');if(dy)dy.onchange=()=>{PC.days=+dy.value;PC.loaded=false;pcLoad(true)};
@@ -11019,6 +11022,7 @@ function pcOpenEdit(id,focusNote){const r=PC.rows.find(x=>x.id===id);if(!r)retur
  <details style="margin-top:6px"><summary class="small" style="cursor:pointer">기증 프로그램 원본 보기</summary><div class="small" style="margin-top:4px" id="pe_orig">${origH()}</div></details>
  <div class="row" style="justify-content:space-between;gap:6px;margin-top:12px"><button type="button" class="btn" id="pe_del" style="color:var(--bad)">삭제</button><span class="row" style="gap:6px"><button type="button" class="btn" id="pe_x">닫기</button><button type="button" class="btn pri" id="pe_ok">저장</button></span></div>`;
  if(focusNote)setTimeout(()=>{const n=box.querySelector('#pe_note_kind');if(n)n.focus()},50);
+ pcWbBind(box,r.id);
  box.querySelector('#pe_x').onclick=()=>m.close();
  const sh=box.querySelector('#pe_show');if(sh)sh.onclick=()=>pcReveal([r.id],(r.name||'')+'님','수정 창',()=>{open=true;SEC.forEach(k=>{const el=box.querySelector('#pe_'+k);el.value=r[k]??'';el.readOnly=false;el.classList.remove('pcblur')});const h=box.querySelector('#pe_hist');if(h)h.innerHTML=histH();box.querySelector('#pe_orig').innerHTML=origH();sh.remove()});
  box.querySelector('#pe_del').onclick=async()=>{if(!confirm(`${r.name}님 기증을 서버에서 완전히 지울까요? 되돌릴 수 없습니다.`))return;const j=await srv('parcel_delete',{ids:[r.id]});if(!j||!j.ok){toast((j&&j.error)||'지우지 못했습니다');return}m.close();PC.sel.delete(r.id);toast('지웠습니다');pcLoad(true)};
@@ -11119,8 +11123,61 @@ function pcExport(){if(!window.XLSX){toast('엑셀 도구를 불러오는 중입
  s1['!cols']=A[0].map((h,i)=>({wch:i===8?40:i===10?36:12}));s2['!cols']=B[0].map((h,i)=>({wch:i===4?16:12}));
  XLSX.utils.book_append_sheet(wb,s1,'기증별');XLSX.utils.book_append_sheet(wb,s2,'운송장별');
  XLSX.writeFile(wb,`택배기증_${nm[PC.tab]}_${TODAY_S}.xlsx`);toast(`${L.length}건 엑셀을 내려받았습니다`)})}
-function pcWbList(r){const L=(PC.wbRows||[]).filter(w=>w.parcel_id===r.id),b=+r.boxes||0,k=L.filter(w=>w.rt).length,s=pcState(r);
- return `<fieldset class="ctfs"><legend>운송장 · 현장 접수 (${k}/${b} 상자)</legend>${s.warn?`<div class="small" style="color:var(--bad);font-weight:700">⚠ ${esc(s.warn)}</div>`:''}${L.length?`<table class="pctb"><thead><tr><th>운송장 번호</th><th>접수 시각</th><th>접수한 사람</th></tr></thead><tbody>${L.map(w=>`<tr><td><b>${esc(w.waybill)}</b></td><td class="small">${w.rt?esc(w.rt):'<span class="pill warn">미도착</span>'}</td><td class="small">${esc(w.received_by||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="small">연결된 운송장이 없습니다.</p>'}</fieldset>`}
+const pcWbInput=n=>`<label class="f" style="flex:1 1 190px">${n}번 상자 운송장<input class="in pe_wbn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="번호 입력 또는 바코드 스캔"></label>`;
+function pcWbList(r){const L=(PC.wbRows||[]).filter(w=>w.parcel_id===r.id),b=+r.boxes||0,k=L.filter(w=>w.rt).length,s=pcState(r),left=Math.max(0,b-L.length),wait=L.length-k;
+ return `<fieldset class="ctfs" id="pe_wb"><legend>운송장 · 현장 접수 (${k}/${b} 상자)</legend>${s.warn?`<div class="small" style="color:var(--bad);font-weight:700">⚠ ${esc(s.warn)}</div>`:''}${L.length?`<table class="pctb"><thead><tr><th>운송장 번호</th><th>접수 시각</th><th>접수한 사람</th></tr></thead><tbody>${L.map(w=>`<tr><td><b>${esc(w.waybill)}</b></td><td class="small">${w.rt?esc(w.rt):`<span class="pill warn">미도착</span> <button type="button" class="btn sm pe_wbr" data-w="${esc(w.waybill)}">도착 확인</button>`}</td><td class="small">${esc(w.received_by||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="small">연결된 운송장이 없습니다.</p>'}
+ <div class="row" id="pe_wbin" style="flex-wrap:wrap;gap:8px;margin-top:8px">${Array.from({length:left},(_,i)=>pcWbInput(L.length+i+1)).join('')}</div>
+ <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center"><button type="button" class="btn sm" id="pe_wbmore">+ 칸 추가</button><label class="small ckl"><input type="checkbox" id="pe_wbarr"> 이미 도착한 상자입니다</label><button type="button" class="btn sm pri" id="pe_wbsave">운송장 저장</button>${wait?`<button type="button" class="btn sm" id="pe_wbclr" style="color:var(--bad)">미도착 ${wait}개 연결 해제</button>`:''}</div></fieldset>`}
+/* 입력칸의 번호를 정리. 잘못되면 null */
+function pcWbTyped(root){const L=[...root.querySelectorAll('.pe_wbn')].map(i=>i.value.replace(/[\s-]/g,'')).filter(Boolean);
+ const bad=L.find(w=>!/^\d{8,20}$/.test(w));if(bad){toast(`운송장 번호를 확인해 주세요: ${bad} (숫자 8~20자리)`);return null}
+ if(new Set(L).size!==L.length){toast('같은 운송장 번호를 두 번 넣었습니다');return null}return L}
+/* 바코드 스캐너는 번호 뒤에 Enter를 보내므로 다음 칸으로 넘김 */
+function pcWbKeys(root){root.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.classList.contains('pe_wbn'))return;e.preventDefault();const L=[...root.querySelectorAll('.pe_wbn')],n=L[L.indexOf(e.target)+1];if(n)n.focus()})}
+async function pcWbArrive(list){let n=0;const fail=[];for(const w of list){const j=await srv('parcel_scan',{waybill:w});if(j&&j.ok&&j.res==='ok')n++;else fail.push(`${w}: ${(j&&(j.msg||j.error))||'처리 실패'}`)}return {n,fail}}
+/* 운송장 저장(+도착 처리). 성공하면 true */
+async function pcWbAdd(id,list,arrived){const have=(PC.wbRows||[]).filter(w=>w.parcel_id===id),start=have.reduce((a,w)=>Math.max(a,+w.box_no||0),0);
+ const j=await srv('parcel_wb_save',{items:list.map((w,i)=>({waybill:w,parcel_id:id,box_no:start+i+1}))});if(!j||!j.ok){toast((j&&j.error)||'저장하지 못했습니다');return false}
+ const skip=j.skipped||[],ok=list.filter(w=>!skip.includes(w));let msg=`운송장 ${j.added}개를 연결했습니다`;
+ if(arrived&&ok.length){const x=await pcWbArrive(ok);msg+=` · 도착 ${x.n}개`;if(x.fail.length)alert('도착 처리하지 못한 운송장\n'+x.fail.join('\n'))}
+ if(skip.length)alert('이미 다른 기증에 연결된 운송장이라 넣지 않았습니다\n'+skip.join('\n'));
+ toast(msg);return true}
+function pcWbBind(box,id){const root=box.querySelector('#pe_wb');if(!root)return;pcWbKeys(root);
+ const redo=async()=>{await pcLoad(true);const r=PC.rows.find(x=>x.id===id),cur=box.querySelector('#pe_wb');if(r&&cur){cur.outerHTML=pcWbList(r);pcWbBind(box,id)}};
+ root.querySelector('#pe_wbmore').onclick=()=>{const w=root.querySelector('#pe_wbin'),n=(PC.wbRows||[]).filter(x=>x.parcel_id===id).length+w.querySelectorAll('.pe_wbn').length+1;w.insertAdjacentHTML('beforeend',pcWbInput(n));w.lastElementChild.querySelector('input').focus()};
+ root.querySelector('#pe_wbsave').onclick=async e=>{const L=pcWbTyped(root);if(!L)return;if(!L.length){toast('운송장 번호를 넣어 주세요');return}
+  const r=PC.rows.find(x=>x.id===id),n=(PC.wbRows||[]).filter(x=>x.parcel_id===id).length+L.length,bx=r?+r.boxes||0:0;
+  if(n>bx&&!confirm(`접수 상자(${bx}개)보다 운송장(${n}개)이 많아집니다. 그대로 저장할까요?`))return;
+  const btn=e.target;btn.disabled=true;if(await pcWbAdd(id,L,root.querySelector('#pe_wbarr').checked))await redo();else btn.disabled=false};
+ root.querySelectorAll('.pe_wbr').forEach(b=>b.onclick=async()=>{if(!confirm(`${b.dataset.w}\n이 상자가 도착했다고 표시할까요?`))return;b.disabled=true;const x=await pcWbArrive([b.dataset.w]);toast(x.n?'도착 처리했습니다':x.fail[0]);await redo()});
+ const c=root.querySelector('#pe_wbclr');if(c)c.onclick=async()=>{if(!confirm('아직 도착하지 않은 운송장의 연결을 모두 해제할까요? (도착한 상자는 그대로 둡니다)'))return;const j=await srv('parcel_wb_clear',{ids:[id]});if(!j||!j.ok){toast((j&&j.error)||'해제하지 못했습니다');return}toast(`${j.n}개를 해제했습니다`);await redo()}}
+
+/* ---- 기증 한 건 직접 등록 ---- */
+function pcOpenNew(){const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='680px';box.style.width='94vw';box.style.maxHeight='92vh';box.style.overflowY='auto';
+ const f=(k,l,extra,val,type)=>`<label class="f" ${extra}>${l}<input class="in" id="pn_${k}" ${type?`type="${type}"`:''} ${type==='number'?'min="0" max="99" inputmode="numeric"':''} value="${esc(val??'')}" autocomplete="off"></label>`;
+ box.innerHTML=`<h2 style="margin-top:0">기증접수 직접 등록</h2>
+ <fieldset class="ctfs"><legend>기증자 정보</legend><div class="row" style="flex-wrap:wrap;gap:8px">
+  ${f('name','이름 (필수)','style="flex:1 1 140px"')}${f('phone','연락처','style="flex:1 1 160px"','','tel')}${f('donation_no','기증번호 (없으면 비워 두세요)','style="flex:1 1 180px"')}
+  ${f('zip','우편번호','style="flex:0 0 120px"')}${f('addr1','기본주소','style="flex:1 1 100%"')}${f('addr2','상세주소','style="flex:1 1 100%"')}</div></fieldset>
+ <fieldset class="ctfs"><legend>수량 · 날짜</legend><div class="row" style="flex-wrap:wrap;gap:8px">
+  ${f('boxes','상자(BOX)','style="flex:0 0 110px"',1,'number')}${f('bags','가방(BAG)','style="flex:0 0 110px"',0,'number')}${f('received_on','접수일','style="flex:0 0 170px"',TODAY_S,'date')}${f('pickup_on','수거일','style="flex:0 0 170px"',pcNextPickup(),'date')}
+  ${f('note','특이사항','style="flex:1 1 100%"')}</div></fieldset>
+ <fieldset class="ctfs" id="pn_wb"><legend>운송장 번호 (지금 모르면 비워 두고 나중에 넣을 수 있습니다)</legend><div class="row" id="pn_wbin" style="flex-wrap:wrap;gap:8px">${pcWbInput(1)}</div>
+  <label class="small ckl" style="margin-top:6px"><input type="checkbox" id="pn_arr"> 이미 도착한 상자입니다</label></fieldset>
+ <div class="row" style="justify-content:flex-end;gap:6px;margin-top:12px"><button type="button" class="btn" id="pn_x">닫기</button><button type="button" class="btn pri" id="pn_ok">등록</button></div>`;
+ const g=k=>box.querySelector('#pn_'+k).value.trim(),wrap=box.querySelector('#pn_wbin');pcWbKeys(box);
+ box.querySelector('#pn_boxes').oninput=()=>{const n=Math.max(0,Math.min(30,+g('boxes')||0));while(wrap.children.length<n)wrap.insertAdjacentHTML('beforeend',pcWbInput(wrap.children.length+1));while(wrap.children.length>n&&!wrap.lastElementChild.querySelector('input').value)wrap.lastElementChild.remove()};
+ box.querySelector('#pn_x').onclick=()=>m.close();
+ box.querySelector('#pn_ok').onclick=async()=>{const name=g('name'),boxes=+g('boxes')||0,bags=+g('bags')||0;
+  if(!name){toast('이름을 입력해 주세요');return}if(boxes+bags<1){toast('상자 또는 가방 수를 넣어 주세요');return}
+  const L=pcWbTyped(wrap);if(!L)return;if(L.length>boxes&&!confirm(`상자 수(${boxes})보다 운송장(${L.length}개)이 많습니다. 그대로 등록할까요?`))return;
+  const ok=box.querySelector('#pn_ok');ok.disabled=true;const batch='직접 '+Date.now()+' '+ME.n.slice(0,12);
+  const row={donation_no:g('donation_no'),name,phone:g('phone'),zip:g('zip'),addr1:g('addr1'),addr2:g('addr2'),boxes,bags,method:'택배',route:'직접 등록',received_on:g('received_on'),pickup_on:g('pickup_on'),note:g('note'),orig:{}};
+  const j=await srv('parcel_import',{rows:[row],batch});if(!j||!j.ok){ok.disabled=false;toast((j&&j.error)||'등록하지 못했습니다');return}
+  if(!j.added){ok.disabled=false;toast('이미 등록된 기증번호입니다');return}
+  const arrived=box.querySelector('#pn_arr').checked;m.close();PC.newBatch=batch;PC.tab='open';PC.f='all';PC.q='';await pcLoad(true);
+  if(L.length){const r=PC.rows.find(x=>x.batch===batch);if(r&&await pcWbAdd(r.id,L,arrived))await pcLoad(true);else if(!r)alert('기증은 등록했지만 운송장을 연결하지 못했습니다. 목록에서 그 건을 눌러 다시 넣어 주세요.')}
+  else toast('기증접수를 등록했습니다')}}
 function pcWbIndex(){PC.wbBy={};PC.wbIdx=new Map();(PC.wbRows||[]).forEach(w=>{if(!w.parcel_id)return;const o=PC.wbBy[w.parcel_id]||(PC.wbBy[w.parcel_id]={n:0,k:0});o.n++;if(w.rt)o.k++;PC.wbIdx.set(w.waybill,w.parcel_id)})}
 function pcWbCell(r){const o=PC.wbBy[r.id],b=+r.boxes||0;if(!o)return '<span class="pill">미연결</span>';
  const bad=o.n!==b;return `<span class="pill ${o.k>=b&&!bad?'ok':(bad?'warn':'info')}" title="운송장 ${o.n}개 · 수령 ${o.k}개 · 접수 상자 ${b}개">${o.k}/${b} 수령</span>${bad?`<div class="pcdiff"><s>운송장 ${o.n}개</s></div>`:''}`}
