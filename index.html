@@ -10968,7 +10968,7 @@ async function pcImport(file){let rows;try{rows=await pcReadFile(file)}catch(e){
  box.querySelector('#pi_ok').onclick=async()=>{const np=box.querySelector('#pi_np');const L=rows.filter(r=>!(r.method&&!/택배/.test(r.method))||(np&&np.checked)).map(r=>Object.assign({},r,{pickup_on:pick}));
   if(!L.length){toast('올릴 행이 없습니다');return}
   const b=box.querySelector('#pi_ok');b.disabled=true;b.textContent='올리는 중…';const batch=NOW()+' '+ME.n;
-  const j=await srv('parcel_import',{rows:L,batch});if(!j||!j.ok){b.disabled=false;b.textContent='올리기';toast((j&&j.error)||'올리지 못했습니다');return}
+  const j=await srv('parcel_import',{rows:L,batch});if(!j||!j.ok){b.disabled=false;b.textContent='올리기';let e=box.querySelector('#pi_err');if(!e){e=document.createElement('div');e.id='pi_err';e.className='ctrules';e.style.cssText='margin:10px 0 0;border-color:var(--bad);color:var(--bad);word-break:break-all';b.closest('.row').insertAdjacentElement('beforebegin',e)}e.innerHTML='<b>올리지 못했습니다</b><br>'+esc((j&&j.error)||'응답 없음')+'<br><span class="small">서버 응답: '+esc(JSON.stringify(j||null).slice(0,300))+'</span>';return}
   m.close();PC.newBatch=batch;PC.f=j.added?'new':PC.f;toast(`${j.added}건을 올렸습니다${j.dup&&j.dup.length?` · 이미 있는 ${j.dup.length}건은 건너뜀`:''}`);pcLoad(true)}}
 
 /* ---- 수정·특이사항 ---- */
