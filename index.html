@@ -6388,7 +6388,7 @@ function mgLogTab(){
   const srvPart=`<section class="card"><h2>발송 기록 (서버)</h2><p class="small" style="margin-top:0">실제로 보낸 건만 남고, 번호는 가려서 보관합니다. 60일 동안 볼 수 있습니다. <button class="btn sm" id="mgrep">전송 결과 새로 확인</button></p><div id="mglog">${mgSrvLogHtml()}</div></section>`;
   setTimeout(()=>{const b=$('#mgrep');if(b)b.onclick=async()=>{b.disabled=true;const j=await srv('msg_report');toast(j&&j.ok?`${j.updated}건 결과를 갱신했습니다`:(j&&j.error)||'확인하지 못했습니다');b.disabled=false;mgLoadLog()}},0);
   return srvPart+`<section class="card" style="margin-top:14px"><h2>이 기기 발송 메모</h2><p class="small" style="margin-top:0">이 기기에서 보내기를 누른 내용의 간단한 메모입니다(번호는 저장하지 않음). 정확한 기록은 위 서버 기록을 보세요.</p>
-  ${L.length?`<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>문구</th><th>받는 사람</th><th>길이</th><th>담당</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.at)}</td><td>${x.c==='카톡'?'비즈니스 카톡':'문자'}</td><td>${esc(x.tn)}</td><td>${x.cnt}명</td><td>${esc(x.kind)}</td><td>${esc(x.by)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">아직 기록이 없습니다.</p>'}</section>`;
+  ${L.length?`<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>문구</th><th>받는 사람</th><th>결과</th><th>종류</th><th>담당</th></tr></thead><tbody>${L.map(x=>{const res=x.sent==null?'-':(`${x.sent}건 성공`+(x.failed?` · <span style="color:var(--bad)">${x.failed}건 실패</span>`:'')+(x.err?`<div class="small">${esc(x.err)}</div>`:''));return `<tr><td>${esc(x.at)}</td><td>${x.c==='카톡'?'비즈니스 카톡':'문자'}</td><td>${esc(x.tn)}</td><td>${x.cnt}명</td><td>${res}</td><td>${esc(x.kind)}</td><td>${esc(x.by)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="small">아직 기록이 없습니다.</p>'}</section>`;
 }
 function mktBind(){
   document.querySelectorAll('#mtb .tab').forEach(b=>b.onclick=()=>{mgTab=b.dataset.t;route()});
@@ -6448,7 +6448,10 @@ function mktBind(){
         const r=await msgSendItems(items,{channel:c,tplCode:code,ad:!!m.querySelector('#mad2').checked,subject:(t0&&t0.name)||'굿윌스토어 안내'},(d,n)=>{pg.textContent=`보내는 중 ${d}/${n}`});
         btn.disabled=false;
         if(r.notReady){pg.innerHTML='<span style="color:var(--warn)">문자 업체 연결이 아직 끝나지 않았습니다. 관리자가 계정·발신번호를 등록한 뒤 쓸 수 있습니다.</span>';return}
-        MKT.log.push({at:kst().slice(0,16).replace('T',' '),c,tn:t0?t0.name:'(직접 작성)',cnt:P.ok.length,kind:c==='문자'?'문자':'알림톡',by:ME.n,real:1});mktPut();
+        const sentN=Number(r.sent)||0,failN=Number(r.failed)||0;
+        MKT.log.push({at:kst().slice(0,16).replace('T',' '),c,tn:t0?t0.name:'(직접 작성)',cnt:P.ok.length,sent:sentN,failed:failN,err:String(r.err||'').slice(0,120),kind:c==='문자'?'문자':'알림톡',by:ME.n,real:sentN>0?1:0});
+        if(MKT.log.length>300)MKT.log=MKT.log.slice(-300);
+        mktPut();
         pg.innerHTML=`보냈습니다 ${r.sent}건${r.failed?` · <span style="color:var(--warn)">실패 ${r.failed}건 ${esc(r.err||'')}</span>`:''}`;
         toast(`${r.sent}건 발송 접수${r.failed?`, ${r.failed}건 실패`:''}`);
         if(!r.failed)setTimeout(()=>{m.close();route()},900)
