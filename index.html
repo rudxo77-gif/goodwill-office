@@ -136,6 +136,10 @@ window.tailwind = {
 .pill.bad{background:var(--bad-soft);color:var(--bad)}
 .pill.info{background:var(--info-soft);color:var(--info)}
 .tbl-wrap{overflow-x:auto}
+.thsort{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:4px 2px;margin:0;cursor:pointer;white-space:nowrap}
+.thsort i{font-style:normal;font-size:10px;margin-left:3px;opacity:.45}
+.thsort:hover,th[aria-sort$="ending"] .thsort{color:var(--accent,#2563eb)}
+th[aria-sort$="ending"] .thsort i{opacity:1}
 .sticky-tbl{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .sticky-tbl table{border-collapse:separate;border-spacing:0;width:100%}
 .sticky-tbl thead th{position:sticky;top:0;z-index:3;background:#f8faf9;box-shadow:0 1px 0 var(--line)}
@@ -2052,7 +2056,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v79';
+const APP_VER='v80';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -2553,6 +2557,41 @@ function staffBind(){
 
 /* ---------- 계정 관리 (관리자) ---------- */
 let aFilt='';
+/* 계정 목록·권한 표: 이름 검색과 제목 눌러 정렬. 화면을 다시 그리지 않고 줄만 옮겨 한글 입력이 끊기지 않음 */
+let aQ='';const aSort={k:'',d:1},pmSort={k:'',d:1};
+const thSort=(w,k,label,attr)=>`<th ${attr||''} data-sk="${k}"><button type="button" class="thsort" data-w="${w}" data-k="${k}" title="누르면 정렬 · 다시 누르면 반대 순서 · 세 번째는 원래 순서">${label}<i aria-hidden="true"></i></button></th>`;
+const tblNorm=v=>String(v||'').replace(/[ㄱ-ㅎㅏ-ㅣ]+$/,'').replace(/\s+/g,'').toLowerCase().normalize('NFD');
+function tblVal(w,k,a,row){
+  if(k==='n')return a.n;
+  if(w==='pm'){const c=row.querySelector(`input[data-f="${k}"]`);return c?(c.checked?0:1):''}
+  const jg=isJang(a),fg=f=>!jg&&(a.adm||((FG&&FG[f])||[]).includes(a.id))?0:1;
+  if(k==='t')return TEAMS.indexOf(a.t)<0?'':TEAMS.indexOf(a.t);
+  if(k==='rk')return RANKS.indexOf(a.rk)<0?'':-RANKS.indexOf(a.rk);
+  if(k==='cat')return Object.keys(CAT).indexOf(a.cat);
+  if(k==='duty')return (a.duty||'').trim();
+  if(k==='adm')return !jg&&a.adm?0:1;
+  if(k==='hr'||k==='vol')return fg(k);
+  if(k==='pw')return SRV?(a.pending?0:a.mc?1:2):(a.pin?1:0);
+  if(k==='st')return a.off?1:0;
+  return '';
+}
+function tblApply(w){
+  const pm=w==='pm',tb=$(pm?'#pmtb':'#atb');if(!tb)return;
+  const s=pm?pmSort:aSort,q=tblNorm(pm?pmQ:aQ),rows=[...tb.querySelectorAll('tr[data-id]')];
+  rows.forEach((r,i)=>{if(r.dataset.o==null)r.dataset.o=i});
+  const L=rows.map(r=>{const a=ACCTS.find(x=>x.id===r.dataset.id)||{n:''};return {r,a,o:+r.dataset.o,v:s.k?tblVal(w,s.k,a,r):0}});
+  L.sort((x,y)=>{if(s.k){const ex=x.v==='',ey=y.v==='';if(ex!==ey)return ex?1:-1;if(!ex){const c=typeof x.v==='string'?x.v.localeCompare(String(y.v),'ko'):x.v-y.v;if(c)return c*s.d}}return x.o-y.o});
+  let shown=0;L.forEach(({r,a})=>{tb.appendChild(r);const ok=!q||tblNorm(pm?a.n+a.t+a.rk+(a.duty||''):a.n).includes(q);r.style.display=ok?'':'none';if(ok)shown++});
+  let e=tb.querySelector('tr.tblnone');if(e)e.remove();
+  if(rows.length&&!shown){e=document.createElement('tr');e.className='tblnone';e.innerHTML='<td colspan="20" class="small">검색한 이름의 직원이 없습니다.</td>';tb.appendChild(e)}
+  const tab=tb.closest('table');tab.querySelectorAll('th[data-sk]').forEach(h=>{const on=h.dataset.sk===s.k;h.setAttribute('aria-sort',on?(s.d>0?'ascending':'descending'):'none');h.querySelector('i').textContent=on?(s.d>0?'▲':'▼'):'↕'});
+}
+function tblBind(){
+  document.querySelectorAll('.thsort').forEach(b=>b.onclick=()=>{const s=b.dataset.w==='pm'?pmSort:aSort,k=b.dataset.k;if(s.k!==k){s.k=k;s.d=1}else if(s.d>0)s.d=-1;else{s.k='';s.d=1}tblApply(b.dataset.w)});
+  const q=$('#aq');if(q)q.oninput=()=>{aQ=q.value;tblApply('ac')};
+  const p=$('#pmq');if(p)p.oninput=()=>{pmQ=p.value;tblApply('pm')};
+  tblApply('ac');tblApply('pm');
+}
 function acctView(){
   const act=ACCTS.filter(a=>!a.off&&!isDeviceAcct(a)),byCat=k=>act.filter(a=>a.cat===k).length;
   const rows=ACCTS.filter(a=>!aFilt||a.t===aFilt||(aFilt==='_off'&&a.off)).slice().sort((a,b)=>(a.off-b.off)||TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
@@ -2583,13 +2622,14 @@ function acctView(){
    <button class="btn pri" style="flex:0 0 auto">추가</button></form>
    <p class="small">직원 명단 등 화면에서는 직급 옆에 구분 배지(종사자·근로인·직원)가 함께 표시됩니다. 구분의 정식 이름(비장애근로인, 장애직원)은 이 화면에서만 씁니다.</p></section>
   <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">계정 목록</h2>
-   <select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${t}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div>
-   <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr><th style="min-width:110px">이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th>관리자</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
+   <div class="row" style="gap:6px"><input class="in" id="aq" value="${esc(aQ)}" placeholder="이름 검색" aria-label="계정 이름 검색" autocomplete="off" style="width:130px"><select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${t}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div></div>
+   <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr>${thSort('ac','n','이름','style="min-width:110px"')}${[['t','팀'],['rk','직급'],['cat','구분'],['duty','직책'],['adm','관리자'],['pw','비밀번호'],['st','상태']].map(x=>thSort('ac',x[0],x[1])).join('')}</tr></thead><tbody id="atb">${body}</tbody></table></div>
    <p class="small">이름은 휴가·당직 기록과 연결되는 열쇠라서 만든 뒤에는 바꾸지 않습니다. 직원은 이름과 임시 비밀번호로 처음 들어와 본인 비밀번호를 정하고, 그 뒤에는 관리자도 비밀번호를 볼 수 없습니다(분실하면 임시로 재발급). 퇴사·휴직은 '사용 중지'로 두면 기존 기록은 그대로 남고 목록과 선택지에서만 빠집니다. 칸을 바꾸면 바로 저장됩니다. 이 화면의 관리자 구분과 비밀번호는 이 브라우저 안에서만 확인되며, 직원들이 각자 기기에서 같은 데이터를 보려면 공유 데이터베이스와 실제 로그인이 필요합니다.</p></section>
   ${featCard()}
   <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th style="width:150px">일시</th><th style="width:90px">처리자</th><th>내용</th></tr></thead><tbody>${log}</tbody></table></div></section>`;
 }
 function acctBind(){
+  tblBind();
   $('#af2').onchange=e=>{aFilt=e.target.value;route()};
   document.querySelectorAll('.fgs').forEach(s=>s.onchange=()=>{const f=s.dataset.f,id=s.value;if(!id)return;(FG[f]=FG[f]||[]).push(id);store.set('fgrants',FG);acctLog(`${FEAT[f].label}: ${accName(id)} 공개 추가`);route()});
   document.querySelectorAll('.xf').forEach(x=>x.onclick=()=>{const f=x.dataset.f;FG[f]=(FG[f]||[]).filter(v=>v!==x.dataset.id);store.set('fgrants',FG);acctLog(`${FEAT[f].label}: ${accName(x.dataset.id)} 공개 해제`);route()});
@@ -4940,13 +4980,13 @@ const PM_SHORT={pcalarm:'택배 알림',hr:'직원정보 관리',sinfo_pers:'개
 function featCard(){
   const cols=PM_ORDER.filter(k=>FEAT[k]).concat(Object.keys(FEAT).filter(k=>!PM_ORDER.includes(k)));
   /* 현장 휴대폰(택배수령) 계정도 '택배 알림'을 설정할 수 있게 함께 보여 줌 */
-  const act=ACCTS.filter(a=>!a.off&&(!isDeviceAcct(a)||isParcelDev(a))&&(!pmTeam||a.t===pmTeam)&&(!pmQ||(a.n+a.t+a.rk+(a.duty||'')).includes(pmQ))).sort((a,b)=>TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
-  const ths=cols.map(k=>`<th style="text-align:center;white-space:nowrap;font-size:12px" title="${esc(FEAT[k].label+' — 기본: '+FEAT[k].ruleText)}">${esc(PM_SHORT[k]||FEAT[k].short||FEAT[k].label)}</th>`).join('');
-  const rows=act.map(a=>{const jg=isJang(a);return `<tr><td style="white-space:nowrap"><b>${esc(a.n)}</b>${(!jg&&a.adm)?' <span class="pill ok" style="font-size:10px;padding:1px 5px">관리자</span>':''}<div class="small">${esc(a.t)} · ${isParcelDev(a)?'현장 휴대폰 (체크를 끄면 스캔 소리가 꺼짐)':esc(a.rk)}${jg?' · 장애직원':''}</div></td>`+
+  const act=ACCTS.filter(a=>!a.off&&(!isDeviceAcct(a)||isParcelDev(a))&&(!pmTeam||a.t===pmTeam)).sort((a,b)=>TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
+  const ths=cols.map(k=>thSort('pm',k,esc(PM_SHORT[k]||FEAT[k].short||FEAT[k].label),`style="text-align:center;white-space:nowrap;font-size:12px" title="${esc(FEAT[k].label+' — 기본: '+FEAT[k].ruleText)}"`)).join('');
+  const rows=act.map(a=>{const jg=isJang(a);return `<tr data-id="${a.id}"><td style="white-space:nowrap"><b>${esc(a.n)}</b>${(!jg&&a.adm)?' <span class="pill ok" style="font-size:10px;padding:1px 5px">관리자</span>':''}<div class="small">${esc(a.t)} · ${isParcelDev(a)?'현장 휴대폰 (체크를 끄면 스캔 소리가 꺼짐)':esc(a.rk)}${jg?' · 장애직원':''}</div></td>`+
     cols.map(k=>{if(isParcelDev(a)&&k!=='pcalarm')return `<td style="text-align:center"><span class="small" style="color:var(--muted)">-</span></td>`;if(k==='pcalarm'&&!canParcel(a)&&!isParcelDev(a))return `<td style="text-align:center" title="택배 기증을 쓰는 사람(관리자·기증전략팀)만 설정할 수 있습니다"><span class="small" style="color:var(--muted)">-</span></td>`;if(jg&&!jangOk(a,k))return `<td style="text-align:center" title="장애직원은 부여할 수 없는 권한입니다"><span class="small" style="color:var(--muted)">-</span></td>`;const on=hasPerm(a,k);return `<td style="text-align:center"><input type="checkbox" class="pmcb" data-id="${a.id}" data-f="${k}" ${on?'checked':''} aria-label="${esc(a.n)} ${esc(PM_SHORT[k]||FEAT[k].label)}"></td>`}).join('')+`</tr>`}).join('')||`<tr><td colspan="${cols.length+1}" class="small">해당하는 직원이 없습니다.</td></tr>`;
-  return `<section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><div><h2 style="margin:0">인원별 기능 · 조회 권한 설정</h2><p class="small" style="margin:4px 0 0">각 직원의 기능 및 개인·민감정보 조회 권한을 체크박스로 바로 넣고 뺄 수 있습니다. 장애직원은 인사·봉사·관리 권한에서 제외되며 필요 시 문자·카톡 발송만 허용할 수 있습니다.</p></div>
+  return `<section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><div><h2 style="margin:0">인원별 기능 · 조회 권한 설정</h2><p class="small" style="margin:4px 0 0">각 직원의 기능 및 개인·민감정보 조회 권한을 체크박스로 바로 넣고 뺄 수 있습니다. 장애직원은 인사·봉사·관리 권한에서 제외되며 필요 시 문자·카톡 발송만 허용할 수 있습니다. 표 제목을 누르면 체크된 사람부터 모아 볼 수 있습니다.</p></div>
   <div class="row" style="gap:6px"><select class="in" id="pmt" style="width:auto" aria-label="권한 팀 필터"><option value="">전체 팀</option>${TEAMS.map(t=>`<option ${pmTeam===t?'selected':''}>${esc(t)}</option>`).join('')}</select><input class="in" id="pmq" value="${esc(pmQ)}" placeholder="이름 검색" style="width:130px"></div></div>
-  <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr><th style="min-width:130px">직원</th>${ths}</tr></thead><tbody id="pmtb">${rows}</tbody></table></div></section>`;
+  <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr>${thSort('pm','n','직원','style="min-width:130px"')}${ths}</tr></thead><tbody id="pmtb">${rows}</tbody></table></div></section>`;
 }
 
 /* ======== 영업팀 주간 근무 편성 · 연가 승인 (가짜 샘플 데이터) ======== */
@@ -5006,13 +5046,13 @@ function chainFor0(kind,rec){
   const act=ACCTS.filter(a=>!a.off&&!isDeviceAcct(a)),out=[];
   const add=(role,a)=>{if(a&&a.id!==p.id&&!out.some(x=>x.id===a.id))out.push({role,id:a.id})};
   const gukjang=_findGukjang(act),wonjang=_findWonjang(act);
+  if(p.rk==='원장')return out; /* 원장은 다른 결재자 없이 바로 처리 */
   if(kind==='earn'){add('인사담당',hrIds().map(accId).find(a=>a&&!a.off&&a.id!==p.id));if(!out.length)add('국장',gukjang);return out}
   if(p.cat!=='jong'){
     add('종사자 담당',_findTeamJong(act,p));
     add('팀장',_findTeamLeader(act,p));
     return out;
   }
-  if(p.rk==='원장')return out;
   if(p.rk==='국장'||p.rk==='사무국장'||p.duty==='국장'||p.duty==='사무국장'){add('원장',wonjang);return out}
   if(p.rk==='팀장'){add('국장',gukjang);add('원장',wonjang);return out}
   add('팀장',_findTeamLeader(act,p));
@@ -8992,8 +9032,8 @@ function acctViewS(){
    <p class="small" style="margin-bottom:0">이 버튼으로 만든 계정은 로그인 시 <b>자원봉사 태블릿 화면만</b> 열리며, 다른 사무실 메뉴(직원정보·문서·게시판·결재함 등)에는 절대 접근할 수 없습니다. 생성 후 나오는 임시 비밀번호로 태블릿에서 한 번 로그인해 비밀번호를 정해 두면 바로 사용할 수 있습니다.</p></section>
   <section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><h2 style="margin:0">계정 목록</h2>
    <div class="row" style="gap:8px"><button class="btn sm" id="bulk" ${pend?'':'disabled'}>임시 비밀번호 미발급 ${pend}명 한꺼번에 발급</button>
-   <select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${esc(t)}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div></div>
-   <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr><th style="min-width:110px">이름</th><th>팀</th><th>직급</th><th>구분</th><th>직책</th><th style="text-align:center">관리자</th><th style="text-align:center">직원정보 관리</th><th style="text-align:center">자원봉사 관리</th><th>편집</th><th>비밀번호</th><th>상태</th></tr></thead><tbody id="atb">${body}</tbody></table></div>
+   <input class="in" id="aq" value="${esc(aQ)}" placeholder="이름 검색" aria-label="계정 이름 검색" autocomplete="off" style="width:130px"><select class="in" id="af2" style="width:auto" aria-label="팀 필터"><option value="">전체</option>${TEAMS.map(t=>`<option ${aFilt===t?'selected':''}>${esc(t)}</option>`).join('')}<option value="_off" ${aFilt==='_off'?'selected':''}>중지된 계정</option></select></div></div>
+   <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr>${thSort('ac','n','이름','style="min-width:110px"')}${[['t','팀'],['rk','직급'],['cat','구분'],['duty','직책']].map(x=>thSort('ac',x[0],x[1])).join('')}${[['adm','관리자'],['hr','직원정보 관리'],['vol','자원봉사 관리']].map(x=>thSort('ac',x[0],x[1],'style="text-align:center"')).join('')}<th>편집</th>${thSort('ac','pw','비밀번호')}${thSort('ac','st','상태')}</tr></thead><tbody id="atb">${body}</tbody></table></div>
    <p class="small"><b>수정</b> 버튼을 눌러 팀·직급·구분·직책·관리자 여부를 바꾼 뒤 <b>저장</b>을 눌러야 반영됩니다. ${urls._acct_hook?'저장 시 연결된 구글 시트 자동 반영(웹훅)도 함께 실행됩니다.':'구글 시트 자동 반영을 쓰려면 「구글 시트 연동」에서 시트 자동반영 웹훅 주소를 연결하세요.'}</p></section>
   ${featCard()}
   <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th style="width:150px">일시</th><th style="width:90px">처리자</th><th>내용</th></tr></thead><tbody id="alogs"><tr><td colspan="3" class="small">불러오는 중…</td></tr></tbody></table></div></section>`;
@@ -9086,7 +9126,7 @@ function acctBindS(){
   document.querySelectorAll('#atb .pr').forEach(b=>b.onclick=async()=>{const a=ACCTS.find(x=>x.id===b.dataset.id);if(!confirm(a.n+'님의 임시 비밀번호를 새로 발급합니다. 기존 비밀번호는 쓸 수 없게 됩니다. 계속할까요?'))return;
     const j=await srv('admin_issue_tmp',{ids:[a.id]});if(!j.ok){toast(j.error||'발급하지 못했습니다');return}await srvRoster();route();tmpModal(j.list,a.n+' 임시 비밀번호')});
   const pmt=$('#pmt');if(pmt)pmt.onchange=e=>{pmTeam=e.target.value;const y=window.scrollY;route();window.scrollTo(0,y)};
-  const pmq=$('#pmq');if(pmq)pmq.oninput=e=>{pmQ=e.target.value.trim();const p=e.target.selectionStart,y=window.scrollY;route();window.scrollTo(0,y);const n=$('#pmq');if(n){n.focus();n.setSelectionRange(p,p)}};
+  tblBind();
   document.querySelectorAll('.pmcb').forEach(cb=>cb.onchange=()=>{
     const id=cb.dataset.id,f=cb.dataset.f,on=cb.checked,a=ACCTS.find(x=>x.id===id);if(!a||!FEAT[f])return;
     if(isJang(a)&&!jangOk(a,f)){cb.checked=false;toast('장애직원은 해당 권한을 부여할 수 없습니다');return}
@@ -10067,8 +10107,8 @@ const RB_URL='https://rudxo77-gif.github.io/goodwill-roadbook/';
 const RBQ={work:'tab=work',ord:'tab=ord',ot:'tab=work&sub=ot',ap:'tab=ap',trip:'tab=trip'};
 for(let i=LTABS_ALL.length-1;i>=0;i--)if(['ot','trip','worklog','rbx'].includes(LTABS_ALL[i][0]))LTABS_ALL.splice(i,1);
 LTABS_ALL.splice(1,0,['rbw','근무상황부'],['rbo','출장명령서'],['rbt','초과근무 명령서']);
-const RBDESC={work:'근무상황부(출장·교육·외출·연가 등)를 적고 결재받습니다. 결재선: 팀장 → 사무국장 → 원장',
-  ord:'출장명령서를 적고 결재받습니다. 결재선: 협조(인사) → 팀장 → 사무국장 → 원장. 결재가 끝나면 PDF가 드라이브에 저장됩니다.',
+const RBDESC={work:'근무상황부(출장·교육·외출·연가 등)를 적고 결재받습니다. 결재선: 팀장 → 사무국장 → 원장 (원장 본인 것은 원장 서명만)',
+  ord:'출장명령서를 적고 결재받습니다. 결재선: 협조(인사) → 팀장 → 사무국장 → 원장 (원장 본인 것은 원장 서명만). 결재가 끝나면 PDF가 드라이브에 저장됩니다.',
   ot:'초과근무를 적습니다. 날짜·팀마다 명령서가 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재합니다. 월 단위는 한꺼번에 인쇄만 합니다.',
   ap:'근무상황부·출장명령서·초과근무명령서·차량 월간 보고서 결재입니다. 고른 건에 손가락으로 한 번 서명하면 처리됩니다.',
   trip:'차량운행일지입니다. 운전하는 직원은 로드북 주소를 휴대폰 홈 화면에 따로 설치해 써도 됩니다.'};
@@ -10094,7 +10134,8 @@ function rbPend(){
   const dept=n=>{const a=(D.accounts||[]).find(x=>x.n===n);return a?a.d:''};
   const own=(r,s)=>s==='stf'?r.who:s==='tl'?((D.owners&&D.owners.tl||{})[r.team||dept(r.who)]||''):((D.owners||{})[s]||'');
   const SL={works:['tl','dir','ceo'],orders:['hr','tl','dir','ceo'],otms:['hr','tl','dir','ceo'],reports:['stf','tl','dir','ceo']};
-  let n=0;Object.keys(SL).forEach(k=>(D[k]||[]).forEach(r=>SL[k].forEach(s=>{const g=r.sig&&r.sig[s];if(!(g&&g.n)&&own(r,s)===ME.n)n++})));return n;
+  const ceo=(D.owners||{}).ceo,solo=(k,r)=>{if(!ceo)return false;if(k!=='otms')return r.who===ceo;const L=(D.ots||[]).filter(o=>(r.ids||[]).includes(o.id));return L.length>0&&L.every(o=>o.who===ceo)};
+  let n=0;Object.keys(SL).forEach(k=>(D[k]||[]).forEach(r=>(solo(k,r)?['ceo']:SL[k]).forEach(s=>{const g=r.sig&&r.sig[s];if(!(g&&g.n)&&own(r,s)===ME.n)n++})));return n;
 }
 addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.gwRoadbook)return;
   if(ME&&e.data.gwRoadbook.name&&e.data.gwRoadbook.name!==ME.n)return;
