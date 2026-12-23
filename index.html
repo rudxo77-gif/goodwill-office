@@ -2056,7 +2056,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v80';
+const APP_VER='v81';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -2759,7 +2759,10 @@ function leaveView0(){
   const LG=ledger();
   if(!ltabs().some(t=>t[0]===lTab))lTab='mine';
   let body={mine:()=>mineTab(LG),status:()=>statusTab(LG),lvadj:()=>lvadjTab(),sched:()=>schedTab(LG),rot:rotTab,holi:holiTab,ot:otTab,trip:tripTab,worklog:()=>worklogTab(LG),rbx:rbxTab,rbw:()=>rbEmb('work'),rbo:()=>rbEmb('ord'),rbt:()=>rbEmb('ot'),led:()=>ledTab(LG)}[lTab]();
-  if(!isAdm()&&(lTab==='rot'||lTab==='holi'))body='<p class="small">보기 전용입니다. 순번 변경과 교체 기록은 관리자 계정에서 합니다.</p><fieldset class="ro" disabled>'+body+'</fieldset>';
+  /* 공휴일·당직 권한이 있으면: 공휴일 편성은 전부, 당직은 담당 교체만. 순번 설정·인원·보상 선택은 관리자만 */
+  if(!isAdm()&&(lTab==='rot'||lTab==='holi')){const ed=canHoli();
+    if(!ed)body='<p class="small">보기 전용입니다. 바꾸려면 관리자에게 「공휴일·당직」 권한을 요청해 주세요.</p><fieldset class="ro" disabled>'+body+'</fieldset>';
+    else if(lTab==='rot')body='<p class="small">당직 담당자를 <b>교체</b>할 수 있습니다. 순번 설정과 인원 변경은 관리자만 합니다.</p><fieldset class="ro" data-part="1">'+body+'</fieldset>'}
   return `<div class="page-h"><div><h1>근무상황</h1><p>연가·공가·대휴의 발생·사용과 근무 편성, 당직, 초과근무를 한곳에서 관리합니다. 영업팀은 주간 근무 편성표로 직원별 근무·휴무·연가를 한눈에 봅니다. 연가는 결재권자의 승인 뒤에 표에 나타납니다.</p></div></div>
   <div class="tabs" id="lt">${ltabs().map(t=>`<button class="tab" data-t="${t[0]}" aria-selected="${t[0]===lTab}">${t[1]}</button>`).join('')}</div>${body}`;
 }
@@ -2850,7 +2853,7 @@ function rotTab(){
   const hist=r.segs.map(g=>{const isCur=g===cur,old=g.from<=cur.from&&!isCur,fut=g.from>TODAY_S;
     const t=`${md(g.from)}부터 · ${g.order.join(' → ')} · ${g.per}명씩${isSat?' · 대휴 사용 '+KD[g.comp||1]+'요일':''}`;
     return `<li>${old?'<s>'+esc(t)+'</s> <span class="pill info">이전</span>':esc(t)+(isCur?' <span class="pill ok">적용 중</span>':fut?' <span class="pill warn">예정</span>':'')}</li>`}).join('');
-  const logs=[...r.log].reverse().map(l=>`<tr><td class="small">${esc(l.at)}</td><td>${esc(l.text)}</td><td>${esc(l.reason||'')}</td></tr>`).join('');
+  const logs=[...r.log].reverse().map(l=>`<tr><td class="small">${esc(l.at)}</td><td>${esc(l.text)}${l.by?`<div class="small">바꾼 사람 ${esc(l.by)}</div>`:''}</td><td>${esc(l.reason||'')}</td></tr>`).join('');
   return `<div class="tabs" id="rk">${Object.keys(RMETA).map(k=>`<button class="tab" data-k="${k}" aria-selected="${k===kind}">${RMETA[k].label}</button>`).join('')}</div>
   <div class="split" style="grid-template-columns:minmax(0,4fr) minmax(0,7fr)">
    <section class="card form"><h2>${meta.label} 순번 설정</h2>
@@ -2894,13 +2897,13 @@ function rotBind0(){
   document.querySelectorAll('.pk').forEach(b=>b.onclick=()=>{rPick={kind,date:b.dataset.d,k:0};route();$('#pr').focus()});
   $('#pd2').onchange=()=>{rPick={kind,date:$('#pd2').value,k:0};route()};
   $('#pk2').onchange=()=>{rPick.k=+$('#pk2').value};
-  $('#prb').onclick=()=>{const date=$('#pd2').value,k=+$('#pk2').value,to=$('#pw').value,why=$('#pr').value.trim();
+  $('#prb').onclick=()=>{if(!canHoli()){toast('담당 교체 권한이 없습니다');return}const date=$('#pd2').value,k=+$('#pk2').value,to=$('#pw').value,why=$('#pr').value.trim();
     const s=slotsOf(kind,date)[k];if(!s)return;
     if(to===s.cur){toast('현재 담당자와 같습니다');return}
     if(kind==='sat'&&typeof satOtSync==='function')satOtSync(s.key,date,s.cur,false,true);
     if(kind==='sec'&&typeof secOtSync==='function')secOtSync(s.key,date,s.cur,false,true);
     (r.ov[s.key]=r.ov[s.key]||[]).push({to,reason:why,at:NOW()});
-    r.log.push({at:NOW(),text:`${kind==='sat'?dl(date):md(date)+' 주'} ${k+1}번: ${s.cur} → ${to}`,reason:why});
+    r.log.push({at:NOW(),text:`${kind==='sat'?dl(date):md(date)+' 주'} ${k+1}번: ${s.cur} → ${to}`,reason:why,by:ME.n});
     saveRot();toast('교체했습니다. 이전 담당자는 취소선으로 남습니다');route()};
   document.querySelectorAll('.pd').forEach(inp=>inp.onchange=()=>{const key=inp.dataset.key,who=inp.dataset.who,nv=inp.value,d=key.split('#')[0];
     if(typeof satSetPlan==='function')satSetPlan(key,d,who,nv);});
@@ -2945,6 +2948,7 @@ function leaveBind0(){
   document.querySelectorAll('#lt .tab').forEach(b=>b.onclick=()=>{lTab=b.dataset.t;sel=null;schEdit=false;schDraft=null;route()});
   ({mine:mineBind,status:statusBind,lvadj:lvadjBind,sched:schedBind,rot:rotBind,holi:holiBind,ot:otBind,trip:tripBind,worklog:worklogBind,rbx:rbxBind,rbw:rbEmbBind,rbo:rbEmbBind,rbt:rbEmbBind,led:ledBind})[lTab]();
   if(!isAdm())document.querySelectorAll('fieldset.ro .tab,fieldset.ro #ex,fieldset.ro .hn-btn').forEach(b=>b.disabled=false);
+  if(!isAdm())document.querySelectorAll(['#ol button','#ad','#adb','#rp','#rf','#rs','#rc','#rsv','.rcnt','.sot','.secot','.seced','.pd'].map(x=>'fieldset.ro[data-part] '+x).join()).forEach(b=>b.disabled=true);
 }
 
 /* ---------- 표 만들기 (내부기안·발송공문·업무연락서 공통) ---------- */
@@ -6271,7 +6275,7 @@ function holiTab(){
     const opts=w&&!eligible.includes(w)?[...eligible,w]:eligible;
     return `<td class="${cls}">${ed?`<select class="in hsel${mod?' mod':''}" data-d="${h.d}" data-j="${j}" data-old="${esc(w)}" aria-label="${h.d} ${SLOTS[j]}"><option value=""${!w?' selected':''}>미지정</option>${opts.map(n=>`<option value="${esc(n)}"${n===w?' selected':''}>${esc(n)}${!eligible.includes(n)?' (기존)':''}</option>`).join('')}</select>`:(esc(w)||'<span class="small">-</span>')+(mod?' <span class="pill info">변경</span>':'')}</td>`}).join('')}</tr>`}).join('');
   HLOG=_asArr(HLOG,[]);const log=HLOG.slice(0,8).map(l=>`<li class="small">${esc(l&&l.at)} · ${esc(l&&l.by)} · ${esc(l&&l.text)}</li>`).join('');
-  return `<section class="card"><div class="sec-h" style="margin:0 0 6px"><h2 style="margin:0">2027년 공휴일 근무 편성</h2><div class="row" style="gap:6px;flex:0 0 auto;flex-wrap:wrap"><button type="button" class="btn sm" id="hol_tpl">엑셀 양식 다운로드</button>${ed?'<label class="btn sm pri" style="cursor:pointer;margin:0">엑셀 일괄 업로드<input type="file" id="hol_up" accept=".xlsx,.xls,.csv" style="display:none"></label>':''}</div></div><p class="small" style="margin-top:0">${ed?'칸마다 종사자·비장애근로인 중에서 골라 바꾸거나, 엑셀 양식을 내려받아 일괄 업로드할 수 있습니다. 같은 날 같은 사람을 두 칸에 넣을 수는 없습니다.':'편성 변경은 관리자·인사담당자·사무국장만 할 수 있습니다.'}</p>
+  return `<section class="card"><div class="sec-h" style="margin:0 0 6px"><h2 style="margin:0">2027년 공휴일 근무 편성</h2><div class="row" style="gap:6px;flex:0 0 auto;flex-wrap:wrap"><button type="button" class="btn sm" id="hol_tpl">엑셀 양식 다운로드</button>${ed?'<label class="btn sm pri" style="cursor:pointer;margin:0">엑셀 일괄 업로드<input type="file" id="hol_up" accept=".xlsx,.xls,.csv" style="display:none"></label>':''}</div></div><p class="small" style="margin-top:0">${ed?'칸마다 종사자·비장애근로인 중에서 골라 바꾸거나, 엑셀 양식을 내려받아 일괄 업로드할 수 있습니다. 같은 날 같은 사람을 두 칸에 넣을 수는 없습니다.':'편성 변경은 「공휴일·당직」 권한이 있는 사람만 할 수 있습니다.'}</p>
   <div class="legend" style="margin:0 0 10px"><span><i style="background:#e7f3ee;border:1px solid #8ec5b0"></i>송파 영업담당</span><span><i style="background:#f2f7f5;border:1px solid #c9dfd6"></i>송파 당직</span><span><i style="background:#fbf2e3;border:1px solid #e2be84"></i>오금 영업담당</span><span><i style="background:#faf6ee;border:1px solid #e9d7b8"></i>오금 당직</span></div>
   <div class="tbl-wrap"><table class="hol"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="small">공휴일 근무는 <b>수당 지급이 우선</b>입니다. 다만 <b>토요일이 공휴일인 날</b> 근무할 경우에는 <b>대휴 1일 발생과 수당 지급이 함께 적용</b>되어 대휴 대장에 자동 반영됩니다. 기본 근무시간은 영업담당 09:00~19:00, 당직 09:00~18:00, 송파 당직6(오후) 10:00~19:00입니다.</p><button class="btn" id="ex">편성표 복사</button>${log?`<details style="margin-top:10px"><summary class="small">변경 이력</summary><ul style="margin:6px 0 0;padding-left:18px">${log}</ul></details>`:''}</section>${holiChart()}`;
 }
@@ -6329,7 +6333,7 @@ FEAT.mkt={label:'문자 및 카톡 발송 · 문구 보관함',rule:a=>!isDevice
 FEAT.pcalarm={label:'택배 현장접수 알림 (알림음·알림창)',short:'택배 알림',rule:a=>String(a.t||'').replace(/\s/g,'')==='기증전략팀',ruleText:'기증전략팀 (관리자는 체크해야 울림)'};
 FEAT.sinfo_pers={label:'직원 개인정보 조회',short:'개인정보',rule:()=>true,ruleText:'전체 직원 (사유 기록 후 열람)'};
 FEAT.sinfo_sens={label:'직원 민감정보 조회',short:'민감정보',rule:a=>!!a.adm||a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장',ruleText:'관리자 · 원장 · 사무국장'};
-FEAT.holi_edit={label:'공휴일·당직 편성',short:'공휴일·당직',rule:a=>!!a.adm||a.duty==='사무국장',ruleText:'관리자 · 사무국장'};
+FEAT.holi_edit={label:'공휴일·당직 편성',short:'공휴일·당직',rule:a=>!!a.adm||a.duty==='사무국장'||a.cat==='jong'||a.cat==='geun',ruleText:'관리자 · 종사자 · 비장애근로인'};
 FEAT.field={label:'현장실습 관리',short:'현장실습',rule:a=>!!a.adm||(a.t==='재활행정팀'&&(a.rk==='팀장'||/직업|훈련|재활/.test((a.duty||'')+(a.rk||'')))),ruleText:'재활행정팀 직업재활 팀장·직업훈련교사 · 관리자'};
 (function(){
   /* 보안 조치: 특정 계정 시드 제거됨 */
