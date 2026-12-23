@@ -2052,7 +2052,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v78';
+const APP_VER='v79';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -12254,5 +12254,1129 @@ function mailFromSelect(id){const list=ctCfg().senders||[];let last=localStorage
  const opts=list.length?list.map(e=>`<option value="${esc(e)}" ${e===last?'selected':''}>${esc(e)}</option>`):['<option value="">보내는 사람 목록이 비어 있음 (계약 설정에서 추가)</option>'];
  return `<label class="f" style="flex:1 1 300px">보내는 사람<select class="in" id="${id}">${opts.join('')}</select></label>`}
 function mailFromRead(box,id){const v=((box.querySelector('#'+id)||{}).value||'').trim();try{localStorage.setItem('gw_mailfrom',v)}catch(e){}return v}
+/* ==== v79 내 매뉴얼 (HTML 파일) ==== */
+(() => {
+  if (typeof V === 'undefined' || !V || !Array.isArray(V.manual) || typeof SRV === 'undefined' || !SRV) {
+    return;
+  }
+
+  const origManView = V.manual[0];
+  const origManBind = V.manual[1];
+  const MAX_HTML_BYTES = 4 * 1024 * 1024;
+  const MAX_STORE_BYTES = 1024 * 1024;
+  const SANDBOX_ATTR = 'allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms';
+
+  const st = {
+    uid: '',
+    gen: 0,
+    wasOnManual: false,
+    infoLoaded: false,
+    infoLoading: false,
+    infoErr: '',
+    forbidden: false,
+    mine: null,
+    all: [],
+    docLoaded: false,
+    docLoading: false,
+    docErr: '',
+    doc: null,
+    mode: 'auto', // 'auto' | 'mine' | 'duty'
+    full: false,
+    admOpen: false,
+    admTarget: '',
+    busy: false,
+    frameUid: '',
+    frameKey: ''
+  };
+
+  let hostEl = null;
+  let hostBarEl = null;
+  let hostTitleEl = null;
+  let hostExitBtn = null;
+  let iframeEl = null;
+  let syncRaf = 0;
+  let slotObserver = null;
+  let observedSlot = null;
+
+  function ensureStyle() {
+    if (document.getElementById('mdoc-style')) return;
+    const style = document.createElement('style');
+    style.id = 'mdoc-style';
+    style.textContent = [
+      '.mdoc-switch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}',
+      '.mdoc-sw-btn{appearance:none;border:1px solid #cbd5e1;background:#fff;color:#334155;padding:7px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;line-height:1.2}',
+      '.mdoc-sw-btn:hover{background:#f8fafc}',
+      '.mdoc-sw-btn.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}',
+      '.mdoc-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;margin:0 0 10px}',
+      '.mdoc-meta{min-width:0}',
+      '.mdoc-title{font-size:16px;font-weight:700;color:#0f172a;word-break:break-word}',
+      '.mdoc-sub{font-size:12px;color:#64748b;margin-top:2px}',
+      '.mdoc-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}',
+      '.mdoc-btn{appearance:none;border:1px solid #cbd5e1;background:#fff;color:#1e293b;padding:6px 11px;border-radius:7px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}',
+      '.mdoc-btn:hover{background:#f1f5f9}',
+      '.mdoc-btn:disabled{opacity:.55;cursor:default}',
+      '.mdoc-btn.pri{background:#2563eb;border-color:#2563eb;color:#fff}',
+      '.mdoc-btn.pri:hover{background:#1d4ed8}',
+      '.mdoc-btn.dan{border-color:#fecaca;color:#b91c1c;background:#fff}',
+      '.mdoc-btn.dan:hover{background:#fef2f2}',
+      '.mdoc-upcard{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:10px;margin:0 0 12px}',
+      '.mdoc-slot{position:relative;width:100%;height:calc(100vh - 250px);min-height:480px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;overflow:hidden}',
+      '.mdoc-slot-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%;color:#64748b;font-size:14px;padding:24px;text-align:center}',
+      '.mdoc-adm{margin:0 0 12px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden}',
+      '.mdoc-adm-hd{width:100%;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border:0;font:inherit;font-size:13px;font-weight:700;color:#334155;cursor:pointer;text-align:left}',
+      '.mdoc-adm-hd:hover{background:#f1f5f9}',
+      '.mdoc-adm-bd{padding:12px 14px;border-top:1px solid #e2e8f0}',
+      '.mdoc-adm-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}',
+      '.mdoc-adm-tbl{width:100%;border-collapse:collapse;font-size:13px}',
+      '.mdoc-adm-tbl th,.mdoc-adm-tbl td{padding:7px 8px;border-top:1px solid #e2e8f0;text-align:left;vertical-align:middle}',
+      '.mdoc-adm-tbl th{background:#f8fafc;color:#475569;font-weight:600;border-top:0}',
+      '.mdoc-host{position:fixed;display:flex;flex-direction:column;background:#fff;border-radius:10px;overflow:hidden;box-sizing:border-box;visibility:hidden;opacity:0;pointer-events:none;left:-99999px;top:-99999px}',
+      '.mdoc-host.full{border-radius:0;border:0;box-shadow:none}',
+      '.mdoc-host-bar{display:none;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;background:#0f172a;color:#fff;flex:0 0 auto}',
+      '.mdoc-host.full .mdoc-host-bar{display:flex}',
+      '.mdoc-host-title{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.mdoc-host-exit{appearance:none;border:1px solid #475569;background:#1e293b;color:#fff;padding:5px 12px;border-radius:6px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}',
+      '.mdoc-host-exit:hover{background:#334155}',
+      '.mdoc-iframe{flex:1 1 auto;width:100%;height:100%;border:0;background:#fff;display:block}'
+    ].join('');
+    document.head.appendChild(style);
+  }
+
+  function curUid() {
+    return (typeof ME !== 'undefined' && ME && ME.id) ? String(ME.id) : '';
+  }
+
+  function hasTok() {
+    try {
+      return typeof srvTok === 'function' && !!srvTok();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 16);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function fmtSize(n) {
+    const v = Number(n) || 0;
+    if (v < 1024) return v + 'B';
+    if (v < 1024 * 1024) return (v / 1024).toFixed(1) + 'KB';
+    return (v / (1024 * 1024)).toFixed(2) + 'MB';
+  }
+
+  function getNumericZ(el) {
+    if (!el) return null;
+    try {
+      const z = getComputedStyle(el).zIndex;
+      if (!z || z === 'auto') return null;
+      const n = parseInt(z, 10);
+      return isNaN(n) ? null : n;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function calcSafeZ(isFull) {
+    const toastEl = document.getElementById('toast');
+    const mdlEls = document.querySelectorAll('.mdl');
+    const toastZ = getNumericZ(toastEl);
+    let minMdlZ = null;
+    let hasAutoMdl = false;
+    for (let i = 0; i < mdlEls.length; i++) {
+      const z = getNumericZ(mdlEls[i]);
+      if (z === null) hasAutoMdl = true;
+      else if (minMdlZ === null || z < minMdlZ) minMdlZ = z;
+    }
+
+    if (hasAutoMdl) return 'auto';
+
+    let cap = isFull ? 90 : 2;
+    if (toastZ !== null) cap = Math.min(cap, toastZ - 1);
+    if (minMdlZ !== null) cap = Math.min(cap, minMdlZ - 1);
+    if (cap < 1) return 'auto';
+    return String(cap);
+  }
+
+  function ensureHost() {
+    ensureStyle();
+    if (hostEl && document.body.contains(hostEl)) return hostEl;
+
+    hostEl = document.createElement('div');
+    hostEl.id = 'mdoc-host';
+    hostEl.className = 'mdoc-host';
+
+    hostBarEl = document.createElement('div');
+    hostBarEl.className = 'mdoc-host-bar';
+
+    hostTitleEl = document.createElement('div');
+    hostTitleEl.className = 'mdoc-host-title';
+
+    hostExitBtn = document.createElement('button');
+    hostExitBtn.type = 'button';
+    hostExitBtn.className = 'mdoc-host-exit';
+    hostExitBtn.textContent = '원래 크기로';
+    hostExitBtn.addEventListener('click', () => {
+      st.full = false;
+      syncFrame();
+      updateFullBtnLabel();
+    });
+
+    hostBarEl.appendChild(hostTitleEl);
+    hostBarEl.appendChild(hostExitBtn);
+    hostEl.appendChild(hostBarEl);
+
+    const toastEl = document.getElementById('toast');
+    if (toastEl && toastEl.parentNode === document.body) {
+      document.body.insertBefore(hostEl, toastEl);
+    } else {
+      document.body.appendChild(hostEl);
+    }
+    return hostEl;
+  }
+
+  function ensureIframe() {
+    ensureHost();
+    if (iframeEl && hostEl.contains(iframeEl)) return iframeEl;
+    iframeEl = document.createElement('iframe');
+    iframeEl.className = 'mdoc-iframe';
+    iframeEl.setAttribute('sandbox', SANDBOX_ATTR);
+    iframeEl.setAttribute('title', '내 HTML 매뉴얼');
+    hostEl.appendChild(iframeEl);
+    return iframeEl;
+  }
+
+  function hideHost() {
+    if (!hostEl) return;
+    hostEl.classList.remove('full');
+    hostEl.style.visibility = 'hidden';
+    hostEl.style.opacity = '0';
+    hostEl.style.pointerEvents = 'none';
+    hostEl.style.left = '-99999px';
+    hostEl.style.top = '-99999px';
+  }
+
+  function destroyFrame() {
+    st.frameUid = '';
+    st.frameKey = '';
+    st.full = false;
+    hideHost();
+    if (iframeEl) {
+      try { iframeEl.removeAttribute('srcdoc'); } catch (_) {}
+      try { iframeEl.remove(); } catch (_) {}
+      iframeEl = null;
+    }
+  }
+
+  function resetCache(newUid) {
+    st.uid = newUid || '';
+    st.gen++;
+    st.wasOnManual = false;
+    st.infoLoaded = false;
+    st.infoLoading = false;
+    st.infoErr = '';
+    st.forbidden = false;
+    st.mine = null;
+    st.all = [];
+    st.docLoaded = false;
+    st.docLoading = false;
+    st.docErr = '';
+    st.doc = null;
+    st.mode = 'auto';
+    st.full = false;
+    st.admOpen = false;
+    st.admTarget = '';
+    st.busy = false;
+    destroyFrame();
+  }
+
+  function syncUser() {
+    const uid = curUid();
+    if (!uid || !hasTok()) {
+      if (st.uid || iframeEl || st.doc || st.mine || st.all.length) {
+        resetCache('');
+      }
+      return false;
+    }
+    if (st.uid !== uid) {
+      resetCache(uid);
+    }
+    return true;
+  }
+
+  async function mdocApi(action, payload) {
+    try {
+      const url = SRV_URL.replace('office-api', 'office-manual');
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-office-token': srvTok()
+        },
+        body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+      });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_) {
+        return { ok: false, error: '서버 응답을 읽을 수 없습니다. (' + res.status + ')', status: res.status };
+      }
+      if (!res.ok || !data || data.ok === false) {
+        return {
+          ok: false,
+          error: (data && data.error) || ('요청에 실패했습니다. (' + res.status + ')'),
+          status: res.status
+        };
+      }
+      return data;
+    } catch (_) {
+      return { ok: false, error: '네트워크 오류가 발생했습니다.' };
+    }
+  }
+
+  function rerenderManual() {
+    if (typeof CUR !== 'undefined' && CUR === 'manual' && typeof route === 'function') {
+      route();
+    } else {
+      scheduleSync();
+    }
+  }
+
+  function mineSignature(m) {
+    if (!m) return '';
+    return [m.title || '', m.filename || '', m.size || 0, m.updated_at || ''].join('|');
+  }
+
+  function allSignature(list) {
+    if (!Array.isArray(list)) return '';
+    return list.map((x) => [x.owner_id, x.owner_name, x.title, x.size, x.updated_at].join('|')).join(';');
+  }
+
+  async function fetchInfo(silent) {
+    if (!syncUser()) return;
+    if (st.infoLoading) return;
+    const reqUid = st.uid;
+    const reqGen = st.gen;
+    const prevMineSig = mineSignature(st.mine);
+    const prevAllSig = allSignature(st.all);
+    const wasLoaded = st.infoLoaded;
+
+    st.infoLoading = true;
+    if (!silent) st.infoErr = '';
+
+    const r = await mdocApi('info');
+    if (st.uid !== reqUid || st.gen !== reqGen || curUid() !== reqUid) return;
+    st.infoLoading = false;
+
+    if (!r.ok) {
+      if (r.status === 403) {
+        st.forbidden = true;
+        st.infoLoaded = true;
+        destroyFrame();
+        if (!silent || !wasLoaded) rerenderManual();
+        return;
+      }
+      if (!silent) st.infoErr = r.error || '매뉴얼 정보를 불러오지 못했습니다.';
+      if (!wasLoaded) rerenderManual();
+      return;
+    }
+
+    st.forbidden = false;
+    st.infoErr = '';
+    st.infoLoaded = true;
+    st.mine = r.mine || null;
+    st.all = Array.isArray(r.all) ? r.all : [];
+
+    const nextMineSig = mineSignature(st.mine);
+    const nextAllSig = allSignature(st.all);
+
+    if (!st.mine) {
+      st.doc = null;
+      st.docLoaded = false;
+      st.docErr = '';
+      destroyFrame();
+      if (st.mode === 'mine' || st.mode === 'auto') st.mode = 'duty';
+    } else {
+      if (st.mode === 'auto') st.mode = 'mine';
+      if (prevMineSig !== nextMineSig) {
+        st.docLoaded = false;
+        st.docErr = '';
+      }
+      if (st.mode === 'mine' && !st.docLoaded && !st.docLoading) {
+        fetchDoc();
+      }
+    }
+
+    if (!wasLoaded || !silent || prevMineSig !== nextMineSig || prevAllSig !== nextAllSig) {
+      rerenderManual();
+    }
+  }
+
+  async function fetchDoc() {
+    if (!syncUser()) return;
+    if (st.docLoading || !st.mine) return;
+    const reqUid = st.uid;
+    const reqGen = st.gen;
+
+    st.docLoading = true;
+    st.docErr = '';
+
+    const r = await mdocApi('get');
+    if (st.uid !== reqUid || st.gen !== reqGen || curUid() !== reqUid) return;
+    st.docLoading = false;
+
+    if (!r.ok || !r.doc) {
+      st.docErr = (r && r.error) || '매뉴얼 내용을 불러오지 못했습니다.';
+      rerenderManual();
+      return;
+    }
+
+    st.doc = r.doc;
+    st.docLoaded = true;
+    st.docErr = '';
+    rerenderManual();
+  }
+
+  /* 저장값(접속 암호 등)은 올린 사람별로 따로 보관: 남이 바꿔 올린 파일은 본인 저장값을 못 읽음 */
+  function storeKey(uid) {
+    const by = String((st.mine && st.mine.updated_by) || '');
+    return 'gw_mdoc_' + uid + (by && typeof ME !== 'undefined' && ME && by !== ME.n ? '_by_' + by : '');
+  }
+
+  function readSavedStorage(uid) {
+    try {
+      const raw = localStorage.getItem(storeKey(uid));
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      const out = {};
+      const keys = Object.keys(parsed);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (typeof parsed[k] === 'string') out[k] = parsed[k];
+      }
+      return out;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function buildInjectScript(uid) {
+    const initData = readSavedStorage(uid);
+    const safeJson = JSON.stringify(initData)
+      .replace(/</g, '\\u003c')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
+
+    const code = `(function(){
+  function makeStorage(init, onChange){
+    var store = Object.create(null);
+    if (init && typeof init === 'object') {
+      var ks = Object.keys(init);
+      for (var i = 0; i < ks.length; i++) {
+        if (typeof init[ks[i]] === 'string') store[ks[i]] = init[ks[i]];
+      }
+    }
+    function notify(){
+      if (!onChange) return;
+      var out = {};
+      for (var k in store) out[k] = store[k];
+      try { onChange(out); } catch (_) {}
+    }
+    var api = {
+      getItem: function(k){ k = String(k); return (k in store) ? store[k] : null; },
+      setItem: function(k, v){ k = String(k); store[k] = String(v); notify(); },
+      removeItem: function(k){ k = String(k); if (k in store) { delete store[k]; notify(); } },
+      clear: function(){
+        var had = false;
+        for (var k in store) { delete store[k]; had = true; }
+        if (had) notify();
+      },
+      key: function(i){ var ks = Object.keys(store); return (i >= 0 && i < ks.length) ? ks[i] : null; }
+    };
+    Object.defineProperty(api, 'length', {
+      get: function(){ return Object.keys(store).length; },
+      enumerable: false,
+      configurable: true
+    });
+    if (typeof Proxy !== 'function') return api;
+    return new Proxy(api, {
+      get: function(target, prop){
+        if (prop === 'length') return Object.keys(store).length;
+        if (prop === 'getItem' || prop === 'setItem' || prop === 'removeItem' || prop === 'clear' || prop === 'key') {
+          return target[prop];
+        }
+        if (typeof prop === 'symbol') return target[prop];
+        if (prop in store) return store[prop];
+        if (prop in Object.prototype) return Object.prototype[prop];
+        return undefined;
+      },
+      set: function(target, prop, value){
+        if (typeof prop === 'symbol') return false;
+        if (prop === 'length' || prop === 'getItem' || prop === 'setItem' || prop === 'removeItem' || prop === 'clear' || prop === 'key') {
+          return false;
+        }
+        store[String(prop)] = String(value);
+        notify();
+        return true;
+      },
+      deleteProperty: function(target, prop){
+        if (typeof prop === 'string' && (prop in store)) {
+          delete store[prop];
+          notify();
+        }
+        return true;
+      },
+      has: function(target, prop){
+        return (typeof prop === 'string' && (prop in store)) || (prop in target);
+      },
+      ownKeys: function(){
+        return Object.keys(store);
+      },
+      getOwnPropertyDescriptor: function(target, prop){
+        if (typeof prop === 'string' && (prop in store)) {
+          return { value: store[prop], writable: true, enumerable: true, configurable: true };
+        }
+        return Object.getOwnPropertyDescriptor(target, prop);
+      }
+    });
+  }
+  var ls = makeStorage(${safeJson}, function(data){
+    try { parent.postMessage({ gwmdoc: 1, data: data }, '*'); } catch (_) {}
+  });
+  var ss = makeStorage({}, null);
+  try { Object.defineProperty(window, 'localStorage', { value: ls, configurable: true }); } catch (_) {}
+  try { Object.defineProperty(window, 'sessionStorage', { value: ss, configurable: true }); } catch (_) {}
+  document.addEventListener('click', function(e){
+    if (e.defaultPrevented) return;
+    var t = e.target;
+    var a = t && t.closest ? t.closest('a[href], area[href]') : null;
+    if (!a) return;
+    var href = a.getAttribute('href');
+    if (!href || href.charAt(0) !== '#') return;
+    e.preventDefault();
+    var raw = href.slice(1);
+    if (!raw) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    var id = raw;
+    try { id = decodeURIComponent(raw); } catch (_) {}
+    var el = document.getElementById(id) || document.getElementById(raw);
+    if (!el) {
+      var list = document.getElementsByName(id);
+      if (list && list.length) el = list[0];
+    }
+    if (!el && id !== raw) {
+      var list2 = document.getElementsByName(raw);
+      if (list2 && list2.length) el = list2[0];
+    }
+    if (el && el.scrollIntoView) el.scrollIntoView();
+  });
+})();`;
+
+    return '<script>' + code + '<\/script>';
+  }
+
+  function buildSrcdoc(html, uid) {
+    const src = String(html || '');
+    const tag = buildInjectScript(uid);
+    if (/<head\b[^>]*>/i.test(src)) {
+      return src.replace(/<head\b[^>]*>/i, (m) => m + tag);
+    }
+    return tag + src;
+  }
+
+  function updateFullBtnLabel() {
+    const btn = document.getElementById('mdoc-btn-full');
+    if (btn) btn.textContent = st.full ? '원래 크기로' : '크게 보기';
+  }
+
+  function syncFrame() {
+    syncRaf = 0;
+    if (!syncUser()) return;
+
+    const onManual = (typeof CUR === 'undefined' || CUR === 'manual');
+    const slot = document.getElementById('mdoc-slot');
+
+    if (!onManual || !slot) {
+      if (!onManual) st.wasOnManual = false;
+      if (st.full) st.full = false;
+      hideHost();
+      return;
+    }
+
+    if (st.mode !== 'mine' || !st.mine || !st.doc || st.docLoading || st.docErr) {
+      if (st.full) st.full = false;
+      hideHost();
+      return;
+    }
+
+    const host = ensureHost();
+    const frame = ensureIframe();
+    const key = [
+      st.uid,
+      st.doc.updated_at || st.mine.updated_at || '',
+      st.doc.filename || st.mine.filename || '',
+      st.mine.size || 0
+    ].join('|');
+
+    if (st.frameUid !== st.uid || st.frameKey !== key) {
+      st.frameUid = st.uid;
+      st.frameKey = key;
+      frame.srcdoc = buildSrcdoc(st.doc.html, st.uid);
+    }
+
+    if (hostTitleEl) {
+      const ht = st.doc.title || st.mine.title || st.mine.filename || '내 매뉴얼';
+      if (hostTitleEl.textContent !== ht) hostTitleEl.textContent = ht;
+    }
+
+    if (st.full) {
+      host.classList.add('full');
+      host.style.left = '0px';
+      host.style.top = '0px';
+      host.style.width = '100vw';
+      host.style.height = '100vh';
+      host.style.zIndex = calcSafeZ(true);
+      host.style.visibility = 'visible';
+      host.style.opacity = '1';
+      host.style.pointerEvents = 'auto';
+      return;
+    }
+
+    host.classList.remove('full');
+    const rect = slot.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10 || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+      hideHost();
+      return;
+    }
+
+    host.style.left = Math.round(rect.left) + 'px';
+    host.style.top = Math.round(rect.top) + 'px';
+    host.style.width = Math.round(rect.width) + 'px';
+    host.style.height = Math.round(rect.height) + 'px';
+    host.style.zIndex = calcSafeZ(false);
+    host.style.visibility = 'visible';
+    host.style.opacity = '1';
+    host.style.pointerEvents = 'auto';
+  }
+
+  function scheduleSync() {
+    if (syncRaf) return;
+    let ran = false;
+    const run = () => { if (ran) return; ran = true; syncFrame(); };
+    syncRaf = 1;
+    requestAnimationFrame(run);
+    setTimeout(run, 120);
+  }
+
+  function observeSlot(slot) {
+    if (typeof ResizeObserver !== 'function') return;
+    if (!slotObserver) {
+      slotObserver = new ResizeObserver(scheduleSync);
+    }
+    if (observedSlot && observedSlot !== slot) {
+      try { slotObserver.unobserve(observedSlot); } catch (_) {}
+      observedSlot = null;
+    }
+    if (slot && observedSlot !== slot) {
+      slotObserver.observe(slot);
+      observedSlot = slot;
+    }
+  }
+
+  function decodeHtmlBuffer(buf) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (_) {
+      try {
+        return new TextDecoder('euc-kr').decode(buf);
+      } catch (__) {
+        return new TextDecoder('utf-8').decode(buf);
+      }
+    }
+  }
+
+  function extractTitle(html, filename) {
+    const m = String(html).match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+    if (m && m[1]) {
+      const ta = document.createElement('textarea');
+      ta.innerHTML = m[1];
+      const cleaned = ta.value.replace(/\s+/g, ' ').trim();
+      if (cleaned) return cleaned.slice(0, 100);
+    }
+    return String(filename || 'manual.html').slice(0, 100);
+  }
+
+  async function handleFileUpload(file, targetOwnerId) {
+    if (!file) return;
+    if (!syncUser()) {
+      toast('로그인이 필요합니다.');
+      return;
+    }
+    if (!/\.html?$/i.test(file.name)) {
+      toast('HTML 파일(.html, .htm)만 올릴 수 있습니다.');
+      return;
+    }
+    if (file.size === 0) {
+      toast('빈 파일은 올릴 수 없습니다.');
+      return;
+    }
+    if (file.size > MAX_HTML_BYTES) {
+      toast('파일 크기는 4MB 이하만 가능합니다.');
+      return;
+    }
+
+    let html = '';
+    try {
+      const buf = await file.arrayBuffer();
+      html = decodeHtmlBuffer(buf);
+    } catch (_) {
+      toast('파일을 읽지 못했습니다.');
+      return;
+    }
+
+    if (!html.trim()) {
+      toast('HTML 내용이 비어 있습니다.');
+      return;
+    }
+
+    const utf8Bytes = new TextEncoder().encode(html).byteLength;
+    if (utf8Bytes > MAX_HTML_BYTES) {
+      toast('UTF-8 변환 후 크기가 4MB를 초과합니다.');
+      return;
+    }
+
+    const filename = String(file.name || 'manual.html').slice(0, 200);
+    const title = extractTitle(html, filename);
+    const isSelf = !targetOwnerId || targetOwnerId === st.uid;
+    const reqUid = st.uid;
+    const reqGen = st.gen;
+
+    st.busy = true;
+    rerenderManual();
+
+    const payload = { filename: filename, title: title, html: html };
+    if (!isSelf) payload.owner_id = targetOwnerId;
+
+    const r = await mdocApi('save', payload);
+    if (st.uid !== reqUid || st.gen !== reqGen || curUid() !== reqUid) return;
+    st.busy = false;
+
+    if (!r.ok) {
+      toast(r.error || '매뉴얼을 올리지 못했습니다.');
+      rerenderManual();
+      return;
+    }
+
+    toast('매뉴얼을 올렸습니다.');
+    if (isSelf) {
+      st.mine = {
+        title: r.doc.title,
+        filename: r.doc.filename,
+        size: r.doc.size,
+        updated_at: r.doc.updated_at,
+        updated_by: r.doc.updated_by
+      };
+      st.doc = {
+        title: r.doc.title,
+        filename: r.doc.filename,
+        html: html,
+        updated_at: r.doc.updated_at
+      };
+      st.docLoaded = true;
+      st.docErr = '';
+      st.frameKey = '';
+      st.mode = 'mine';
+    }
+    await fetchInfo(true);
+    rerenderManual();
+  }
+
+  async function handleDownload() {
+    if (!syncUser() || !st.mine) return;
+    let doc = st.doc;
+    if (!doc) {
+      const r = await mdocApi('get');
+      if (!r.ok || !r.doc) {
+        toast((r && r.error) || '파일을 내려받지 못했습니다.');
+        return;
+      }
+      doc = r.doc;
+      st.doc = doc;
+      st.docLoaded = true;
+    }
+    const fname = doc.filename || st.mine.filename || 'manual.html';
+    const blob = new Blob([doc.html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function handleDelete(targetOwnerId, targetLabel) {
+    if (!syncUser()) return;
+    const isSelf = !targetOwnerId || targetOwnerId === st.uid;
+    const msg = isSelf
+      ? '내 HTML 매뉴얼을 삭제할까요?'
+      : (targetLabel ? targetLabel + '님의 HTML 매뉴얼을 삭제할까요?' : '선택한 직원의 HTML 매뉴얼을 삭제할까요?');
+    if (!confirm(msg)) return;
+
+    const reqUid = st.uid;
+    const reqGen = st.gen;
+    st.busy = true;
+    rerenderManual();
+
+    const payload = isSelf ? {} : { owner_id: targetOwnerId };
+    const r = await mdocApi('delete', payload);
+    if (st.uid !== reqUid || st.gen !== reqGen || curUid() !== reqUid) return;
+    st.busy = false;
+
+    if (!r.ok) {
+      toast(r.error || '삭제하지 못했습니다.');
+      rerenderManual();
+      return;
+    }
+
+    toast('매뉴얼을 삭제했습니다.');
+    if (isSelf) {
+      st.mine = null;
+      st.doc = null;
+      st.docLoaded = false;
+      st.docErr = '';
+      st.mode = 'duty';
+      destroyFrame();
+    }
+    await fetchInfo(true);
+    rerenderManual();
+  }
+
+  function renderAdminPanel() {
+    if (typeof isAdm !== 'function' || !isAdm()) return '';
+    const activeAccts = (typeof ACCTS !== 'undefined' && Array.isArray(ACCTS))
+      ? ACCTS.filter((a) => a && !a.off && a.duty !== '택배수령')
+      : [];
+    const options = activeAccts.map((a) => {
+      const label = esc(a.n) + (a.t ? ' (' + esc(a.t) + ')' : '');
+      const sel = st.admTarget === a.id ? ' selected' : '';
+      return `<option value="${esc(a.id)}"${sel}>${label}</option>`;
+    }).join('');
+
+    const rowsHtml = st.all.length
+      ? `<table class="mdoc-adm-tbl">
+          <thead><tr><th>직원</th><th>제목</th><th>올린 날짜</th><th style="width:76px">관리</th></tr></thead>
+          <tbody>${st.all.map((item) => `
+            <tr>
+              <td>${esc(item.owner_name || item.owner_id)}</td>
+              <td>${esc(item.title || '')} <span class="small" style="color:#64748b">(${esc(fmtSize(item.size))})</span></td>
+              <td>${esc(fmtDate(item.updated_at))}</td>
+              <td><button type="button" class="mdoc-btn dan mdoc-adm-del" data-oid="${esc(item.owner_id)}" data-oname="${esc(item.owner_name || item.owner_id)}"${st.busy ? ' disabled' : ''}>삭제</button></td>
+            </tr>
+          `).join('')}</tbody>
+        </table>`
+      : '<div class="small" style="color:#64748b">등록된 직원 매뉴얼이 없습니다.</div>';
+
+    return `<div class="mdoc-adm">
+      <button type="button" class="mdoc-adm-hd" id="mdoc-adm-toggle" aria-expanded="${st.admOpen ? 'true' : 'false'}">
+        <span>다른 직원 매뉴얼 관리 (${st.all.length}명 등록)</span>
+        <span>${st.admOpen ? '접기 ▲' : '열기 ▼'}</span>
+      </button>
+      ${st.admOpen ? `<div class="mdoc-adm-bd">
+        <div class="mdoc-adm-row">
+          <select class="in" id="mdoc-adm-sel" style="width:auto;min-width:190px" aria-label="대상 직원 선택">
+            <option value="">대상 직원 선택…</option>
+            ${options}
+          </select>
+          <button type="button" class="mdoc-btn pri" id="mdoc-adm-up"${st.busy ? ' disabled' : ''}>${st.busy ? '처리 중…' : '파일 올리기'}</button>
+          <input type="file" id="mdoc-adm-file" accept=".html,.htm" style="display:none">
+          <span class="small" style="color:#64748b">관리자도 다른 직원의 매뉴얼 내용은 볼 수 없습니다.</span>
+        </div>
+        ${rowsHtml}
+      </div>` : ''}
+    </div>`;
+  }
+
+  function renderMineView() {
+    const title = esc((st.mine && (st.mine.title || st.mine.filename)) || '내 매뉴얼');
+    const dateStr = esc(fmtDate(st.mine && st.mine.updated_at));
+    const sizeStr = esc(fmtSize(st.mine && st.mine.size));
+    const fullLabel = st.full ? '원래 크기로' : '크게 보기';
+
+    let slotInner = '';
+    if (st.docLoading || (!st.docLoaded && !st.docErr)) {
+      slotInner = '<div class="mdoc-slot-msg">매뉴얼을 불러오는 중입니다…</div>';
+    } else if (st.docErr) {
+      slotInner = `<div class="mdoc-slot-msg">
+        <div>${esc(st.docErr)}</div>
+        <button type="button" class="mdoc-btn" id="mdoc-retry-doc">다시 불러오기</button>
+      </div>`;
+    }
+
+    return `<div class="mdoc-bar">
+      <div class="mdoc-meta">
+        <div class="mdoc-title">${title}</div>
+        <div class="mdoc-sub">올린 날짜: ${dateStr}${sizeStr ? ' · ' + sizeStr : ''}</div>
+      </div>
+      <div class="mdoc-acts">
+        <button type="button" class="mdoc-btn" id="mdoc-btn-replace"${st.busy ? ' disabled' : ''}>${st.busy ? '올리는 중…' : '새 파일로 바꾸기'}</button>
+        <button type="button" class="mdoc-btn" id="mdoc-btn-down"${st.busy ? ' disabled' : ''}>파일 내려받기</button>
+        <button type="button" class="mdoc-btn dan" id="mdoc-btn-del"${st.busy ? ' disabled' : ''}>삭제</button>
+        <button type="button" class="mdoc-btn pri" id="mdoc-btn-full">${fullLabel}</button>
+        <input type="file" id="mdoc-file" accept=".html,.htm" style="display:none">
+      </div>
+    </div>
+    <div id="mdoc-slot" class="mdoc-slot">${slotInner}</div>`;
+  }
+
+  function manViewWrap() {
+    ensureStyle();
+    if (!SRV || !syncUser()) {
+      hideHost();
+      return origManView();
+    }
+
+    if (st.forbidden) {
+      hideHost();
+      return origManView();
+    }
+
+    if (!st.infoLoaded) {
+      if (!st.infoLoading && !st.infoErr) fetchInfo(false);
+      const loadingCard = st.infoErr
+        ? `<div class="mdoc-upcard"><span>${esc(st.infoErr)}</span><button type="button" class="mdoc-btn" id="mdoc-retry-info">다시 시도</button></div>`
+        : '<div class="mdoc-upcard"><span class="small">내 매뉴얼 정보를 확인하는 중입니다…</span></div>';
+      return loadingCard + origManView();
+    }
+
+    const admHtml = renderAdminPanel();
+
+    if (st.mine) {
+      const isMine = st.mode === 'mine';
+      const switchHtml = `<div class="mdoc-switch">
+        <button type="button" class="mdoc-sw-btn${isMine ? ' on' : ''}" id="mdoc-sw-mine">📘 내 매뉴얼</button>
+        <button type="button" class="mdoc-sw-btn${!isMine ? ' on' : ''}" id="mdoc-sw-duty">업무별 매뉴얼</button>
+      </div>`;
+      if (isMine) {
+        return switchHtml + admHtml + renderMineView();
+      }
+      return switchHtml + admHtml + origManView();
+    }
+
+    const uploadCard = `<div class="mdoc-upcard">
+      <div>
+        <b>HTML 매뉴얼 올리기</b>
+        <div class="small" style="color:#64748b;margin-top:2px">내 HTML 매뉴얼 파일을 올리면 매뉴얼 메뉴에서 바로 열람할 수 있습니다. (.html, .htm / 최대 4MB)</div>
+      </div>
+      <div>
+        <button type="button" class="mdoc-btn pri" id="mdoc-btn-upload"${st.busy ? ' disabled' : ''}>${st.busy ? '올리는 중…' : 'HTML 파일 올리기'}</button>
+        <input type="file" id="mdoc-file" accept=".html,.htm" style="display:none">
+      </div>
+    </div>`;
+
+    return uploadCard + admHtml + origManView();
+  }
+
+  function bindAdminPanel() {
+    const toggle = document.getElementById('mdoc-adm-toggle');
+    if (toggle) {
+      toggle.onclick = () => {
+        st.admOpen = !st.admOpen;
+        rerenderManual();
+      };
+    }
+
+    const sel = document.getElementById('mdoc-adm-sel');
+    if (sel) {
+      sel.onchange = () => {
+        st.admTarget = sel.value;
+      };
+    }
+
+    const upBtn = document.getElementById('mdoc-adm-up');
+    const upFile = document.getElementById('mdoc-adm-file');
+    if (upBtn && upFile) {
+      upBtn.onclick = () => {
+        const targetId = (sel && sel.value) || st.admTarget;
+        if (!targetId) {
+          toast('대상 직원을 먼저 선택해 주세요.');
+          return;
+        }
+        st.admTarget = targetId;
+        upFile.value = '';
+        upFile.click();
+      };
+      upFile.onchange = () => {
+        const f = upFile.files && upFile.files[0];
+        upFile.value = '';
+        if (!f) return;
+        const targetId = (sel && sel.value) || st.admTarget;
+        if (!targetId) {
+          toast('대상 직원을 먼저 선택해 주세요.');
+          return;
+        }
+        handleFileUpload(f, targetId);
+      };
+    }
+
+    const delBtns = document.querySelectorAll('.mdoc-adm-del');
+    for (let i = 0; i < delBtns.length; i++) {
+      delBtns[i].onclick = function () {
+        const oid = this.getAttribute('data-oid');
+        const oname = this.getAttribute('data-oname') || oid;
+        if (oid) handleDelete(oid, oname);
+      };
+    }
+  }
+
+  function manBindWrap() {
+    if (!SRV || !syncUser() || st.forbidden) {
+      hideHost();
+      if (typeof origManBind === 'function') origManBind();
+      return;
+    }
+
+    if (!st.wasOnManual) {
+      st.wasOnManual = true;
+      if (st.infoLoaded && !st.infoLoading) {
+        fetchInfo(true);
+      }
+    }
+
+    const retryInfo = document.getElementById('mdoc-retry-info');
+    if (retryInfo) {
+      retryInfo.onclick = () => fetchInfo(false);
+    }
+
+    const swMine = document.getElementById('mdoc-sw-mine');
+    if (swMine) {
+      swMine.onclick = () => {
+        if (st.mode === 'mine') return;
+        st.mode = 'mine';
+        if (!st.docLoaded && !st.docLoading) fetchDoc();
+        rerenderManual();
+      };
+    }
+
+    const swDuty = document.getElementById('mdoc-sw-duty');
+    if (swDuty) {
+      swDuty.onclick = () => {
+        if (st.mode === 'duty') return;
+        st.mode = 'duty';
+        st.full = false;
+        hideHost();
+        rerenderManual();
+      };
+    }
+
+    const fileInput = document.getElementById('mdoc-file');
+    const uploadBtn = document.getElementById('mdoc-btn-upload') || document.getElementById('mdoc-btn-replace');
+    if (uploadBtn && fileInput) {
+      uploadBtn.onclick = () => {
+        fileInput.value = '';
+        fileInput.click();
+      };
+      fileInput.onchange = () => {
+        const f = fileInput.files && fileInput.files[0];
+        fileInput.value = '';
+        if (f) handleFileUpload(f, '');
+      };
+    }
+
+    const downBtn = document.getElementById('mdoc-btn-down');
+    if (downBtn) {
+      downBtn.onclick = () => handleDownload();
+    }
+
+    const delBtn = document.getElementById('mdoc-btn-del');
+    if (delBtn) {
+      delBtn.onclick = () => handleDelete('', '');
+    }
+
+    const fullBtn = document.getElementById('mdoc-btn-full');
+    if (fullBtn) {
+      fullBtn.onclick = () => {
+        st.full = !st.full;
+        updateFullBtnLabel();
+        syncFrame();
+      };
+    }
+
+    const retryDoc = document.getElementById('mdoc-retry-doc');
+    if (retryDoc) {
+      retryDoc.onclick = () => fetchDoc();
+    }
+
+    bindAdminPanel();
+
+    const showingMine = Boolean(st.infoLoaded && st.mine && st.mode === 'mine');
+    if (showingMine) {
+      if (!st.docLoaded && !st.docLoading && !st.docErr) {
+        fetchDoc();
+      }
+      const slot = document.getElementById('mdoc-slot');
+      observeSlot(slot);
+      scheduleSync();
+    } else {
+      hideHost();
+      if (typeof origManBind === 'function') origManBind();
+    }
+  }
+
+  window.addEventListener('message', (e) => {
+    if (!iframeEl || !iframeEl.contentWindow || e.source !== iframeEl.contentWindow) return;
+    if (!syncUser()) return;
+    if (!st.frameUid || st.frameUid !== st.uid) return;
+
+    const msg = e.data;
+    if (!msg || typeof msg !== 'object' || msg.gwmdoc !== 1) return;
+    const raw = msg.data;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+
+    const clean = {};
+    const keys = Object.keys(raw);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (typeof raw[k] === 'string') clean[k] = raw[k];
+    }
+
+    const serialized = JSON.stringify(clean);
+    if (new TextEncoder().encode(serialized).byteLength > MAX_STORE_BYTES) return;
+
+    try {
+      localStorage.setItem(storeKey(st.frameUid), serialized);
+    } catch (_) {}
+  });
+
+  window.addEventListener('resize', scheduleSync);
+  document.addEventListener('scroll', scheduleSync, true);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && st.full && !document.querySelector('.mdl')) {
+      st.full = false;
+      updateFullBtnLabel();
+      syncFrame();
+    }
+  });
+
+  const domObserver = new MutationObserver(() => {
+    if (!syncUser()) return;
+    if (hostEl || st.wasOnManual) {
+      scheduleSync();
+    }
+  });
+  if (document.body) {
+    domObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  V.manual = [manViewWrap, manBindWrap];
+})();
 </script></body>
 </html>
