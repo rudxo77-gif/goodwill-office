@@ -2052,7 +2052,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v76';
+const APP_VER='v77';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -3787,8 +3787,9 @@ function homeTeamTasksCard(){
   </section>`;
 }
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const canMod=p=>BOARD.mode==='local'||(p&&p.ownerId&&ME&&p.ownerId===ME.id)||(p&&p.aid&&p.aid===BOARD.me.id)||BOARD.me.canEdit||BOARD.me.isOwner;
-const canAdmin=()=>BOARD.mode==='local'||BOARD.me.canEdit||BOARD.me.isOwner||isAdm();
+const bMine=p=>!!(ME&&p&&(p.ownerId?p.ownerId===ME.id:p.by===ME.n));
+const canMod=p=>bMine(p)||isAdm()||!!(p&&p.aid&&p.aid===BOARD.me.id)||BOARD.me.canEdit||BOARD.me.isOwner;
+const canAdmin=()=>BOARD.me.canEdit||BOARD.me.isOwner||isAdm();
 function normBCat(p){
   const c=(p&&p.cat)||'자유게시판';
   if(c==='자료')return '자료실';
@@ -3884,7 +3885,7 @@ function postHTML(p){
   const datesStr=datesParts.join(' · ');
   const statusBar=(isReq||isTodo)?`<div style="margin-top:10px;padding:10px 12px;background:var(--accent-soft);border:1px solid rgba(37,99,235,.16);border-radius:12px;display:flex;flex-direction:column;gap:6px">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" data-a="tododone" data-id="${p.id}" ${p.done?'checked':''} style="width:16px;height:16px">${p.done?'<s style="color:var(--ok)">완료됨</s>'+(p.doneBy?' <span class="small" style="font-weight:400">('+esc(p.doneBy)+' · '+esc((p.doneAt||'').slice(5,16))+')</span>':''):'진행 중 (완료 시 체크)'}</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:${canMod(p)?'pointer':'default'}" ${canMod(p)?'':'title="작성자와 관리자만 완료 체크를 할 수 있습니다"'}><input type="checkbox" data-a="tododone" data-id="${p.id}" ${p.done?'checked':''} ${canMod(p)?'':'disabled'} style="width:16px;height:16px">${p.done?'<s style="color:var(--ok)">완료됨</s>'+(p.doneBy?' <span class="small" style="font-weight:400">('+esc(p.doneBy)+' · '+esc((p.doneAt||'').slice(5,16))+')</span>':''):canMod(p)?'진행 중 (완료 시 체크)':'진행 중'}</label>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         ${bDdayBadge(p.due,p.done)}
         ${myCoop&&!p.done?(!acked?`<button type="button" class="btn sm pri" data-a="ack" data-id="${p.id}">요청 확인</button>`:'<span class="pill ok">확인 완료</span>'):''}
@@ -4045,7 +4046,7 @@ function composerBind(){
       cat,title,body:gv('bbody'),links,
       tables:JSON.parse(JSON.stringify(BTBL)),
       files:JSON.parse(JSON.stringify(bFiles)),
-      by,ownerId:o.ownerId||(ME&&ME.id)||'',
+      by:bEdit?bEdit.by:by,ownerId:bEdit?(bEdit.ownerId||''):((ME&&ME.id)||''),
       coops,team:isTodo?'':(gv('bteam')||(ME&&ME.t)||'전체 팀'),regDate,due,submitDate,alsoNotice,
       done:(isReq||isTodo)?!!o.done:false,
       pin:isTodo?false:($('#bpin')?$('#bpin').checked:!!(bEdit&&bEdit.pin))
@@ -4339,6 +4340,7 @@ function boardBind(){
   $('#bq').oninput=()=>{bQ=$('#bq').value;renderBoardList()};
   const el=$('#bl');
   el.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,p=BOARD.posts.find(x=>x.id===id);
+    if((a==='edit'||a==='del'||a==='tododone')&&p&&!canMod(p)){toast('작성자와 관리자만 할 수 있습니다');return}
     if(a==='edit'&&p){bEdit=p;bOpen=true;BTBL=JSON.parse(JSON.stringify(p.tables||[]));bLinks=(p.links||[]).map(k=>({...k}));bFiles=JSON.parse(JSON.stringify(p.files||[]));renderComposer();window.scrollTo(0,0)}
     else if(a==='tododone'&&p){const on=!p.done;await boardPut('board',{...p,done:on,doneBy:on?(ME&&ME.n||''):'',doneAt:on?NOW():''});toast(on?'완료 처리했습니다':'진행 중으로 되돌렸습니다')}
     else if(a==='ack'&&p&&ME){const uid=ME.id||ME.n;const ackBy=[...new Set([...(p.ackBy||[]),uid])];const ackNames=[...new Set([...(p.ackNames||[]),ME.n])];await boardPut('board',{...p,ackBy,ackNames});toast('업무요청을 확인했습니다')}
@@ -4346,8 +4348,8 @@ function boardBind(){
     else if(a==='fdl'&&p){const f=(p.files||[])[+b.dataset.fi];if(f&&typeof docAttDownloadItem==='function')docAttDownloadItem(f)}
     else if(a==='pin'&&p){await boardPut('board',{...p,pin:!p.pin})}
     else if(a==='del'&&p){if(b.dataset.s){await boardPut('board',{...p,x:true});toast('글을 삭제했습니다')}else{b.dataset.s='1';b.textContent='한 번 더 눌러 삭제';setTimeout(()=>{b.dataset.s='';b.textContent='삭제'},3000)}}
-    else if(a==='cmt'){const inp=document.getElementById('c_'+id),t=(inp&&inp.value||'').trim();if(!t)return;inp.value='';await boardPut('bcmt',{id:newId('c'),pid:id,t,by:(ME&&ME.n)||store.get('bname','')||'이름 없음',aid:BOARD.me.id||null,at:NOW()})}
-    else if(a==='cdel'){const c=BOARD.cmts.find(x=>x.id===b.dataset.c);if(c)await boardPut('bcmt',{...c,x:true})}
+    else if(a==='cmt'){const inp=document.getElementById('c_'+id),t=(inp&&inp.value||'').trim();if(!t)return;inp.value='';await boardPut('bcmt',{id:newId('c'),pid:id,t,by:(ME&&ME.n)||store.get('bname','')||'이름 없음',ownerId:(ME&&ME.id)||'',aid:BOARD.me.id||null,at:NOW()})}
+    else if(a==='cdel'){const c=BOARD.cmts.find(x=>x.id===b.dataset.c);if(c&&canMod(c))await boardPut('bcmt',{...c,x:true})}
   };
   renderComposer();renderBoardList();
 }
@@ -10938,6 +10940,9 @@ if(ME&&['contracts','draft'].includes((location.hash||'').slice(1)))try{route()}
 .pcdiff s{color:var(--bad)}
 .pcblur{filter:blur(4px);user-select:none;-webkit-user-select:none}
 .pctb.pcmain{min-width:1420px}.pctb th.pccat,.pctb td.pccat{text-align:right;white-space:nowrap;padding-left:5px;padding-right:5px}
+.pcqflag{color:var(--bad);font-weight:700;font-size:11.5px;white-space:normal;max-width:180px;min-width:120px;margin-left:auto}
+.pccounted{color:#1d4ed8}
+.pcin{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.pcin .in{width:100%;font-size:17px}
 .pcpii{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
 `;document.head.appendChild(s)}catch(e){}})();
 
@@ -10946,7 +10951,7 @@ async function pfCall(action,body){try{const r=await fetch(SRV_URL.replace('offi
 const pcIsField=r=>r.route==='현장접수'||!!(PC.chk&&r.id in PC.chk);
 const pcNeedChk=r=>pcIsField(r)&&!(PC.chk&&PC.chk[r.id]);
 const pcFieldTag=r=>pcIsField(r)?` <span class="pill pcftag">현장접수</span>${pcNeedChk(r)?' <span class="pill warn">확인 필요</span>':''}`:'';
-const PC={tab:'open',chk:{},wbRows:[],wbBy:{},wbIdx:new Map(),rows:[],loaded:false,loading:false,err:'',days:62,q:'',f:'all',sel:new Set(),newBatch:''};
+const PC={tab:'open',cnt:{},chk:{},wbRows:[],wbBy:{},wbIdx:new Map(),rows:[],loaded:false,loading:false,err:'',days:62,q:'',f:'all',sel:new Set(),newBatch:''};
 const PC_NOTE_KINDS=['','수량 확인','수령 보류','연락 필요','기타'];
 const PC_HOLI_EXTRA=['2026-12-25','2027-01-01','2027-02-06','2027-02-07','2027-09-14','2027-09-15','2027-12-25'];
 const pcIsHoli=d=>dow(d)===0||PC_HOLI_EXTRA.includes(d)||HOLI.some(h=>h[0]===d);
@@ -10959,7 +10964,7 @@ function isParcelDev(a){a=a||ME;return !!a&&!a.adm&&String(a.duty||'').trim()===
 function canParcel(a){a=a||ME;return !!a&&!isParcelDev(a)&&(!!a.adm||String(a.t||'').replace(/\s/g,'')==='기증전략팀')}
 
 async function pcLoad(force){if(PC.loading)return;if(PC.loaded&&!force)return;PC.loading=true;PC.err='';
- try{const j=await srv('parcel_list',{days:PC.days});if(!j||!j.ok)throw new Error((j&&j.error)||'목록을 불러오지 못했습니다');PC.rows=Array.isArray(j.rows)?j.rows:[];PC.loaded=true;if(!isParcelDev()){const w=await srv('parcel_wb_list');PC.wbRows=(w&&w.ok&&Array.isArray(w.rows))?w.rows:[];pcWbIndex();const f=await pfCall('meta');if(f&&f.ok){PC.chk={};(f.list||[]).forEach(x=>{PC.chk[x.id]=x.checked_at||''})}}
+ try{const j=await srv('parcel_list',{days:PC.days});if(!j||!j.ok)throw new Error((j&&j.error)||'목록을 불러오지 못했습니다');PC.rows=Array.isArray(j.rows)?j.rows:[];PC.loaded=true;if(!isParcelDev()){const w=await srv('parcel_wb_list');PC.wbRows=(w&&w.ok&&Array.isArray(w.rows))?w.rows:[];pcWbIndex();const f=await pfCall('meta');if(f&&f.ok){PC.chk={};(f.list||[]).forEach(x=>{PC.chk[x.id]=x.checked_at||''});PC.cnt={};(f.counts||[]).forEach(x=>{PC.cnt[x.id]={need:!!x.need,data:x.data}})}}
   const ids=new Set(PC.rows.map(r=>r.id));[...PC.sel].forEach(id=>{if(!ids.has(id))PC.sel.delete(id)})}
  catch(e){PC.err=e.message||String(e)}finally{PC.loading=false}
  if(CUR==='parcel'||CUR==='pscan')route()}
@@ -10970,6 +10975,26 @@ const PC_CATS=[['의류','의류',['의류']],['잡화','집화',['집화','잡�
 function pcItems(s){const n=PC_CATS.map(()=>0),etc=[];for(const m of String(s||'').matchAll(/([^+:,\s][^+:,]*?)\s*:\s*(\d+)/g)){const k=m[1].replace(/\s/g,''),i=PC_CATS.findIndex(c=>c[2].includes(k));if(i>=0)n[i]+=+m[2];else etc.push(k+' '+m[2])}return {n,etc:etc.join(', ')}}
 const pcCatHead=PC_CATS.map(c=>`<th class="pccat">${c[0]}</th>`).join('');
 const pcCatCells=s=>{const x=pcItems(s);return x.n.map((v,i)=>`<td class="pccat">${v?`<b>${v}</b>`:''}${i===6&&x.etc?`<div class="small">기타: ${esc(x.etc)}</div>`:''}</td>`).join('')};
+/* ---- 기증품 합계 · 수량 확인 대상 · 카운팅 ---- */
+const pcSum=a=>a.reduce((x,y)=>x+(+y||0),0);
+function pcTotal(items){const x=pcItems(items);return pcSum(x.n)+[...x.etc.matchAll(/ (\d+)(?=,|$)/g)].reduce((a,m)=>a+ +m[1],0)}
+/* 확인 기준: 품목 합계가 상자 수 이하이거나, 상자당 50개 이상 */
+function pcQtyFlag(boxes,total){if(boxes<1)return '';if(total<=boxes)return total?`상자 ${boxes}개에 ${total}개 · 너무 적음`:'품목 수량 없음';if(total>=50*boxes)return `상자당 50개 이상 · 검수`;return ''}
+/* 센 값: 전체 합산(all)이 있으면 그것, 없으면 상자별 합 */
+function pcCounted(r){const c=PC.cnt[r.id],d=c&&c.data;if(!d)return null;const L=d.all?[d.all]:Object.values(d.boxes||{});if(!L.length)return null;
+ const need=Math.max(+r.boxes||0,(PC.wbRows||[]).filter(w=>w.parcel_id===r.id).length,1),k=Object.keys(d.boxes||{}).length,n=PC_CATS.map((_,i)=>L.reduce((a,x)=>a+(+x.n[i]||0),0));
+ return {n,sum:pcSum(n),k,need,done:!!d.all||k>=need}}
+const pcNeedCount=r=>!!(PC.cnt[r.id]&&PC.cnt[r.id].need);
+const pcCountWait=r=>pcNeedCount(r)&&!(pcCounted(r)||{}).done;
+function pcFlag(r){const c=pcCounted(r);return c&&c.done?'':pcQtyFlag(+r.boxes||0,pcTotal(r.items))}
+function pcRowCats(r){const c=pcCounted(r);return c&&c.done?c.n.map(v=>`<td class="pccat">${v?`<b class="pccounted">${v}</b>`:''}</td>`).join(''):pcCatCells(r.items)}
+function pcTotalCell(r){const c=pcCounted(r),t=pcTotal(r.items),f=pcFlag(r);
+ return `<td class="pccat" onclick="event.stopPropagation()">${c&&c.done?`<b class="pccounted">${c.sum}</b><div class="small">센 값 · 신청 ${t}</div>`:`<b>${t}</b>${f?`<div class="pcqflag">⚠ ${esc(f)}</div>`:''}${c?`<div class="small pccounted">세는 중 ${c.k}/${c.need}상자 · ${c.sum}개</div>`:''}`}<label class="small ckl" style="justify-content:flex-end;white-space:nowrap"><input type="checkbox" class="pccn" data-id="${esc(r.id)}" ${pcNeedCount(r)?'checked':''}> 카운팅 필요</label></td>`}
+const pcItemsStr=(vals,etc)=>vals.map((v,i)=>v>0?'+'+PC_CATS[i][1]+':'+Math.round(v):'').filter(Boolean).concat(etc?etc.split(', ').map(x=>'+'+x.replace(/ (\d+)$/,':$1')):[]).join(' ');
+function pcCountView(r){const d=PC.cnt[r.id]&&PC.cnt[r.id].data,c=pcCounted(r);if(!c)return '';
+ const line=(label,x)=>`<tr><td class="small"><b>${label}</b></td>${x.n.map(v=>`<td class="pccat">${v||''}</td>`).join('')}<td class="pccat"><b>${pcSum(x.n)}</b></td><td class="small">${esc(x.by||'')}</td></tr>`;
+ return `<div style="overflow:auto;margin-top:8px"><table class="pctb"><thead><tr><th>센 값</th>${pcCatHead}<th class="pccat">합계</th><th>센 사람</th></tr></thead><tbody>${d.all?line('전체 합산',d.all):Object.entries(d.boxes).map(([w,x])=>line('상자 …'+esc(w.slice(-4)),x)).join('')}</tbody></table></div>
+ <p class="small" style="margin:6px 0 0">${c.done?'카운팅을 마쳤습니다. 목록의 품목 칸에는 센 값이 파란색으로 보입니다.':`${c.need}상자 중 ${c.k}상자를 셌습니다.`} <button type="button" class="btn sm" id="pe_cclr" style="color:var(--bad)">센 값 지우기</button></p>`}
 function pcFiltered(){const q=PC.q.trim().toLowerCase(),qd=pcPhoneDigits(q);
  return PC.rows.filter(r=>{
   if(pcTabOf(r)!==PC.tab)return false;
@@ -10977,6 +11002,8 @@ function pcFiltered(){const q=PC.q.trim().toLowerCase(),qd=pcPhoneDigits(q);
   if(PC.f==='field'&&!pcIsField(r))return false;
   if(PC.f==='chk'&&!pcNeedChk(r))return false;
   if(PC.f==='sent'&&!r.lotte_at)return false;
+  if(PC.f==='qty'&&!pcFlag(r))return false;
+  if(PC.f==='cnt'&&!pcNeedCount(r))return false;
   if(PC.f==='note'&&!r.note_kind&&!r.note)return false;
   if(PC.f==='edit'&&!(Array.isArray(r.edits)&&r.edits.some(e=>e.f!=='pickup_on'&&e.f!=='note'&&e.f!=='note_kind')))return false;
   if(PC.f==='new'&&r.batch!==PC.newBatch)return false;
@@ -10996,14 +11023,14 @@ function pcView(){if(isParcelDev())return psView();if(!canParcel())return denied
    <td class="small">${esc(r.donation_no||'-')}${r.temp?' <span class="pill warn">임시</span>':''}</td>
    <td><b>${esc(r.name||'(이름 없음)')}</b>${pcFieldTag(r)}${edited(r)?' <span class="pill info" title="기증자 정보를 고친 건입니다">수정됨</span>':''}</td>
    <td class="small" style="white-space:nowrap">${pcPhoneHtml(r)}</td>
-   <td class="num"><b>${+r.boxes||0}</b>상자${+r.bags?` · ${+r.bags}가방`:''}</td>${pcCatCells(r.items)}
+   <td class="num"><b>${+r.boxes||0}</b>상자${+r.bags?` · ${+r.bags}가방`:''}</td>${pcRowCats(r)}${pcTotalCell(r)}
    <td class="small" style="white-space:nowrap">${pcWbCell(r)}${!r.done_at&&((PC.wbBy[r.id]||{}).n||0)<(+r.boxes||0)?' <button type="button" class="btn sm pcwbadd" data-id="'+esc(r.id)+'">+ 운송장</button>':''}${r.done_at?pcDoneMark(r):pcState(r).warn?`<div style="color:var(--bad);font-weight:700">⚠ ${esc(pcState(r).warn)}</div>`:pcState(r).ready?'<div class="pcdiff">딱 맞음 · 완료 가능</div>':''}</td>
    <td class="pcaddr">${pcAddrHtml(r)}</td>
    <td class="small" style="white-space:nowrap">${pcMD(r.received_on)}</td>
    <td style="white-space:nowrap"><b>${pcMD(r.pickup_on)}</b></td>
    <td>${r.note_kind||r.note?`<span class="pcnote ${r.note_kind==='수령 보류'?'hold':''}" title="${esc(r.note||'')}">${esc(r.note_kind||'특이사항')}</span>${r.note?`<div class="small" style="max-width:180px;white-space:normal">${esc(r.note)}</div>`:''}`:'<button type="button" class="btn sm pcnb" data-id="'+esc(r.id)+'">+ 특이사항</button>'}</td>
    <td class="small" style="white-space:nowrap">${r.lotte_at?`<span class="pill ok">롯데 ${pcMD(String(r.lotte_at).slice(0,10))}</span>`:r.route==='현장접수'?'<span class="small">현장 도착</span>':'<span class="pill">미전달</span>'}</td></tr>`).join('');
- const fopt=[['all','전체'],['todo','롯데 미전달'],['sent','롯데 전달됨'],['field','현장접수 건'],['chk','현장접수 · 확인 필요'],['note','특이사항 있음'],['edit','수정한 건'],['nowb','운송장 미연결'],['short','수령 미완료·수량 다름'],...(PC.newBatch?[['new','방금 올린 건']]:[])];
+ const fopt=[['all','전체'],['todo','롯데 미전달'],['sent','롯데 전달됨'],['field','현장접수 건'],['chk','현장접수 · 확인 필요'],['note','특이사항 있음'],['qty','⚠ 수량 확인 대상'],['cnt','카운팅 필요'],['edit','수정한 건'],['nowb','운송장 미연결'],['short','수령 미완료·수량 다름'],...(PC.newBatch?[['new','방금 올린 건']]:[])];
  return `<div class="page-h"><div><h1>택배 기증</h1><p>기증 프로그램에서 받은 <b>기증접수 엑셀</b>을 올리면, 기증자 정보를 고치고 특이사항을 적은 뒤 <b>롯데택배용 엑셀</b>로 바로 받을 수 있습니다. 수거일은 다음 날(토요일 포함, 일요일·공휴일 제외)로 자동 계산됩니다. <b>관리자와 기증전략팀만</b> 볼 수 있고, 기증자 정보는 접수일·수거일 중 늦은 날로부터 <b>2개월이 지나면 서버에서 완전히 지워집니다.</b></p></div></div>
  <div class="grid g4" style="margin-bottom:12px">
   <div class="card tile"><span class="k">최근 2개월 접수</span><span class="v">${all.length}건</span><span class="s">상자 ${boxes}개</span></div>
@@ -11028,9 +11055,10 @@ function pcView(){if(isParcelDev())return psView();if(!canParcel())return denied
    <span style="flex:1"></span>
    <select class="in" id="pc_f" aria-label="보기">${fopt.map(([v,l])=>`<option value="${v}" ${PC.f===v?'selected':''}>${l}</option>`).join('')}</select>
    <input class="in" id="pc_q" placeholder="이름·전화·기증번호·주소" value="${esc(PC.q)}" style="max-width:210px"></div>
+  ${(()=>{const T=all.filter(r=>pcTabOf(r)===PC.tab),q=T.filter(r=>pcFlag(r)).length,c=T.filter(pcCountWait).length;return q||c?`<div class="ctrules" style="margin-bottom:10px;border-color:var(--bad)">${q?`<b style="color:var(--bad)">⚠ 수량 확인 대상 ${q}건</b> <span class="small">(품목 합계가 상자 수 이하이거나 상자당 50개 이상)</span> <button type="button" class="btn sm pcgo" data-f="qty">모아 보기</button> `:''}${c?`<b>🔢 카운팅 대기 ${c}건</b> <button type="button" class="btn sm pcgo" data-f="cnt">모아 보기</button>`:''}${PC.f==='qty'||PC.f==='cnt'?' <button type="button" class="btn sm pcgo" data-f="all">전체 보기</button>':''}</div>`:''})()}
   ${PC.err?`<p class="small" style="color:var(--bad)">${esc(PC.err)} <button type="button" class="btn sm" id="pc_retry">다시 불러오기</button></p>`:''}
-  <div class="tbl-wrap" style="max-height:64vh;overflow:auto"><table class="pctb pcmain"><thead><tr><th><input type="checkbox" id="pc_all" aria-label="모두 선택" ${L.length&&L.every(r=>PC.sel.has(r.id))?'checked':''}></th><th>기증번호</th><th>이름</th><th>연락처</th><th class="num">수량</th>${pcCatHead}<th>운송장·수령</th><th>주소</th><th>접수일</th><th>수거일</th><th>특이사항</th><th>롯데</th></tr></thead>
-  <tbody>${PC.loading&&!PC.loaded?'<tr><td colspan="18" class="small">불러오는 중…</td></tr>':rows||'<tr><td colspan="18" class="small">아직 올린 기증접수가 없습니다. 위의 <b>기증접수 엑셀 올리기</b>로 시작하세요.</td></tr>'}</tbody></table></div>
+  <div class="tbl-wrap" style="max-height:64vh;overflow:auto"><table class="pctb pcmain"><thead><tr><th><input type="checkbox" id="pc_all" aria-label="모두 선택" ${L.length&&L.every(r=>PC.sel.has(r.id))?'checked':''}></th><th>기증번호</th><th>이름</th><th>연락처</th><th class="num">수량</th>${pcCatHead}<th class="pccat">합계</th><th>운송장·수령</th><th>주소</th><th>접수일</th><th>수거일</th><th>특이사항</th><th>롯데</th></tr></thead>
+  <tbody>${PC.loading&&!PC.loaded?'<tr><td colspan="19" class="small">불러오는 중…</td></tr>':rows||'<tr><td colspan="19" class="small">아직 올린 기증접수가 없습니다. 위의 <b>기증접수 엑셀 올리기</b>로 시작하세요.</td></tr>'}</tbody></table></div>
   <p class="small" style="margin:8px 0 0">행을 누르면 기증자 정보·수량·수거일·특이사항을 고칠 수 있고, 고친 기록이 남습니다. 롯데택배 파일은 <b>고친 값</b>으로 만들어집니다.</p></section>`}
 
 function pcBind(){if(isParcelDev())return psBind();if(!canParcel())return;
@@ -11052,6 +11080,8 @@ function pcBind(){if(isParcelDev())return psBind();if(!canParcel())return;
  const dy=$('#pc_days');if(dy)dy.onchange=()=>{PC.days=+dy.value;PC.loaded=false;pcLoad(true)};
  const q=$('#pc_q');if(q)q.oninput=()=>{PC.q=q.value;clearTimeout(window._pcqT);window._pcqT=setTimeout(()=>{re();const n=$('#pc_q');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)};
  const rt=$('#pc_retry');if(rt)rt.onclick=()=>pcLoad(true);
+ document.querySelectorAll('.pcgo').forEach(b=>b.onclick=()=>{PC.f=b.dataset.f;re()});
+ document.querySelectorAll('.pccn').forEach(c=>c.onchange=async()=>{c.disabled=true;const j=await pfCall('need',{id:c.dataset.id,on:c.checked});if(!j||!j.ok){toast((j&&j.error)||'저장하지 못했습니다');c.checked=!c.checked;c.disabled=false;return}const p=PC.cnt[c.dataset.id]||(PC.cnt[c.dataset.id]={data:null});p.need=c.checked;toast(c.checked?'카운팅 필요로 표시했습니다':'카운팅 필요 표시를 풀었습니다');re()});
  document.querySelectorAll('.pcck').forEach(c=>c.onchange=()=>{c.checked?PC.sel.add(c.dataset.id):PC.sel.delete(c.dataset.id);re()});
  const al=$('#pc_all');if(al)al.onchange=()=>{const L=pcFiltered();if(al.checked)L.forEach(r=>PC.sel.add(r.id));else L.forEach(r=>PC.sel.delete(r.id));re()};
  document.querySelectorAll('tr.pcr').forEach(tr=>tr.onclick=()=>pcOpenEdit(tr.dataset.id));
@@ -11098,11 +11128,12 @@ async function pcImport(file){let rows;try{rows=await pcReadFile(file)}catch(e){
   <li class="info">수거일은 <b>${pcMD(pick)}(${['일','월','화','수','목','금','토'][dow(pick)]})</b>로 넣습니다. 올린 뒤 개별·일괄로 바꿀 수 있습니다.</li>
   ${dupLocal.length?`<li class="warn">이미 올린 기증번호 ${dupLocal.length}건은 건너뜁니다.</li>`:''}
   ${noNo.length?`<li class="warn">기증번호가 없는 행 ${noNo.length}건이 있습니다. 중복 확인 없이 들어갑니다.</li>`:''}
-  ${notParcel.length?`<li class="warn">수거방식이 택배가 아닌 행 ${notParcel.length}건이 있습니다.</li>`:''}</ul></div>
+  ${notParcel.length?`<li class="warn">수거방식이 택배가 아닌 행 ${notParcel.length}건이 있습니다.</li>`:''}
+  ${rows.some(r=>pcQtyFlag(r.boxes,pcTotal(r.items)))?`<li class="warn"><b>수량 확인 대상 ${rows.filter(r=>pcQtyFlag(r.boxes,pcTotal(r.items))).length}건</b> · 품목 합계가 상자 수 이하이거나 상자당 50개 이상입니다.</li>`:''}</ul></div>
  ${notParcel.length?`<label class="small ckl" style="margin-bottom:8px"><input type="checkbox" id="pi_np"> 택배가 아닌 행도 같이 올리기</label>`:''}
- <div class="tbl-wrap" style="max-height:40vh;overflow:auto"><table class="pctb"><thead><tr><th>기증번호</th><th>이름</th><th>연락처</th><th class="num">상자</th>${pcCatHead}<th>수거방식</th></tr></thead><tbody>
- ${rows.slice(0,200).map(r=>`<tr style="${have.has(r.donation_no)?'opacity:.45':''}"><td class="small">${esc(r.donation_no)}</td><td>${esc(r.name)}</td><td class="small">${r.phone?'<span class="pcblur">●●●-●●●●-●●●●</span>':''}</td><td class="num">${r.boxes}${r.bags?' · 가방 '+r.bags:''}</td>${pcCatCells(r.items)}<td class="small">${esc(r.method)}</td></tr>`).join('')}
- ${rows.length>200?`<tr><td colspan="12" class="small">외 ${rows.length-200}건</td></tr>`:''}</tbody></table></div>
+ <div class="tbl-wrap" style="max-height:40vh;overflow:auto"><table class="pctb"><thead><tr><th>기증번호</th><th>이름</th><th>연락처</th><th class="num">상자</th>${pcCatHead}<th class="pccat">합계</th><th>수거방식</th></tr></thead><tbody>
+ ${rows.slice(0,200).map(r=>`<tr style="${have.has(r.donation_no)?'opacity:.45':''}"><td class="small">${esc(r.donation_no)}</td><td>${esc(r.name)}</td><td class="small">${r.phone?'<span class="pcblur">●●●-●●●●-●●●●</span>':''}</td><td class="num">${r.boxes}${r.bags?' · 가방 '+r.bags:''}</td>${pcCatCells(r.items)}<td class="pccat"><b>${pcTotal(r.items)}</b>${pcQtyFlag(r.boxes,pcTotal(r.items))?`<div class="pcqflag">⚠ ${esc(pcQtyFlag(r.boxes,pcTotal(r.items)))}</div>`:''}</td><td class="small">${esc(r.method)}</td></tr>`).join('')}
+ ${rows.length>200?`<tr><td colspan="13" class="small">외 ${rows.length-200}건</td></tr>`:''}</tbody></table></div>
  <p class="small" style="margin:8px 0 0">특이사항(수량 확인, 수령 보류 등)은 올린 뒤 목록에서 바로 적을 수 있습니다. 방금 올린 건은 초록색으로 표시됩니다.</p>
  <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button type="button" class="btn" id="pi_x">취소</button><button type="button" class="btn pri" id="pi_ok">올리기</button></div>`;
  box.querySelector('#pi_x').onclick=()=>m.close();
@@ -11113,7 +11144,7 @@ async function pcImport(file){let rows;try{rows=await pcReadFile(file)}catch(e){
   m.close();PC.newBatch=batch;PC.f=j.added?'new':PC.f;toast(`${j.added}건을 올렸습니다${j.dup&&j.dup.length?` · 이미 있는 ${j.dup.length}건은 건너뜀`:''}`);pcLoad(true)}}
 
 /* ---- 수정·특이사항 ---- */
-const PC_FN={name:'이름',phone:'연락처',zip:'우편번호',addr1:'기본주소',addr2:'상세주소',boxes:'상자',bags:'가방',pickup_on:'수거일',note_kind:'특이사항 종류',note:'특이사항'};
+const PC_FN={name:'이름',phone:'연락처',zip:'우편번호',addr1:'기본주소',addr2:'상세주소',boxes:'상자',bags:'가방',pickup_on:'수거일',note_kind:'특이사항 종류',note:'특이사항',items:'기증품',donation_no:'기증번호',received_on:'접수일'};
 function pcOpenEdit(id,focusNote){const r=PC.rows.find(x=>x.id===id);if(!r)return;const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='680px';box.style.width='94vw';box.style.maxHeight='92vh';box.style.overflowY='auto';
  const o=r.orig||{},ed=Array.isArray(r.edits)?r.edits:[];let open=pcOn(r.id);const isF=pcIsField(r),need=pcNeedChk(r);
  const SEC=['phone','addr2'],HID='●●●●●●';
@@ -11122,10 +11153,10 @@ function pcOpenEdit(id,focusNote){const r=PC.rows.find(x=>x.id===id);if(!r)retur
  const origH=()=>Object.keys(o).map(k=>`${esc(k.replace(/\s+/g,' '))}: ${!open&&/연락처|상세주소/.test(k.replace(/\s/g,''))?HID:esc(o[k])}`).join('<br>')||'원본 없음';const fld=(k,l,type,extra)=>`<label class="f" ${extra||''}>${l}<input class="in" id="pe_${k}" ${type?`type="${type}"`:''} value="${esc(r[k]??'')}" ${type==='number'?'min="0" max="99" step="1" inputmode="numeric"':''}></label>`;
  box.innerHTML=`<h2 style="margin-top:0">${esc(r.name||'(이름 없음)')} <span class="small" style="font-weight:500">${esc(r.donation_no||'')}</span>${pcFieldTag(r)}</h2>
  ${isF?`<div class="ctrules" style="margin-bottom:10px;border-color:#7c3aed"><b>기증센터 현장에서 접수한 건입니다.</b> ${need?'정보를 확인하고 필요한 내용을 채운 뒤 <b>확인 · 저장</b>을 눌러 주세요.':'사무실 확인을 마쳤습니다.'}</div>
- <fieldset class="ctfs"><legend>사무실 추가 정보</legend><div class="row" style="flex-wrap:wrap;gap:8px"><label class="f" style="flex:1 1 180px">기증번호<input class="in" id="pf_no" value="${esc(r.donation_no||'')}" autocomplete="off"></label><label class="f" style="flex:0 0 170px">접수일<input class="in" type="date" id="pf_ro" value="${esc(r.received_on||'')}"></label></div>
- <div class="row" style="flex-wrap:wrap;gap:8px">${PC_CATS.map((c,i)=>`<label class="f" style="flex:1 1 78px">${c[0]}<input class="in pf_cat" type="number" min="0" inputmode="numeric" value="${pcItems(r.items).n[i]||''}"></label>`).join('')}</div></fieldset>`:''}
+ <fieldset class="ctfs"><legend>사무실 추가 정보</legend><div class="row" style="flex-wrap:wrap;gap:8px"><label class="f" style="flex:1 1 180px">기증번호<input class="in" id="pf_no" value="${esc(r.donation_no||'')}" autocomplete="off"></label><label class="f" style="flex:0 0 170px">접수일<input class="in" type="date" id="pf_ro" value="${esc(r.received_on||'')}"></label></div></fieldset>`:''}
  ${r.lotte_at?`<div class="ctrules" style="margin-bottom:10px;border-color:var(--warn)"><b>롯데에 이미 전달한 건입니다</b> (${esc(String(r.lotte_at).slice(0,16).replace('T',' '))}, ${esc(r.lotte_by||'')}). 이름·연락처·주소·수량을 고쳤다면 롯데택배에도 알리거나 파일을 다시 보내 주세요.</div>`:''}
- <fieldset class="ctfs"><legend>기증품</legend><div style="overflow:auto"><table class="pctb"><thead><tr>${pcCatHead}</tr></thead><tbody><tr>${pcCatCells(r.items)}</tr></tbody></table></div></fieldset>
+ <fieldset class="ctfs"><legend>기증품 · 합계 <span id="pe_sum">${pcTotal(r.items)}</span>개</legend><div class="pcin">${PC_CATS.map((c,i)=>`<label class="f">${c[0]}<input class="in pe_cat" type="number" min="0" max="9999" inputmode="numeric" value="${pcItems(r.items).n[i]||''}"></label>`).join('')}</div>${pcItems(r.items).etc?`<div class="small">기타: ${esc(pcItems(r.items).etc)}</div>`:''}<div class="pcqflag" id="pe_qflag" style="max-width:none;margin-top:6px"></div></fieldset>
+ <fieldset class="ctfs"><legend>카운팅</legend><label class="small ckl"><input type="checkbox" id="pe_need" ${pcNeedCount(r)?'checked':''}> <b>카운팅 필요</b> · 현장에서 이 상자를 스캔하면 경고음이 울리고 수량을 넣습니다</label>${pcCountView(r)}</fieldset>
  ${pcWbList(r)}
  <fieldset class="ctfs"><legend>기증자 정보 (전화로 바뀐 내용 등)</legend><div class="row" style="flex-wrap:wrap;gap:8px">
   ${fld('name','이름','','style="flex:1 1 140px"')}${sfld('phone','연락처','style="flex:1 1 160px"')}${fld('zip','우편번호','','style="flex:0 0 120px"')}
@@ -11140,6 +11171,10 @@ function pcOpenEdit(id,focusNote){const r=PC.rows.find(x=>x.id===id);if(!r)retur
  <div class="row" style="justify-content:space-between;gap:6px;margin-top:12px"><button type="button" class="btn" id="pe_del" style="color:var(--bad)">삭제</button><span class="row" style="gap:6px"><button type="button" class="btn" id="pe_x">닫기</button><button type="button" class="btn pri" id="pe_ok">${need?'확인 · 저장':'저장'}</button></span></div>`;
  if(focusNote)setTimeout(()=>{const n=box.querySelector('#pe_note_kind');if(n)n.focus()},50);
  pcWbBind(box,r.id);
+ const etcN=pcTotal(r.items)-pcSum(pcItems(r.items).n),vals=()=>[...box.querySelectorAll('.pe_cat')].map(e=>Math.max(0,Math.round(+e.value||0)));
+ const qsum=()=>{const t=pcSum(vals())+etcN,f=pcQtyFlag(+box.querySelector('#pe_boxes').value||0,t);box.querySelector('#pe_sum').textContent=t;box.querySelector('#pe_qflag').textContent=f&&!(pcCounted(r)||{}).done?'⚠ 확인 필요: '+f:''};
+ box.querySelectorAll('.pe_cat,#pe_boxes').forEach(e=>e.addEventListener('input',qsum));qsum();
+ const cc=box.querySelector('#pe_cclr');if(cc)cc.onclick=async()=>{if(!confirm('센 값을 모두 지울까요?'))return;const j=await pfCall('need',{id:r.id,on:box.querySelector('#pe_need').checked,reset:true});if(!j||!j.ok){toast((j&&j.error)||'지우지 못했습니다');return}m.close();toast('센 값을 지웠습니다');pcLoad(true)};
  box.querySelector('#pe_x').onclick=()=>m.close();
  const sh=box.querySelector('#pe_show');if(sh)sh.onclick=()=>pcReveal([r.id],(r.name||'')+'님','수정 창',()=>{open=true;SEC.forEach(k=>{const el=box.querySelector('#pe_'+k);el.value=r[k]??'';el.readOnly=false;el.classList.remove('pcblur')});const h=box.querySelector('#pe_hist');if(h)h.innerHTML=histH();box.querySelector('#pe_orig').innerHTML=origH();sh.remove()});
  box.querySelector('#pe_del').onclick=async()=>{if(!confirm(`${r.name}님 기증을 서버에서 완전히 지울까요? 되돌릴 수 없습니다.`))return;const j=await srv('parcel_delete',{ids:[r.id]});if(!j||!j.ok){toast((j&&j.error)||'지우지 못했습니다');return}m.close();PC.sel.delete(r.id);toast('지웠습니다');pcLoad(true)};
@@ -11150,11 +11185,14 @@ function pcOpenEdit(id,focusNote){const r=PC.rows.find(x=>x.id===id);if(!r)retur
   if(patch.boxes+patch.bags<1&&!confirm('상자와 가방이 모두 0입니다. 그대로 저장할까요?'))return;
   const j=await srv('parcel_update',{id:r.id,patch});if(!j||!j.ok){toast((j&&j.error)||'저장하지 못했습니다');return}
   if(j.row){const i=PC.rows.findIndex(x=>x.id===r.id);if(i>=0)PC.rows[i]=j.row}
-  if(isF){const cats=[...box.querySelectorAll('.pf_cat')],etc=pcItems(r.items).etc,had=pcItems(r.items).n;
-   const extra={donation_no:g2('pf_no'),received_on:g2('pf_ro')};
-   if(cats.some((e,i)=>(+e.value||0)!==had[i]))extra.items=cats.map((e,i)=>+e.value>0?'+'+PC_CATS[i][1]+':'+Math.round(+e.value):'').filter(Boolean).concat(etc?etc.split(', ').map(x=>'+'+x.replace(/ (\d+)$/,':$1')):[]).join(' ');
+  const nv=vals(),had=pcItems(r.items),itemsChg=nv.some((v,i)=>v!==had.n[i]),items=pcItemsStr(nv,had.etc);
+  const needOn=box.querySelector('#pe_need').checked,needChg=needOn!==pcNeedCount(r);
+  if(needChg){const c=await pfCall('need',{id:r.id,on:needOn});if(!c||!c.ok){toast((c&&c.error)||'카운팅 표시를 남기지 못했습니다');return}}
+  if(isF){const extra={donation_no:g2('pf_no'),received_on:g2('pf_ro')};if(itemsChg)extra.items=items;
    const c=await pfCall('confirm',{id:r.id,extra});if(!c||!c.ok){toast((c&&c.error)||'확인 표시를 남기지 못했습니다');return}
    m.close();toast('확인하고 저장했습니다');pcLoad(true);return}
+  if(itemsChg){const c=await pfCall('items',{id:r.id,items});if(!c||!c.ok){toast((c&&c.error)||'기증품 수량을 저장하지 못했습니다');return}}
+  if(itemsChg||needChg){m.close();toast('저장했습니다');pcLoad(true);return}
   m.close();toast(j.same?'바뀐 내용이 없습니다':'저장했습니다');route()}
  function g2(id){const el=box.querySelector('#'+id);return el?el.value.trim():''}}
 
@@ -11237,10 +11275,10 @@ async function pcRevealLog(){const j=await srv('parcel_reveal_log');if(!j||!j.ok
 function pcExport(){if(!window.XLSX){toast('엑셀 도구를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요');return}
  const sel=PC.rows.filter(r=>pcTabOf(r)===PC.tab&&PC.sel.has(r.id)),L=sel.length?sel:pcFiltered();if(!L.length){toast('받을 건이 없습니다');return}
  const nm={open:'진행중',done:'완료',ext:'기증관리프로그램'},stamp=s=>s?new Date(s).toLocaleString('sv-SE').slice(0,16):'';
- const A=[['기증번호','회원번호','이름','연락처','접수 상자','가방',...PC_CATS.map(c=>c[0]),'기타 품목','도착 상자','상태','운송장번호','우편번호','기본주소','상세주소','접수일','수거일','특이사항','완료 처리','완료한 사람','기증관리 입력','입력한 사람','접수 구분']];
+ const A=[['기증번호','회원번호','이름','연락처','접수 상자','가방',...PC_CATS.map(c=>c[0]),'기타 품목','도착 상자','상태','운송장번호','우편번호','기본주소','상세주소','접수일','수거일','특이사항','완료 처리','완료한 사람','기증관리 입력','입력한 사람','접수 구분','품목 합계','수량 확인','카운팅','센 합계',...PC_CATS.map(c=>'센 '+c[0])]];
  const B=[['기증번호','회원번호','이름','연락처','운송장번호','도착 시각','접수한 사람']];
  L.forEach(r=>{const w=(PC.wbRows||[]).filter(x=>x.parcel_id===r.id),k=w.filter(x=>x.rt).length;
-  const it=pcItems(r.items);A.push([r.donation_no||'',r.member_no||'',r.name||'',r.phone||'',+r.boxes||0,+r.bags||0,...it.n.map(v=>v||''),it.etc,k,r.done_at?(pcState(r).ready?'완료':'미달 완료'):'진행 중',w.map(x=>x.waybill).join(', '),r.zip||'',r.addr1||'',r.addr2||'',r.received_on||'',r.pickup_on||'',[r.note_kind,r.note].filter(Boolean).join(' - '),stamp(r.done_at),r.done_by||'',stamp(r.ext_at),r.ext_by||'',pcIsField(r)?'현장접수':'']);
+  const it=pcItems(r.items);A.push([r.donation_no||'',r.member_no||'',r.name||'',r.phone||'',+r.boxes||0,+r.bags||0,...it.n.map(v=>v||''),it.etc,k,r.done_at?(pcState(r).ready?'완료':'미달 완료'):'진행 중',w.map(x=>x.waybill).join(', '),r.zip||'',r.addr1||'',r.addr2||'',r.received_on||'',r.pickup_on||'',[r.note_kind,r.note].filter(Boolean).join(' - '),stamp(r.done_at),r.done_by||'',stamp(r.ext_at),r.ext_by||'',pcIsField(r)?'현장접수':'',pcTotal(r.items),pcFlag(r),pcNeedCount(r)?((pcCounted(r)||{}).done?'완료':'필요'):'',(pcCounted(r)||{}).sum??'',...PC_CATS.map((_,i)=>(pcCounted(r)||{n:[]}).n[i]||'')]);
   w.forEach(x=>B.push([r.donation_no||'',r.member_no||'',r.name||'',r.phone||'',x.waybill,x.rt||'미도착',x.received_by||'']))});
  pcReveal(L.map(r=>r.id),`엑셀에 담기는 ${L.length}건`,'엑셀 받기',()=>{const wb=XLSX.utils.book_new(),s1=XLSX.utils.aoa_to_sheet(A),s2=XLSX.utils.aoa_to_sheet(B);
  s1['!cols']=A[0].map(h=>({wch:h==='운송장번호'?40:h==='기본주소'?36:PC_CATS.some(c=>c[0]===h)?8:12}));s2['!cols']=B[0].map((h,i)=>({wch:i===4?16:12}));
@@ -11408,12 +11446,12 @@ tr.pcfield>td:first-child{box-shadow:inset 4px 0 0 #7c3aed}
 .psreg.inres{align-self:center;margin-top:8px;font-size:17px;padding:12px 16px;background:#fff!important;color:#111!important;border-color:#fff!important}
 .pshist{width:100%;border-collapse:collapse;font-size:13px}.pshist td{padding:5px 6px;border-bottom:1px solid var(--line)}`;document.head.appendChild(st)}catch(e){}})();
 const PS={capture:null,field:new Set(),today:[],loaded:false,last:'',lastAt:0,cam:null,reader:null,timer:null,undo:'',run:0,sending:false,unsent:null};
-async function psLoadToday(){const j=await srv('parcel_scan_today');PS.today=(j&&j.ok&&j.list)||[];PS.unsent=j&&j.ok&&typeof j.unsent==='number'?j.unsent:null;PS.loaded=true;psPaintList()}
+async function psLoadToday(){const j=await srv('parcel_scan_today');PS.today=(j&&j.ok&&j.list)||[];PS.unsent=j&&j.ok&&typeof j.unsent==='number'?j.unsent:null;PS.loaded=true;psPaintList();psLoadCount()}
 /* 아이폰은 화면을 누를 때 소리를 먼저 열어 두어야 하고, 'playback'으로 두어야 무음 스위치에도 소리가 납니다 */
 function psUnlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;PS.ac=PS.ac||new C();const a=PS.ac;if(a.state!=='running')a.resume();const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,22050);s.connect(a.destination);s.start(0)}catch(e){}}
-function psBeep(kind){try{if(ME&&isParcelDev(ME)&&!hasPerm(ME,'pcalarm'))throw 0;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;PS.ac=PS.ac||new C();const a=PS.ac;if(a.state!=='running')a.resume();const seq={ok:[[1046,.15]],warn:[[660,.18],[660,.18]],bad:[[220,.6]],new:[[880,.15],[1175,.25]]}[kind]||[[440,.1]];let t=a.currentTime+.02;seq.forEach(([f,d])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type='square';g.gain.value=.35;o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d);t+=d+.06})}catch(e){}
- try{navigator.vibrate&&navigator.vibrate(kind==='ok'?80:kind==='warn'?[80,60,80]:[400])}catch(e){}}
+function psBeep(kind){try{if(ME&&isParcelDev(ME)&&!hasPerm(ME,'pcalarm'))throw 0;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;PS.ac=PS.ac||new C();const a=PS.ac;if(a.state!=='running')a.resume();const seq={ok:[[1046,.15]],warn:[[660,.18],[660,.18]],bad:[[220,.6]],new:[[880,.15],[1175,.25]],count:[[988,.2],[660,.2],[988,.2],[660,.2],[988,.35]]}[kind]||[[440,.1]];let t=a.currentTime+.02;seq.forEach(([f,d])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type='square';g.gain.value=.35;o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d);t+=d+.06})}catch(e){}
+ try{navigator.vibrate&&navigator.vibrate(kind==='ok'?80:kind==='warn'?[80,60,80]:kind==='count'?[200,80,200,80,200]:[400])}catch(e){}}
 function psPaintSend(){const n=PS.unsent===null?PS.today.length:PS.unsent;document.querySelectorAll('.pssend').forEach(b=>{b.textContent=n?`접수 보내기 (${n}상자)`:'접수 보내기';b.disabled=!n})}
 async function psSend(){psUnlock();if(PS.busySend)return;PS.busySend=true;try{const j=await srv('parcel_report');
   if(j&&j.ok){PS.unsent=0;psShow('ok','✔ 관리자에게 보냈습니다',j.n+'상자','','ok')}else toast((j&&j.error)||'보내지 못했습니다');
@@ -11452,11 +11490,12 @@ async function psSubmit(code){code=String(code||'').replace(/\D/g,'');if(code.le
  if(PS.sending)return;PS.sending=true;PS.last=code;PS.lastAt=now;
  try{const s=sess.get();if(s)sess.set(Object.assign({},s,{at:Date.now()}))}catch(e){}
  psPaintRes('','<div class="t2">확인 중…</div>');
- const j=await srv('parcel_scan',{waybill:code});PS.sending=false;PS.lastAt=Date.now();
+ const [j,ci]=await Promise.all([srv('parcel_scan',{waybill:code}),pfCall('countinfo',{waybill:code})]);PS.sending=false;PS.lastAt=Date.now();
  if(!j||!j.ok)PS.last='';
  const inp=$('#psin');if(inp){inp.value='';if(!PS.cam&&!PS.reader&&!/Mobi|Android|iPhone/i.test(navigator.userAgent))inp.focus()}
  if(!j||!j.ok){psShow('bad','서버에 연결하지 못했습니다','접수되지 않았습니다','인터넷 연결을 확인하고 다시 스캔하세요','bad');return}
  const who=j.name?`${j.name} 님`:'';
+ const cnt=ci&&ci.ok&&ci.need&&!ci.done&&!((ci.data||{}).boxes||{})[code]&&(j.res==='ok'||j.res==='dup')?ci:null;
  if(j.res==='ok'){PS.undo=code;PS.today.unshift({waybill:code,name:j.name,boxes:j.boxes,received_by:ME.n,t:kst().slice(11,16)});if(PS.unsent!==null)PS.unsent++;psPaintList();
   const prog=`${j.k} / ${j.boxes} 상자`,w=(j.warn||[]);
   if(w.length)psShow('warn','⚠ 접수됨 · 확인하세요',who+' · '+prog,w.join('\n'),'warn');
@@ -11465,7 +11504,38 @@ async function psSubmit(code){code=String(code||'').replace(/\D/g,'');if(code.le
  else if(j.res==='hold')psShow('bad','✖ 받지 마세요',who+' · 수령 보류',(j.note?j.note:'수령 보류로 표시된 기증입니다')+'\n사무실에 연락하세요','bad');
  else if(j.res==='none'){psShow('bad','✖ 등록되지 않은 운송장','','기증 목록에 없는 번호입니다\n신규 기증건으로 등록하시겠어요?','bad');
   ['#psres','#psfres'].forEach(s=>{const r=$(s);if(r)r.insertAdjacentHTML('beforeend',`<button type="button" class="btn psreg inres" data-w="${esc(code)}">+ 신규 기증건 등록하기</button>`)})}
- else psShow('bad','운송장 번호가 아닙니다','','다시 스캔하세요','bad')}
+ else psShow('bad','운송장 번호가 아닙니다','','다시 스캔하세요','bad');
+ if(cnt){psShow('warn','🔢 카운팅 필요 상자',who,(j.res==='dup'?'이미 접수된 상자입니다':'접수됐습니다')+((j.warn||[]).length?'\n'+j.warn.join('\n'):''),'count');psCountAsk(cnt,code)}}
+/* ---- 카운팅: 경고 → 지금/나중, 이 상자만/전체 합산 ---- */
+async function psLoadCount(){const j=await pfCall('countlist');if(j&&j.ok){PS.cwait=j.list||[];psPaintCount()}}
+function psPaintCount(){const e=$('#pscwait');if(!e)return;const L=PS.cwait||[];
+ e.innerHTML=L.length?`<h2 style="font-size:15px;margin:6px 0">🔢 카운팅 대기 ${L.length}건</h2>${L.map((x,i)=>`<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(x.name)}</b> <span class="small">도착 ${x.waybills.filter(w=>w.arrived).length}/${x.boxes}상자${Object.keys((x.data||{}).boxes||{}).length?` · 센 상자 ${Object.keys(x.data.boxes).length}`:''}</span></span><button type="button" class="btn sm pscgo" data-i="${i}">수량 입력</button></div>`).join('')}`:'';
+ e.querySelectorAll('.pscgo').forEach(b=>b.onclick=()=>{psUnlock();psCountAsk(PS.cwait[+b.dataset.i],'')})}
+function psCountAsk(info,wb){const live=PS.live;psCamStop();const m=modal('');const box=m.querySelector('.mbox');box.style.maxWidth='440px';box.style.width='94vw';box.style.maxHeight='92vh';box.style.overflowY='auto';
+ const d=info.data||{},done=d.boxes||{},items=pcItems(info.items),req=PC_CATS.map((c,i)=>items.n[i]?c[0]+' '+items.n[i]:'').filter(Boolean).join(' · ');
+ const head=`<h2 style="margin-top:0">🔢 카운팅 필요</h2><p style="margin:0 0 4px;font-size:17px"><b>${esc(info.name)}</b> 님 · ${+info.boxes||0}상자</p><p class="small" style="margin:0 0 10px">신청 수량: ${esc(req||'없음')}</p>`;
+ const close=()=>{m.close();if(live)psCamStart()};
+ const big='style="width:100%;justify-content:center;margin-top:8px;font-size:17px;padding:13px"';
+ const targets=wb?[wb]:info.waybills.filter(w=>w.arrived&&!done[w.waybill]).map(w=>w.waybill);
+ box.innerHTML=head+targets.map(w=>`<button type="button" class="btn pri pcone" data-w="${esc(w)}" ${big}>지금 세기 · ${wb?'이 상자만':'상자 …'+esc(w.slice(-4))}</button>`).join('')
+  +`<button type="button" class="btn pcall" ${big}>지금 세기 · 이 기증자 상자 전체 합산</button><button type="button" class="btn pclater" ${big}>나중에 세기</button>`;
+ box.querySelector('.pclater').onclick=()=>{close();toast('카운팅 대기 목록에 남겨 두었습니다');psLoadCount()};
+ const form=(mode,w)=>{
+  if(mode==='all'&&Object.keys(done).length&&!confirm('상자별로 센 값이 있습니다. 전체 합산을 넣으면 상자별 값은 지워집니다. 계속할까요?'))return;
+  if(mode==='box'&&d.all&&!confirm('전체 합산으로 센 값이 있습니다. 상자별로 다시 세면 합산 값은 지워집니다. 계속할까요?'))return;
+  const old=(mode==='all'?d.all:done[w])||{n:[]};
+  box.innerHTML=head+`<p style="margin:0 0 8px;font-weight:800">${mode==='all'?'전체 상자를 합한 수량':'상자 …'+esc(w.slice(-4))+' 한 개의 수량'}</p>
+  <div class="pcin">${PC_CATS.map((c,i)=>`<label class="f">${c[0]}<input class="in pcn" type="number" min="0" max="9999" inputmode="numeric" value="${old.n[i]||''}"></label>`).join('')}</div>
+  <p style="font-size:19px;margin:10px 0">합계 <b class="pcnsum">0</b>개</p><div class="small pcerr" style="color:var(--bad);font-weight:700"></div>
+  <div class="row" style="justify-content:flex-end;gap:6px"><button type="button" class="btn pclater">나중에</button><button type="button" class="btn pri pcsave" style="font-size:17px">저장</button></div>`;
+  const vals=()=>[...box.querySelectorAll('.pcn')].map(e=>Math.max(0,Math.round(+e.value||0))),sum=()=>box.querySelector('.pcnsum').textContent=pcSum(vals());
+  box.querySelectorAll('.pcn').forEach(e=>e.oninput=sum);sum();
+  box.querySelector('.pclater').onclick=()=>{close();psLoadCount()};
+  box.querySelector('.pcsave').onclick=async e=>{const n=vals();if(!pcSum(n)&&!confirm('수량이 모두 0입니다. 그대로 저장할까요?'))return;const btn=e.target;btn.disabled=true;
+   const j=await pfCall('countsave',{id:info.id,mode,waybill:w,n});if(!j||!j.ok){btn.disabled=false;box.querySelector('.pcerr').textContent=(j&&j.error)||'저장하지 못했습니다';return}
+   close();toast(j.done?`${info.name} 님 카운팅을 마쳤습니다`:`저장했습니다 · ${j.counted}/${j.need}상자`);psLoadCount()}};
+ box.querySelectorAll('.pcone').forEach(b=>b.onclick=()=>form('box',b.dataset.w));
+ box.querySelector('.pcall').onclick=()=>form('all','')}
 function psWake(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{const f=$('#psfull');if(!f||f.hidden)l.release();else PS.wake=l}).catch(()=>{})}catch(e){}}
 /* 카메라 화면이 열려 있는 동안은 계속 스캔: 영상이 멈추면 다시 켬 */
 function psWatch(){const f=$('#psfull');if(!f||f.hidden||document.hidden||!PS.live)return;const v=$('#psvid'),st=v&&v.srcObject,t=st&&st.getVideoTracks()[0];if(!t||t.readyState==='ended'){psCamStart();return}if(v.paused)v.play().catch(()=>{})}
@@ -11507,8 +11577,9 @@ function psView(){if(!isParcelDev()&&!canParcel())return deniedCard();
  <div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn" id="psundo">방금 접수 취소</button><button type="button" class="btn" id="pssnd">소리 시험</button></div>
  <div class="grid g2" style="margin:12px 0"><div class="card tile"><span class="k">오늘 접수</span><span class="v"><span id="pscnt">${PS.today.length}</span>상자</span></div>
  <div class="card tile"><span class="k">초록 · 노랑 · 빨강</span><span class="s">접수 · 확인 필요 · 받지 않기</span></div></div>
+ <div id="pscwait" style="margin-bottom:12px"></div>
  <h2 style="font-size:15px;margin:6px 0">오늘 접수한 상자</h2><div id="pshist"></div></section>`}
-function psBind(){if(!isParcelDev()&&!canParcel())return;psPaintList();
+function psBind(){if(!isParcelDev()&&!canParcel())return;psPaintList();psPaintCount();if(PS.loaded)psLoadCount();
  const inp=$('#psin'),go=$('#psgo');
  const run=()=>{psUnlock();const v=inp.value;if(v.replace(/\D/g,'').length<8){toast('운송장 번호를 입력하거나 스캔하세요');return}PS.last='';psSubmit(v)};
  if(inp){inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};if(!/Mobi|Android|iPhone/i.test(navigator.userAgent))inp.focus()}
