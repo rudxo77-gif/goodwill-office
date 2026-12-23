@@ -1813,13 +1813,15 @@ const acctLog=t=>{ALOG.unshift({at:NOW(),by:ME?ME.n:'-',text:t});ALOG=ALOG.slice
 let ME=null;
 const isJang=a=>!!(a&&a.cat==='jang');
 const JANG_ALLOWED_PERMS=['mkt'];
+/* 장애직원에게 줄 수 있는 권한. 택배 알림은 기증전략팀이면 장애직원도 가능 */
+const jangOk=(a,f)=>JANG_ALLOWED_PERMS.includes(f)||(f==='pcalarm'&&String((a&&a.t)||'').replace(/\s/g,'')==='기증전략팀');
 const isAdm=()=>!!(ME&&ME.adm&&!isJang(ME));
 const isHr=()=>hasPerm(ME,'hr');
 const isVolMgr=()=>hasPerm(ME,'vol');
 const canAcct=()=>isAdm();
 const FEAT={deadlines:{label:'다가오는 제출 기한',rule:a=>a.rk==='원장'||a.rk==='사무국장'||a.duty==='사무국장'||['재활행정팀','기증전략팀'].includes(a.t),ruleText:'원장 · 사무국장 · 재활행정팀 · 기증전략팀'}};
 let FG=_asObj(store.get('fgrants',{deadlines:[]}),{deadlines:[]});
-const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;if(isJang(a)&&!JANG_ALLOWED_PERMS.includes(f))return false;const d=Array.isArray(FG&&FG['!'+f])?FG['!'+f]:[];if(d.includes(a.id))return false;const g=Array.isArray(FG&&FG[f])?FG[f]:[];if(g.includes(a.id))return true;return !!FEAT[f].rule(a)};
+const hasPerm=(a,f)=>{if(!a||!FEAT[f])return false;if(isJang(a)&&!jangOk(a,f))return false;const d=Array.isArray(FG&&FG['!'+f])?FG['!'+f]:[];if(d.includes(a.id))return false;const g=Array.isArray(FG&&FG[f])?FG[f]:[];if(g.includes(a.id))return true;return !!FEAT[f].rule(a)};
 const canSee=f=>hasPerm(ME,f);
 const rankSort=(a,b)=>RANKS.indexOf(b.rk)-RANKS.indexOf(a.rk)||a.n.localeCompare(b.n,'ko');
 const rankLabel=a=>{const rk=a.rk||'',ct=CATSHORT[a.cat];if(!ct)return esc(rk);if(!rk||rk===ct)return '<span class="ctag c-'+a.cat+'" style="margin-left:0">'+ct+'</span>';return esc(rk)+'<span class="ctag c-'+a.cat+'">'+ct+'</span>'};
@@ -2050,7 +2052,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v75';
+const APP_VER='v76';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -4935,10 +4937,11 @@ const PM_ORDER=['hr','sinfo_pers','sinfo_sens','vol','volaudit','salesedit','hol
 const PM_SHORT={pcalarm:'택배 알림',hr:'직원정보 관리',sinfo_pers:'개인정보 조회',sinfo_sens:'민감정보 조회',vol:'자원봉사 관리',volaudit:'봉사 열람기록',field:'현장실습 관리',salesedit:'영업 스케줄',holi_edit:'공휴일·당직',mkt:'문자·카톡',deadlines:'제출 기한'};
 function featCard(){
   const cols=PM_ORDER.filter(k=>FEAT[k]).concat(Object.keys(FEAT).filter(k=>!PM_ORDER.includes(k)));
-  const act=ACCTS.filter(a=>!a.off&&!isDeviceAcct(a)&&(!pmTeam||a.t===pmTeam)&&(!pmQ||(a.n+a.t+a.rk+(a.duty||'')).includes(pmQ))).sort((a,b)=>TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
+  /* 현장 휴대폰(택배수령) 계정도 '택배 알림'을 설정할 수 있게 함께 보여 줌 */
+  const act=ACCTS.filter(a=>!a.off&&(!isDeviceAcct(a)||isParcelDev(a))&&(!pmTeam||a.t===pmTeam)&&(!pmQ||(a.n+a.t+a.rk+(a.duty||'')).includes(pmQ))).sort((a,b)=>TEAMS.indexOf(a.t)-TEAMS.indexOf(b.t)||rankSort(a,b));
   const ths=cols.map(k=>`<th style="text-align:center;white-space:nowrap;font-size:12px" title="${esc(FEAT[k].label+' — 기본: '+FEAT[k].ruleText)}">${esc(PM_SHORT[k]||FEAT[k].short||FEAT[k].label)}</th>`).join('');
-  const rows=act.map(a=>{const jg=isJang(a);return `<tr><td style="white-space:nowrap"><b>${esc(a.n)}</b>${(!jg&&a.adm)?' <span class="pill ok" style="font-size:10px;padding:1px 5px">관리자</span>':''}<div class="small">${esc(a.t)} · ${esc(a.rk)}${jg?' · 장애직원':''}</div></td>`+
-    cols.map(k=>{if(k==='pcalarm'&&!canParcel(a))return `<td style="text-align:center" title="택배 기증을 쓰는 사람(관리자·기증전략팀)만 설정할 수 있습니다"><span class="small" style="color:var(--muted)">-</span></td>`;if(jg&&!JANG_ALLOWED_PERMS.includes(k))return `<td style="text-align:center" title="장애직원은 부여할 수 없는 권한입니다"><span class="small" style="color:var(--muted)">-</span></td>`;const on=hasPerm(a,k);return `<td style="text-align:center"><input type="checkbox" class="pmcb" data-id="${a.id}" data-f="${k}" ${on?'checked':''} aria-label="${esc(a.n)} ${esc(PM_SHORT[k]||FEAT[k].label)}"></td>`}).join('')+`</tr>`}).join('')||`<tr><td colspan="${cols.length+1}" class="small">해당하는 직원이 없습니다.</td></tr>`;
+  const rows=act.map(a=>{const jg=isJang(a);return `<tr><td style="white-space:nowrap"><b>${esc(a.n)}</b>${(!jg&&a.adm)?' <span class="pill ok" style="font-size:10px;padding:1px 5px">관리자</span>':''}<div class="small">${esc(a.t)} · ${isParcelDev(a)?'현장 휴대폰 (체크를 끄면 스캔 소리가 꺼짐)':esc(a.rk)}${jg?' · 장애직원':''}</div></td>`+
+    cols.map(k=>{if(isParcelDev(a)&&k!=='pcalarm')return `<td style="text-align:center"><span class="small" style="color:var(--muted)">-</span></td>`;if(k==='pcalarm'&&!canParcel(a)&&!isParcelDev(a))return `<td style="text-align:center" title="택배 기증을 쓰는 사람(관리자·기증전략팀)만 설정할 수 있습니다"><span class="small" style="color:var(--muted)">-</span></td>`;if(jg&&!jangOk(a,k))return `<td style="text-align:center" title="장애직원은 부여할 수 없는 권한입니다"><span class="small" style="color:var(--muted)">-</span></td>`;const on=hasPerm(a,k);return `<td style="text-align:center"><input type="checkbox" class="pmcb" data-id="${a.id}" data-f="${k}" ${on?'checked':''} aria-label="${esc(a.n)} ${esc(PM_SHORT[k]||FEAT[k].label)}"></td>`}).join('')+`</tr>`}).join('')||`<tr><td colspan="${cols.length+1}" class="small">해당하는 직원이 없습니다.</td></tr>`;
   return `<section class="card" style="margin-top:14px"><div class="sec-h" style="margin:0 0 8px"><div><h2 style="margin:0">인원별 기능 · 조회 권한 설정</h2><p class="small" style="margin:4px 0 0">각 직원의 기능 및 개인·민감정보 조회 권한을 체크박스로 바로 넣고 뺄 수 있습니다. 장애직원은 인사·봉사·관리 권한에서 제외되며 필요 시 문자·카톡 발송만 허용할 수 있습니다.</p></div>
   <div class="row" style="gap:6px"><select class="in" id="pmt" style="width:auto" aria-label="권한 팀 필터"><option value="">전체 팀</option>${TEAMS.map(t=>`<option ${pmTeam===t?'selected':''}>${esc(t)}</option>`).join('')}</select><input class="in" id="pmq" value="${esc(pmQ)}" placeholder="이름 검색" style="width:130px"></div></div>
   <div class="tbl-wrap sticky-tbl"><table class="at"><thead><tr><th style="min-width:130px">직원</th>${ths}</tr></thead><tbody id="pmtb">${rows}</tbody></table></div></section>`;
@@ -9060,7 +9063,7 @@ function acctBindS(){
     const payload={id,t:tr.querySelector('[data-f="t"]').value,rk:tr.querySelector('[data-f="rk"]').value,cat,duty:tr.querySelector('[data-f="duty"]').value.trim(),adm:jg?0:(isAdm()?admOn:(a.adm?1:0))};
     b.disabled=true;
     if(jg){
-      Object.keys(FEAT).forEach(fk=>{if(!JANG_ALLOWED_PERMS.includes(fk)&&Array.isArray(FG[fk]))FG[fk]=FG[fk].filter(v=>v!==id)});
+      Object.keys(FEAT).forEach(fk=>{if(!jangOk(payload,fk)&&Array.isArray(FG[fk]))FG[fk]=FG[fk].filter(v=>v!==id)});
     }else{
       FG.hr=(FG.hr||[]).filter(v=>v!==id);if(hrOn&&!payload.adm)FG.hr.push(id);
       FG.vol=(FG.vol||[]).filter(v=>v!==id);FG.volaudit=(FG.volaudit||[]).filter(v=>v!==id);
@@ -9084,7 +9087,7 @@ function acctBindS(){
   const pmq=$('#pmq');if(pmq)pmq.oninput=e=>{pmQ=e.target.value.trim();const p=e.target.selectionStart,y=window.scrollY;route();window.scrollTo(0,y);const n=$('#pmq');if(n){n.focus();n.setSelectionRange(p,p)}};
   document.querySelectorAll('.pmcb').forEach(cb=>cb.onchange=()=>{
     const id=cb.dataset.id,f=cb.dataset.f,on=cb.checked,a=ACCTS.find(x=>x.id===id);if(!a||!FEAT[f])return;
-    if(isJang(a)&&!JANG_ALLOWED_PERMS.includes(f)){cb.checked=false;toast('장애직원은 해당 권한을 부여할 수 없습니다');return}
+    if(isJang(a)&&!jangOk(a,f)){cb.checked=false;toast('장애직원은 해당 권한을 부여할 수 없습니다');return}
     const base=!!FEAT[f].rule(a);
     FG[f]=(FG[f]||[]).filter(v=>v!==id);
     FG['!'+f]=(FG['!'+f]||[]).filter(v=>v!==id);
@@ -11409,7 +11412,7 @@ async function psLoadToday(){const j=await srv('parcel_scan_today');PS.today=(j&
 /* 아이폰은 화면을 누를 때 소리를 먼저 열어 두어야 하고, 'playback'으로 두어야 무음 스위치에도 소리가 납니다 */
 function psUnlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;PS.ac=PS.ac||new C();const a=PS.ac;if(a.state!=='running')a.resume();const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,22050);s.connect(a.destination);s.start(0)}catch(e){}}
-function psBeep(kind){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;PS.ac=PS.ac||new C();const a=PS.ac;if(a.state!=='running')a.resume();const seq={ok:[[1046,.15]],warn:[[660,.18],[660,.18]],bad:[[220,.6]],new:[[880,.15],[1175,.25]]}[kind]||[[440,.1]];let t=a.currentTime+.02;seq.forEach(([f,d])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type='square';g.gain.value=.35;o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d);t+=d+.06})}catch(e){}
+function psBeep(kind){try{if(ME&&isParcelDev(ME)&&!hasPerm(ME,'pcalarm'))throw 0;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;PS.ac=PS.ac||new C();const a=PS.ac;if(a.state!=='running')a.resume();const seq={ok:[[1046,.15]],warn:[[660,.18],[660,.18]],bad:[[220,.6]],new:[[880,.15],[1175,.25]]}[kind]||[[440,.1]];let t=a.currentTime+.02;seq.forEach(([f,d])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type='square';g.gain.value=.35;o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d);t+=d+.06})}catch(e){}
  try{navigator.vibrate&&navigator.vibrate(kind==='ok'?80:kind==='warn'?[80,60,80]:[400])}catch(e){}}
 function psPaintSend(){const n=PS.unsent===null?PS.today.length:PS.unsent;document.querySelectorAll('.pssend').forEach(b=>{b.textContent=n?`접수 보내기 (${n}상자)`:'접수 보내기';b.disabled=!n})}
 async function psSend(){psUnlock();if(PS.busySend)return;PS.busySend=true;try{const j=await srv('parcel_report');
