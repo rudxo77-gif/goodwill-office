@@ -2050,7 +2050,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v73';
+const APP_VER='v74';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -8881,7 +8881,7 @@ function setupPw(a,first){
 const KV_ALL_KEYS=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','trips','rbtrips','seal','sigs','sinfo','saudit','sheeturls'];
 function kvClearLocal(){
   try{if(typeof KVL!=='undefined'){Object.keys(KVL.t||{}).forEach(k=>clearTimeout(KVL.t[k]));KVL.t={};KVL.ver={};KVL.last={};KVL.pend=null;KVL.uid=null}}catch(e){}
-  KV_ALL_KEYS.forEach(k=>{try{localStorage.removeItem('gw_'+k)}catch(e){}});
+  KV_ALL_KEYS.concat('lvadj').forEach(k=>{if(pvKeep(k))return;try{localStorage.removeItem('gw_'+k)}catch(e){}});
   ['kvmeta','bname'].forEach(k=>{try{localStorage.removeItem('gw_'+k)}catch(e){}});
 }
 function logout(){
@@ -9105,6 +9105,7 @@ if(SRV){
   store.set=function(k,v){st0(k,v);if(ME&&KVK.includes(k)){clearTimeout(KVL.t[k]);KVL.t[k]=setTimeout(()=>kvPush(k),700)}};
 }
 async function kvPush(k){
+  if(['sinfo','saudit','trips','lvadj'].includes(k)){await pvSync();return}
   const s=localStorage.getItem('gw_'+k);if(s==null||s===KVL.last[k])return;
   let v;try{v=JSON.parse(s)}catch(e){return}
   const j=await srv('kv_put',{key:k,value:v,base:KVL.ver[k]||0});
@@ -9163,6 +9164,79 @@ if(SRV){
   setInterval(()=>{if(ME&&KVL.uid!==ME.id){KVL.uid=ME.id;kvSync(true)}},1200);
   setInterval(()=>{if(ME)kvSync(false)},90*1000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ME)kvSync(false)});
+}
+/* ===== v74: 직원 상세·민감정보 / 열람 기록 / 출장명령서 / 연차 조정 서버 보관 (office-private) =====
+   서버가 권한에 따라 걸러서 내려 줍니다. 서버에 올라간 것이 확인되기 전에는 로그아웃해도 이 기기에서 지우지 않습니다. */
+/* 로그아웃 때 남겨야 하면 true: 아직 서버에 올리지 않았거나 저장 대기 중 */
+function pvKeep(k){
+  if(!['sinfo','saudit','trips','lvadj'].includes(k))return false;
+  try{if(localStorage.getItem('gw_'+k)==null)return false;const ok=JSON.parse(localStorage.getItem('gw_pvok')||'{}'),d=JSON.parse(localStorage.getItem('gw_pvdirty')||'{}');return !ok[k]||!!d[k]}catch(e){return true}
+}
+const PV_KEYS=['sinfo','saudit','trips','lvadj'];
+const PV={base:{},busy:false,again:false,warned:false};
+const pvFlags=n=>{try{return JSON.parse(localStorage.getItem(n)||'{}')||{}}catch(e){return{}}};
+const pvMark=(n,k,v)=>{const o=pvFlags(n);if(v)o[k]=1;else delete o[k];try{localStorage.setItem(n,JSON.stringify(o))}catch(e){}};
+const pvStable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,i)=>{o[i]=x[i];return o},{}):x);
+const pvIsArr=k=>k==='saudit'||k==='trips';
+function pvRead(k){let v=null;try{v=JSON.parse(localStorage.getItem('gw_'+k))}catch(e){}return pvIsArr(k)?(Array.isArray(v)?v:[]):(v&&typeof v==='object'&&!Array.isArray(v)?v:{})}
+const pvEmpty=v=>!v||!Object.keys(v).length;
+/* 서버로 보낼 것: fill=처음 옮기기(서버에 없는 것만 채움), 아니면 바뀐 것만 */
+function pvDiff(k,loc,base,fill,noDel){
+  if(k==='sinfo'){const set={};Object.keys(loc).forEach(n=>{if(fill||pvStable(loc[n])!==pvStable(base[n]))set[n]=loc[n]});return Object.keys(set).length?{set,fill}:null}
+  if(k==='saudit'){const had=new Set((fill?[]:base).map(pvStable)),add=loc.filter(x=>!had.has(pvStable(x)));return add.length?{add}:null}
+  if(k==='trips'){const by={};(fill?[]:base).forEach(x=>{if(x&&x.id)by[x.id]=pvStable(x)});const set=loc.filter(x=>x&&x.id&&by[x.id]!==pvStable(x));return set.length?{set,fill}:null}
+  const set=[];
+  Object.keys(loc).forEach(y=>Object.keys(loc[y]||{}).forEach(e=>{if(fill||pvStable(loc[y][e])!==pvStable((base[y]||{})[e]))set.push({y,e,v:loc[y][e]})}));
+  if(!fill&&!noDel)Object.keys(base).forEach(y=>Object.keys(base[y]||{}).forEach(e=>{if(!(loc[y]&&loc[y][e]))set.push({y,e,v:null})}));
+  return set.length?{set,fill}:null;
+}
+async function pvCall(changes){
+  try{
+    const r=await fetch(SRV_URL.replace('office-api','office-private'),{method:'POST',headers:{'content-type':'application/json','x-office-token':srvTok()},body:JSON.stringify({changes})});
+    const j=await r.json();
+    if(j&&j.ok){PV.warned=false;return j}
+    if(r.status!==401&&r.status!==403&&!PV.warned){PV.warned=true;toast((j&&j.error)||'직원 정보를 서버에 저장하지 못했습니다')}
+  }catch(e){if(!PV.warned){PV.warned=true;toast('직원 정보를 서버에 저장하지 못했습니다. 연결을 확인해 주세요')}}
+  return null;
+}
+async function pvSync(){
+  if(!SRV||!ME||!srvTok()||String(ME.duty||'').trim()==='택배수령')return;
+  if(PV.busy){PV.again=true;return}
+  PV.busy=true;
+  try{
+    const ok=pvFlags('gw_pvok'),dirty=pvFlags('gw_pvdirty'),loc={},changes={};
+    let noDel=false;
+    if(PV_KEYS.some(k=>ok[k]&&dirty[k]&&!PV.base[k])){const g=await pvCall({});if(!g)return;PV_KEYS.forEach(k=>{PV.base[k]=g.data[k]});noDel=true}
+    PV_KEYS.forEach(k=>{
+      loc[k]=pvRead(k);
+      let c=null;
+      if(!ok[k]){if(!pvEmpty(loc[k])&&(k!=='sinfo'||isHr()))c=pvDiff(k,loc[k],pvIsArr(k)?[]:{},true)}
+      else if(dirty[k])c=pvDiff(k,loc[k],PV.base[k]||(pvIsArr(k)?[]:{}),false,noDel);
+      if(c)changes[k]=c;
+    });
+    const j=await pvCall(changes);if(!j||!ME)return;
+    let changed=false;
+    PV_KEYS.forEach(k=>{
+      const now=pvRead(k);
+      if(pvStable(now)!==pvStable(loc[k])){PV.again=true;return}
+      let v=j.data[k],done=true;
+      /* 올릴 권한이 없는 사람이 먼저 접속한 기기: 이 기기의 옛 자료를 지우지 않고 남겨 둠 */
+      if(!ok[k]&&!pvEmpty(loc[k])&&((k==='sinfo'&&!j.hr)||(k==='lvadj'&&!j.hr&&!isAdm()))){
+        done=false;v={...loc[k]};Object.keys(j.data[k]).forEach(n=>{v[n]={...(v[n]||{}),...j.data[k][n]}});
+      }
+      PV.base[k]=j.data[k];
+      if(pvStable(v)!==pvStable(now)){try{localStorage.setItem('gw_'+k,JSON.stringify(v));changed=true}catch(e){return}}
+      pvMark('gw_pvdirty',k,0);if(done)pvMark('gw_pvok',k,1);
+    });
+    try{SINFO=_asObj(store.get('sinfo',{}),{});SAUDIT=_asArr(store.get('saudit',[]),[]);TRIPS=_asArr(store.get('trips',[]),[]);LVADJ=_asObj(store.get('lvadj',{}),{});rebuildStaff()}catch(e){console.error(e)}
+    if(changed&&ME&&!srvBooting&&kvSafe()&&!docFormOpen())route();
+  }finally{PV.busy=false;if(PV.again){PV.again=false;setTimeout(pvSync,300)}}
+}
+if(SRV){
+  const st1=store.set.bind(store);
+  store.set=function(k,v){if(ME&&PV_KEYS.includes(k))pvMark('gw_pvdirty',k,1);st1(k,v)};
+  const ks=kvSync;
+  kvSync=async function(first){await ks(first);await pvSync()};
 }
 /* 구글 시트 연동 화면 (GitHub 배포본) */
 function sheetsView(){
