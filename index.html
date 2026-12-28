@@ -2091,7 +2091,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v86';
+const APP_VER='v87';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -12091,28 +12091,35 @@ function ctmOpenDetail(idx) {
   const base = DOC.draft.ct || (typeof ctNew === 'function' ? ctNew() : {});
   const eff = ctmEff(base, row);
 
-  const fieldsHtml = CTM_MODAL_FIELDS.map(function(f) {
+  const fld = function(f) {
     const k = f[0], lab = f[1], t = f[2] || 'text';
     const v = eff[k] !== undefined && eff[k] !== null ? eff[k] : '';
     if (t === 'area') {
-      return '<label class="f" style="flex:1 1 100%">' + ctmEsc(lab) +
+      return '<label class="f ctme-w4">' + ctmEsc(lab) +
         '<textarea class="in" id="ctme_' + k + '" rows="3">' + ctmEsc(v) + '</textarea></label>';
     }
     const disp = (t === 'num' && v !== '') ? ctW(v) : v;
-    return '<label class="f" style="flex:1 1 180px">' + ctmEsc(lab) +
+    return '<label class="f' + (k === 'vaddr' || k === 'title' || k === 'reason' ? ' ctme-w2' : '') + '">' + ctmEsc(lab) +
       '<input class="in" id="ctme_' + k + '" type="' + (t === 'date' ? 'date' : 'text') + '"' +
       (t === 'num' ? ' inputmode="numeric"' : '') + ' value="' + ctmEsc(disp) + '"></label>';
-  }).join('');
+  };
+  const byKey = {};CTM_MODAL_FIELDS.forEach(function(f) { byKey[f[0]] = f; });
+  const grp = function(title, keys) { return '<fieldset class="ctfs"><legend>' + title + '</legend><div class="ctme-g">' + keys.map(function(k) { return fld(byKey[k]); }).join('') + '</div></fieldset>'; };
+  const fieldsHtml = grp('계약업체', ['vname', 'vceo', 'vbiz', 'vtel', 'vmail', 'vtype', 'vaddr']) +
+    grp('계약 내용', ['title', 'start', 'end', 'dlv', 'est', 'amt', 'unit', 'qty', 'reason', 'fund']) +
+    grp('대금 · 기타', ['bank', 'acct', 'holder', 'note', 'items']);
 
-  const html = '<h3 style="margin:0 0 6px">' + ctmEsc(eff.vname || ('업체 ' + (idx + 1))) + ' 상세 수정</h3>' +
-    '<p class="small" style="margin:0 0 8px">비워 두고 저장하면 위 공통 계약 정보를 따릅니다.</p>' +
-    '<div class="row" style="flex-wrap:wrap;gap:8px">' + fieldsHtml + '</div>' +
-    '<div class="row" style="justify-content:flex-end;gap:6px;margin-top:12px">' +
+  const html = '<div class="ctme-hd"><h3 style="margin:0">' + ctmEsc(eff.vname || ('업체 ' + (idx + 1))) + ' 상세 수정</h3>' +
+    '<p class="small" style="margin:2px 0 0">고친 뒤 아래 <b>저장</b>을 누르면 이 업체의 계약서·첨부서류에 바로 들어갑니다. 비워 두면 위 공통 계약 정보를 따릅니다.</p></div>' +
+    fieldsHtml +
+    '<div class="row ctme-ft">' +
     '<button type="button" class="btn" id="ctme_cancel">취소</button>' +
     '<button type="button" class="btn pri" id="ctme_save">저장</button>' +
     '</div>';
 
   const m = modal(html);
+  { const bx = m.querySelector('.mbox'); if (bx) { bx.classList.add('ctme'); bx.style.maxWidth = '1040px'; bx.style.width = '100%'; bx.style.boxSizing = 'border-box'; bx.style.maxHeight = '92vh'; bx.style.overflowY = 'auto'; } const f0 = m.querySelector('#ctme_vname'); if (f0) setTimeout(function() { try { f0.focus(); } catch (e) {} }, 30); }
+  m.addEventListener('keydown', function(e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const s = m.querySelector('#ctme_save'); if (s) s.click(); } if (e.key === 'Escape') m.close(); });
   const cancelBtn = m.querySelector('#ctme_cancel');
   if (cancelBtn) cancelBtn.onclick = function() { m.close(); };
   const saveBtn = m.querySelector('#ctme_save');
@@ -12429,6 +12436,35 @@ try {
 
 try { ctmEnsureCss(); } catch (e) {}
 
+/* ==== v87 문서 작성 화면: 입력칸과 미리보기 사이를 끌어서 너비 조절 (사람마다 이 기기에 기억) · 업체 상세 수정 창 ==== */
+(function(){try{const s=document.createElement('style');s.id='splcss87';s.textContent=`
+.split.rsz{grid-template-columns:minmax(0,var(--lw,45.45%)) 14px minmax(0,1fr);gap:4px}
+.spl-h{align-self:stretch;min-height:240px;cursor:col-resize;position:relative;border-radius:8px;touch-action:none;outline:none}
+.spl-h::before{content:'';position:absolute;left:6px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--line)}
+.spl-h::after{content:'⋮';position:sticky;top:45vh;display:block;text-align:center;font-size:16px;line-height:28px;color:var(--muted,#888);background:var(--panel);border:1px solid var(--line);border-radius:7px;width:14px;margin:120px 0 0}
+.spl-h:hover::before,.spl-h.on::before,.spl-h:focus-visible::before{background:var(--accent);width:4px;left:5px}
+body.spl-drag{cursor:col-resize;user-select:none}
+.ctme .ctme-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px}
+.ctme .ctme-g .f{margin:0}.ctme .ctme-w2{grid-column:span 2}.ctme .ctme-w4{grid-column:1/-1}
+.ctme .ctme-hd{margin:0 0 6px}.ctme .ctme-ft .btn{flex:0 0 auto;min-width:104px;justify-content:center}.ctme .ctfs{min-width:0}
+.ctme .ctme-ft{position:sticky;bottom:-24px;z-index:2;justify-content:flex-end;gap:6px;margin:12px -24px -24px;padding:12px 24px;background:var(--panel);border-top:1px solid var(--line);border-radius:0 0 22px 22px}
+@media (max-width:900px){.split.rsz{grid-template-columns:1fr;gap:16px}.spl-h{display:none}}
+@media (max-width:700px){.ctme .ctme-g{grid-template-columns:repeat(2,minmax(0,1fr))}}`;document.head.appendChild(s)}catch(e){}})();
+const splKey=k=>'gw_split_'+((typeof ME!=='undefined'&&ME&&ME.id)||'x')+'_'+k;
+function splRefit(){try{a4Fit()}catch(e){}try{window.dispatchEvent(new Event('ctredraw'))}catch(e){}}
+function splApply(){try{document.querySelectorAll('.split').forEach(sp=>{if(sp.dataset.spl)return;const fm=[...sp.children].find(x=>x.id==='docform'||x.id==='memoform');if(!fm)return;
+ const kind=fm.id==='memoform'?'memo':String((typeof CUR!=='undefined'&&CUR)||'doc');sp.dataset.spl='1';sp.classList.add('rsz');
+ const h=document.createElement('div');h.className='spl-h';h.title='끌어서 너비 조절 · 두 번 누르면 처음대로';h.setAttribute('role','separator');h.setAttribute('aria-orientation','vertical');h.setAttribute('aria-label','입력칸과 미리보기 너비 조절');h.tabIndex=0;fm.after(h);
+ const v=+localStorage.getItem(splKey(kind));if(v>=25&&v<=75)sp.style.setProperty('--lw',v+'%');
+ const set=p=>{p=Math.max(25,Math.min(75,p));sp.style.setProperty('--lw',p.toFixed(1)+'%');try{a4Fit()}catch(e){}};
+ const save=()=>{const x=parseFloat(sp.style.getPropertyValue('--lw'));if(x)localStorage.setItem(splKey(kind),String(x));splRefit()};
+ h.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();try{h.setPointerCapture(e.pointerId)}catch(x){}h.classList.add('on');document.body.classList.add('spl-drag');const r=sp.getBoundingClientRect();
+  const mv=ev=>set((ev.clientX-r.left)/r.width*100);
+  const up=()=>{h.classList.remove('on');document.body.classList.remove('spl-drag');h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);save()};
+  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
+ h.addEventListener('dblclick',()=>{sp.style.removeProperty('--lw');localStorage.removeItem(splKey(kind));splRefit();toast('처음 너비로 되돌렸습니다')});
+ h.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const cur=parseFloat(sp.style.getPropertyValue('--lw'))||45.45;set(cur+(e.key==='ArrowLeft'?-2:2));save()})})}catch(e){}}
+try{new MutationObserver(splApply).observe(document.body,{childList:true,subtree:true});splApply()}catch(e){}
 try{['seal'].forEach(k=>{const i=KVK.indexOf(k);if(i>=0)KVK.splice(i,1)})}catch(e){}
 /* 관리자 기기에만 있던 예전 직인을 서버로 옮김 */
 setTimeout(async()=>{try{if(!ME||!isAdm()||typeof SRV==='undefined'||!SRV)return;const loc=store.get('seal','');if(!loc)return;const i=await sealInfo(true);if(i&&!i.jik){const j=await srv('seal_set',{kind:'jik',img:loc});if(j&&j.ok){store.set('seal','');SEALINFO=null;toast('이 기기에만 있던 직인을 서버로 옮겼습니다')}}else if(i&&i.jik)store.set('seal','')}catch(e){}},4000);
