@@ -1744,6 +1744,27 @@ table.hol select.hsel.mod {
   border-color: rgba(96, 165, 250, 0.28);
 }
 
+/* v83: PC에서 문서·결재 화면을 크게 (모바일은 그대로) */
+.rbemb.full{position:fixed;inset:0;z-index:55;background:var(--bg,#f6f8fb);padding:8px 12px;display:flex;flex-direction:column}
+.rbemb.full #rbf{flex:1 1 auto;height:auto!important;min-height:0!important}
+#rbmsg:empty{display:none}
+@media (max-width:900px){.rbpc{display:none!important}}
+@media (min-width:901px){
+  .mbox.wide{max-width:min(1180px,96vw);max-height:calc(100vh - 20px);overflow:auto;padding:16px 20px}
+  .mbox.wide #dm_body{max-height:calc(100vh - 170px)!important}
+  .mbox.wide .es-body{max-height:calc(100vh - 200px)!important}
+  .mbox.wide .pgbody{max-height:calc(100vh - 210px)!important}
+  .mbox.wide .pgbody>div{zoom:1!important;width:794px;margin:0 auto}
+  .mbox.wide .a4wrap{width:794px;margin:0 auto 10px}
+  .main:has(.rbemb){padding:12px 18px}
+  .main:has(.rbemb) #wkband{margin-bottom:8px;padding:3px 12px}
+  .main:has(.rbemb) .tabs{margin-bottom:8px}
+  .main:has(#lt):has(.rbemb) .page-h{display:none}
+  .rbemb .rbdesc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card.rbcard{padding:10px 12px}
+  .card.rbcard h2{margin-bottom:4px}
+}
+
 /* Protect A4, PDF, Paper & Print Layouts Completely */
 .paper,
 .a4,
@@ -1920,7 +1941,7 @@ const usedOf=(n,Y)=>{const yr=String(Y||TODAY_S.slice(0,4));return leave.filter(
 /* ---------- 로그인·계정 ---------- */
 const AMIGO_SVG='<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 5.5L7.5 25.5M16 5.5L24.5 25.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.2 18.8C12.7 20.6 19.3 20.6 20.8 18.8" stroke="#93E8FF" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const brandHtml=()=>'<div class="brand amigo-brand"><div class="amigo-top"><span class="amigo-mark">'+AMIGO_SVG+'</span><div class="amigo-word"><div class="amigo-name-row"><span class="amigo-en">AMIGO</span><span class="amigo-kr">아미고</span></div><div class="amigo-sub">Administration Management<br>In Goodwill Office</div></div></div><div class="amigo-branch"><img src="'+IMG.s+'" alt="굿윌스토어 로고"><span>굿윌스토어 밀알송파점</span></div></div>';
-function modal(html){const m=document.createElement('div');m.className='mdl';m.innerHTML='<div class="mbox" role="dialog" aria-modal="true">'+html+'</div>';document.body.appendChild(m);m.close=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()};return m}
+function modal(html,cls){const m=document.createElement('div');m.className='mdl';m.innerHTML='<div class="mbox'+(cls?' '+cls:'')+'" role="dialog" aria-modal="true">'+html+'</div>';document.body.appendChild(m);m.close=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()};return m}
 async function hashPin(id,pin){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('gw:'+id+':'+pin));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'p:'+btoa(id+pin)}}
 const SESS_MS=60*60*1000,FAILMAX=5,LOCK_MS=5*60*1000;
 let _mem=null;
@@ -2056,7 +2077,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v82';
+const APP_VER='v83';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -6769,7 +6790,7 @@ function tripPages(r){
     <div class="ott" style="margin-bottom:14px">출 장 명 령 서</div>
     <table class="oh" style="margin-top:6px"><colgroup><col style="width:270px"><col style="width:10px"><col style="width:36px">${cols.map(()=>`<col style="width:${Math.floor(400/cols.length)}px">`).join('')}</colgroup>
       <tr class="osh"><td rowspan="2" class="ol" style="vertical-align:top;padding-top:4px"><div class="ooi"><b>시설명 :</b> 굿윌스토어 밀알송파점</div><div class="ooi"><b>부서 :</b> ${esc(a.t)}</div><div class="ooi"><b>신청일 :</b> ${esc((r.at||TODAY_S).slice(0,10))}</div></td><td rowspan="2" class="ol"></td><td rowspan="2" class="osv">결 재</td>${cols.map(c=>`<td>${esc(c.role)}</td>`).join('')}</tr>
-      <tr class="osg">${cols.map(c=>`<td>${c.at?(c.sig?`<img class="otsig" src="${c.sig}" alt="${esc(c.n)}">`:esc(c.n))+`<small>${esc(c.at.slice(5,10).replace('-','/'))}</small>`:`<span style="color:#999;font-size:11px">${esc(c.n)}</span>`}</td>`).join('')}</tr>
+      <tr class="osg">${cols.map(c=>`<td>${c.at?(c.sig?`<img class="otsig" src="${c.sig}" alt="${esc(c.n)}">`:esc(c.n)):`<span style="color:#999;font-size:11px">${esc(c.n)}</span>`}</td>`).join('')}</tr>
     </table>
     <table class="otm" style="margin-top:24px"><colgroup><col style="width:130px"><col style="width:230px"><col style="width:130px"><col style="width:224px"></colgroup>
       <tr style="height:40px"><th>소 속</th><td>${esc(a.t)}</td><th>직 급</th><td>${esc(a.rk)}</td></tr>
@@ -7044,7 +7065,7 @@ function otPages(team,date,B){
   const R=otRoster(team),E=OTE.filter(e=>e.team===team&&e.d===date),pages=[],np=Math.max(1,Math.ceil(R.length/8));
   const sign=B&&B.st==='승인'||B&&(B.aps||[]).length;
   const roles=['인사담당','팀장','국장','원장'];
-  const sg=role=>{const a=B&&(B.aps||[]).find(x=>x.role===role&&x.v!=='반려');if(!a)return '';const s=a.sig||sigOf(a.id)||sigOf(a.n);return `${s?`<img class="otsig" src="${s}" alt="${esc(a.n)}">`:esc(a.n)}<small>${esc(a.at.slice(5,10).replace('-','/'))}</small>`};
+  const sg=role=>{const a=B&&(B.aps||[]).find(x=>x.role===role&&x.v!=='반려');if(!a)return '';const s=a.sig||sigOf(a.id)||sigOf(a.n);return `${s?`<img class="otsig" src="${s}" alt="${esc(a.n)}">`:esc(a.n)}`};
   for(let k=0;k<np;k++){
     const rows=R.slice(k*8,k*8+8);while(rows.length<8)rows.push({rk:'담당',n:''});
     const isSatSplit=e=>e&&(e.auto===2||(e.src&&String(e.src).startsWith('sat|'))||(dow(date)===6&&e.t1==='10:00'&&e.t2==='19:00'));
@@ -7071,7 +7092,7 @@ function otPages(team,date,B){
 <tr><th colspan="2">근무시간</th><th>해야 할 일<span class="ordc">(구체적으로)</span></th><th>처리시한</th><th colspan="2">변경된시간</th></tr>
 ${blk(true,false)}${blk(false,true)}</table>
 <div class="ont">※ 연번은 초과근무명령대장의 연번과 일치하게 기재, 구분란은 시간외, 야간, 휴일로 기재<br>※ 결재권자는 반드시 자필서명에 의하여 결재<br>※ 명령받은 시간과 실제 근무한 시간이 상이한 경우에는 실제 근무시간을 '변경시간'란에 기재</div>
-<table class="ocf"><tr><td rowspan="2" style="width:110px;line-height:1.5">시간외<br>근무 확인</td><td>확인일자</td><td>원 장</td></tr><tr><td class="obd">${(()=>{const a=B&&(B.aps||[]).find(x=>x.role==='원장'&&x.v!=='반려');return a?esc(a.at.slice(0,10)):''})()}</td><td class="obd">${sg('원장')}</td></tr></table>
+<table class="ocf"><tr><td rowspan="2" style="width:110px;line-height:1.5">시간외<br>근무 확인</td><td>확인일자</td><td>원 장</td></tr><tr><td class="obd"></td><td class="obd">${sg('원장')}</td></tr></table>
 ${np>1?`<div style="position:absolute;left:40px;bottom:30px;font-size:11px">${k+1} / ${np}쪽</div>`:''}</div>`);
   }
   return pages;
@@ -8263,7 +8284,7 @@ body.ot-printing .lvpg{margin:0;page-break-after:always;break-after:page}
   try{document.head.appendChild(s)}catch(e){}
 })();
 const lvMMDD=at=>at?(at.slice(5,10).replace('-','/')):'';
-const lvSig=(rec,role)=>{const x=((rec&&rec.aps)||[]).find(p=>p.v!=='반려'&&p.role.includes(role));if(!x)return '';const s=x.sig||sigOf(x.id)||sigOf(x.n);return `${s?`<img class="lvsig" src="${s}" alt="${esc(x.n)}">`:esc(x.n)}<i>${lvMMDD(x.at)}</i>`};
+const lvSig=(rec,role)=>{const x=((rec&&rec.aps)||[]).find(p=>p.v!=='반려'&&p.role.includes(role));if(!x)return '';const s=x.sig||sigOf(x.id)||sigOf(x.n);return `${s?`<img class="lvsig" src="${s}" alt="${esc(x.n)}">`:esc(x.n)}`};
 const lvAppSig=(n,rec)=>{const s=(rec&&rec.sig)||sigOf(n);return `${s?`<img class="lvsig" src="${s}" alt="${esc(n)}">`:esc(n)}<i>${lvMMDD(rec&&rec.at)}</i>`};
 const lvFrame=inner=>`<div class="lvpg">${inner}</div>`;
 const lvPer=r=>r.d2&&r.d2!==r.d?`${r.d.replace(/-/g,'.')}.~${r.d2.slice(5).replace('-','.')}.`:r.d.replace(/-/g,'.')+'.';
@@ -8319,10 +8340,10 @@ function lvDoPrint(n,kind){
   if(!perPrint(n)){toast('본인과 인사담당자, 관리자만 인쇄할 수 있습니다');return}
   const Y=(lPerson===n?pYM:TODAY_S).slice(0,4),pages=kind==='lv'?lvPages(n,Y):cmPages(n,Y);
   const nm=(kind==='lv'?'개인별휴가관리대장_':'개인별대체휴무관리대장_')+n+'_'+Y;
-  const m=modal(`<h2>${Y}년 ${kind==='lv'?'개인별 휴가 관리대장':'개인별 대체휴무 관리대장'} · ${esc(n)}</h2><p class="small" style="margin-top:0">승인이 끝난 기록만 표에 들어갑니다. 결재란에는 승인자 이름과 날짜가 인쇄됩니다.</p>
-   <div style="overflow:auto;max-height:62vh;background:#e8e8e8;padding:8px"><div style="zoom:.62">${pages.join('<div style="height:10px"></div>')}</div></div>
-   <div class="row" style="margin-top:10px"><button class="btn pri" id="lpp" style="flex:0 0 auto">인쇄</button><button class="btn" id="lpd" style="flex:0 0 auto">PDF 저장</button><button class="btn" id="lpx" style="flex:0 0 auto">닫기</button></div>`);
-  m.querySelector('.mbox').style.maxWidth='720px';
+  const m=modal(`<h2>${Y}년 ${kind==='lv'?'개인별 휴가 관리대장':'개인별 대체휴무 관리대장'} · ${esc(n)}</h2><p class="small" style="margin-top:0">승인이 끝난 기록만 표에 들어갑니다. 결재란에는 승인자의 서명(없으면 이름)이 인쇄됩니다.</p>
+   <div class="pgbody" style="overflow:auto;max-height:62vh;background:#e8e8e8;padding:8px"><div style="zoom:.62">${pages.join('<div style="height:10px"></div>')}</div></div>
+   <div class="row" style="margin-top:10px"><button class="btn pri" id="lpp" style="flex:0 0 auto">인쇄</button><button class="btn" id="lpd" style="flex:0 0 auto">PDF 저장</button><button class="btn" id="lpx" style="flex:0 0 auto">닫기</button></div>`,'wide');
+  if(innerWidth<=900)m.querySelector('.mbox').style.maxWidth='720px';
   m.querySelector('#lpx').onclick=()=>m.close();
   m.querySelector('#lpp').onclick=()=>otPrint(pages);
   m.querySelector('#lpd').onclick=()=>otPDF(pages,nm);
@@ -8588,7 +8609,7 @@ async function savePDF(fn,warn){
 .a4 .ft .an{position:relative;display:inline-block;font-weight:700;font-size:15.6px}
 .a4 .ft .ac.low .an{top:11px}
 .a4 .ft .ad{position:absolute;left:50%;top:-18px;transform:translateX(-50%);font-style:normal;font-weight:400;font-size:14px;line-height:18px}
-.a4 .ft .ad.on{font-family:'Segoe Script','Bradley Hand','Nanum Pen Script','Comic Sans MS',cursive;color:#1c2340;font-size:15px;font-weight:700}
+.a4 .ft .ad.on{font-family:inherit;color:#000}
 .a4 .sg{position:absolute;left:calc(100% - 9px);top:-12px;width:90px;height:42px;pointer-events:none;z-index:2}
 .a4 .sg svg,.a4 .sg img{width:100%;height:100%;display:block}
 .a4 .ft .ac.low .sg{top:-6px}
@@ -9312,7 +9333,7 @@ function kvApply(force){
   for(const k in KVL.pend){const x=KVL.pend[k];if(x.v==null)continue;let xv=x.v;for(let i=0;i<4&&typeof xv==='string'&&/^\s*[\[{"]/.test(xv);i++){try{xv=JSON.parse(xv)}catch(e){break}}const s=JSON.stringify(xv);try{localStorage.setItem('gw_'+k,s)}catch(e){}KVL.ver[k]=x.ver;KVL.last[k]=s}
   kvSave();KVL.pend=null;
   hydrateState();
-  if(ME&&!srvBooting&&!docFormOpen())route();
+  if(ME&&!srvBooting&&!docFormOpen()){if(rbUsing())renderNav(CUR);else route()}
   return true
 }
 async function kvSync(first){
@@ -9390,7 +9411,7 @@ async function pvSync(){
       pvMark('gw_pvdirty',k,0);if(done)pvMark('gw_pvok',k,1);
     });
     try{SINFO=_asObj(store.get('sinfo',{}),{});SAUDIT=_asArr(store.get('saudit',[]),[]);TRIPS=_asArr(store.get('trips',[]),[]);LVADJ=_asObj(store.get('lvadj',{}),{});rebuildStaff()}catch(e){console.error(e)}
-    if(changed&&ME&&!srvBooting&&kvSafe()&&!docFormOpen())route();
+    if(changed&&ME&&!srvBooting&&kvSafe()&&!docFormOpen()&&!rbUsing())route();
   }finally{PV.busy=false;if(PV.again){PV.again=false;setTimeout(pvSync,300)}}
 }
 if(SRV){
@@ -9877,7 +9898,7 @@ async function extComposePageCanvas(e,pageIdx){
 function openExtSignModal(id){
   const e=extFind(id);if(!e)return;
   let pg=0;
-  const m=modal('','wide');
+  const m=modal('','wide'),box=m.querySelector('.mbox');
   const draw=()=>{
     const cur=extFind(id);if(!cur){m.close();return}
     const ns=extNextSlot(cur);
@@ -9885,7 +9906,7 @@ function openExtSignModal(id){
     const canRec=canRecallExt(cur);
     const totP=cur.pages.length;
     const pSlots=(cur.slots||[]).filter(s=>s.page===pg);
-    m.innerHTML=`
+    box.innerHTML=`
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <div>
           <span class="pill ${cur.st==='완료'?'ok':cur.st==='회수됨'?'bad':'warn'}">${esc(cur.st)}</span>
@@ -9904,7 +9925,7 @@ function openExtSignModal(id){
         <span>결재선: ${extChainText(cur)}</span>
         ${totP>1?`<span class="row" style="gap:4px;align-items:center"><button type="button" class="btn sm" id="esm_prev" ${pg===0?'disabled':''}>◀ 이전 쪽</button><b>${pg+1} / ${totP}쪽</b><button type="button" class="btn sm" id="esm_next" ${pg>=totP-1?'disabled':''}>다음 쪽 ▶</button></span>`:''}
       </div>
-      <div style="max-height:68vh;overflow:auto;background:#f4f5f4;padding:12px;border-radius:10px;text-align:center">
+      <div class="es-body" style="max-height:68vh;overflow:auto;background:#f4f5f4;padding:12px;border-radius:10px;text-align:center">
         <div class="es-stage">
           <img class="es-pg" src="${cur.pages[pg]}" alt="외부서류">
           ${pSlots.map(s=>{
@@ -10203,17 +10224,35 @@ LTABS_ALL.splice(1,0,['rbw','근무상황부'],['rbo','출장명령서'],['rbt',
 const RBDESC={work:'근무상황부(출장·교육·외출·연가 등)를 적고 결재받습니다. 결재선: 팀장 → 사무국장 → 원장 (원장 본인 것은 원장 서명만)',
   ord:'출장명령서를 적고 결재받습니다. 결재선: 협조(인사) → 팀장 → 사무국장 → 원장 (원장 본인 것은 원장 서명만). 결재가 끝나면 PDF가 드라이브에 저장됩니다.',
   ot:'초과근무를 적습니다. 직원마다 등록된 출근·퇴근 시각(유연근무 요일 포함)을 기준으로 계산합니다. 날짜·팀마다 명령서가 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재합니다. 월 단위는 한꺼번에 인쇄만 합니다.',
-  ap:'근무상황부·출장명령서·초과근무명령서·차량 월간 보고서 결재입니다. 고른 건에 손가락으로 한 번 서명하면 처리됩니다.',
+  ap:'근무상황부·출장명령서·초과근무명령서·차량 월간 보고서 결재입니다. 고른 건에 손가락이나 마우스로 한 번 서명하면 처리됩니다.',
   trip:'차량운행일지입니다. 운전하는 직원은 로드북 주소를 휴대폰 홈 화면에 따로 설치해 써도 됩니다.'};
 async function rbSso(){if(!SRV)return {ok:false,error:'서버 연결 후 사용할 수 있습니다'};return await srv('rb_sso',{})}
 function rbEmb(k,h){
-  return `<div class="rbemb"><div class="row" style="margin-bottom:8px;align-items:center;gap:8px"><span class="small" style="flex:1 1 260px">${esc(RBDESC[k]||'')}</span>
+  return `<div class="rbemb${RBFULL?' full':''}"><div class="row" style="margin-bottom:8px;align-items:center;gap:8px"><span class="small rbdesc" title="${esc(RBDESC[k]||'')}" style="flex:1 1 260px">${esc(RBDESC[k]||'')}</span>
+   <button type="button" class="btn sm pri rbpc" id="rbfull" style="flex:0 0 auto;width:auto">${RBFULL?'원래 크기로':'크게 보기'}</button>
    <button type="button" class="btn sm" id="rbnew" style="flex:0 0 auto;width:auto">새 창으로 열기</button></div>
    <iframe id="rbf" data-k="${k}" title="굿윌 로드북" allow="clipboard-write" style="display:block;width:100%;height:${h||'calc(100vh - 230px)'};min-height:560px;border:1px solid var(--line);border-radius:14px;background:#f2f2f7"></iframe>
    <p class="small" id="rbmsg" style="margin:6px 0 0"></p></div>`;
 }
+/* v83: PC에서는 창 높이에 맞춰 로드북 화면을 키움. 크게 보기 = 메뉴까지 덮는 전체 화면 */
+let RBFULL=false;
+const rbUsing=()=>{const f=document.getElementById('rbf');return !!f&&(RBFULL||document.activeElement===f)};
+function rbFull(on){RBFULL=!!on;const e=document.querySelector('.rbemb'),b=document.getElementById('rbfull');if(e)e.classList.toggle('full',RBFULL);if(b)b.textContent=RBFULL?'원래 크기로':'크게 보기';rbFit()}
+function rbFit(){
+  const f=document.getElementById('rbf');if(!f)return;
+  if(f.dataset.h==null)f.dataset.h=f.style.height;
+  if(innerWidth<=900){if(RBFULL){rbFull(false);return}f.style.height=f.dataset.h;f.style.minHeight='560px';return}
+  if(RBFULL)return;
+  const none=f.dataset.k==='ap'&&(RBX.pend!=null||RBX.d)&&rbPend()===0;
+  f.style.minHeight='0';f.style.height=(none?360:Math.max(500,Math.round(innerHeight-(f.getBoundingClientRect().top+scrollY)-16)))+'px';
+}
+addEventListener('resize',rbFit);
+addEventListener('hashchange',()=>{RBFULL=false},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&RBFULL&&!document.querySelector('.mdl'))rbFull(false)});
 async function rbEmbBind(){
   const f=document.getElementById('rbf');if(!f)return;const k=f.dataset.k;
+  const fb=document.getElementById('rbfull');if(fb)fb.onclick=()=>rbFull(!RBFULL);
+  rbFit();setTimeout(rbFit,60);setTimeout(rbFit,500);
   const nb=document.getElementById('rbnew');
   if(nb)nb.onclick=async()=>{const w=window.open('about:blank','_blank');const j=await rbSso();const u=RB_URL+'?'+RBQ[k]+(j&&j.ok&&j.code?'&sso='+encodeURIComponent(j.code):'');if(w)w.location=u;else location.href=u};
   const j=await rbSso();
@@ -10232,11 +10271,13 @@ function rbPend(){
 }
 addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.gwRoadbook)return;
   if(ME&&e.data.gwRoadbook.name&&e.data.gwRoadbook.name!==ME.n)return;
-  const p=+e.data.gwRoadbook.pending||0;if(RBX.pend!==p){RBX.pend=p;try{renderNav(CUR)}catch(_){}}});
+  const p=+e.data.gwRoadbook.pending||0;if(RBX.pend!==p){RBX.pend=p;try{renderNav(CUR)}catch(_){}rbFit()}});
 setTimeout(()=>{if(ME&&SRV)rbxLoad(true).then(()=>{try{renderNav(CUR)}catch(_){}})},2500);
 /* 결재함: 맨 위에 로드북 서류 결재 화면 */
-function rbApprView(){return `<section class="card" style="margin-bottom:14px"><h2 style="margin-top:0">근무상황부 · 출장명령서 · 초과근무 결재 ${rbPend()?`<span class="pill warn">${rbPend()}건</span>`:''}</h2>${rbEmb('ap','70vh')}</section>`+apprView()}
-function rbApprBind(){apprBind();rbEmbBind()}
+function rbApprView(){
+  const o=docPendingForMe().length+(typeof extPendingForMe==='function'?extPendingForMe().length:0)+apprList().length;
+  return `<section class="card rbcard" style="margin-bottom:14px"><h2 style="margin-top:0">근무상황부 · 출장명령서 · 초과근무 결재 ${rbPend()?`<span class="pill warn">${rbPend()}건</span>`:''}${o?` <button type="button" class="btn sm rbpc" id="rbjump" style="margin-left:8px">아래에 문서·휴가 결재 ${o}건 더 있음 ▼</button>`:''}</h2>${rbEmb('ap','70vh')}</section><div id="rbrest"></div>`+apprView()}
+function rbApprBind(){apprBind();rbEmbBind();const j=document.getElementById('rbjump');if(j)j.onclick=()=>document.getElementById('rbrest').scrollIntoView({behavior:'smooth',block:'start'})}
 V.appr=[rbApprView,rbApprBind];
 /* 굿윌 로드북 메뉴: 차량운행일지를 이 앱 안에서 */
 function rbView2(){return `<div class="page-h"><div><h1>굿윌 로드북</h1><p>차량운행일지와 차량 관리입니다. 따로 쓰려면 <a href="${RB_URL}" target="_blank" rel="noopener">${RB_URL.replace('https://','')}</a> 를 휴대폰 홈 화면에 추가하고 이름·PIN으로 로그인하세요.</p></div></div>`+rbEmb('trip')}
