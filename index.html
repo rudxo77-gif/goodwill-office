@@ -2077,7 +2077,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v83';
+const APP_VER='v84';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -10163,8 +10163,8 @@ async function rbxLoad(force){
   }finally{RBX.busy=false}
   if(typeof lTab!=='undefined'&&lTab==='rbx')route();
 }
-const rbxSlots={work:['tl','dir','ceo'],order:['hr','tl','dir','ceo'],otm:['hr','tl','dir','ceo']};
-const rbxSlotName={hr:'인사',tl:'팀장',dir:'국장',ceo:'원장'};
+const rbxSlots={work:['tl','dir','ceo'],order:['hr','tl','dir','ceo'],otm:['hr','tl','dir','ceo','cf']};
+const rbxSlotName={hr:'인사',tl:'팀장',dir:'국장',ceo:'원장',cf:'근무확인'};
 function rbxSig(kind,r){
   const sl=rbxSlots[kind]||[],g=r.sig||{};
   const done=sl.filter(s=>g[s]&&g[s].n).length;
@@ -10264,10 +10264,10 @@ async function rbEmbBind(){
 function rbPend(){
   if(RBX.pend!=null)return RBX.pend;const D=RBX.d;if(!D||!ME)return 0;
   const dept=n=>{const a=(D.accounts||[]).find(x=>x.n===n);return a?a.d:''};
-  const own=(r,s)=>s==='stf'?r.who:s==='tl'?((D.owners&&D.owners.tl||{})[r.team||dept(r.who)]||''):((D.owners||{})[s]||'');
-  const SL={works:['tl','dir','ceo'],orders:['hr','tl','dir','ceo'],otms:['hr','tl','dir','ceo'],reports:['stf','tl','dir','ceo']};
+  const own=(r,s)=>s==='cf'?((r.d||'')<=NOW().slice(0,10)?(D.owners||{}).ceo||'':''):s==='stf'?r.who:s==='tl'?((D.owners&&D.owners.tl||{})[r.team||dept(r.who)]||''):((D.owners||{})[s]||'');
+  const SL={works:['tl','dir','ceo'],orders:['hr','tl','dir','ceo'],otms:['hr','tl','dir','ceo','cf'],reports:['stf','tl','dir','ceo']};
   const ceo=(D.owners||{}).ceo,solo=(k,r)=>{if(!ceo)return false;if(k!=='otms')return r.who===ceo;const L=(D.ots||[]).filter(o=>(r.ids||[]).includes(o.id));return L.length>0&&L.every(o=>o.who===ceo)};
-  let n=0;Object.keys(SL).forEach(k=>(D[k]||[]).forEach(r=>(solo(k,r)?['ceo']:SL[k]).forEach(s=>{const g=r.sig&&r.sig[s];if(!(g&&g.n)&&own(r,s)===ME.n)n++})));return n;
+  let n=0;Object.keys(SL).forEach(k=>(D[k]||[]).forEach(r=>(solo(k,r)?(k==='otms'?['ceo','cf']:['ceo']):SL[k]).forEach(s=>{const g=r.sig&&r.sig[s];if(!(g&&g.n)&&own(r,s)===ME.n)n++})));return n;
 }
 addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.gwRoadbook)return;
   if(ME&&e.data.gwRoadbook.name&&e.data.gwRoadbook.name!==ME.n)return;
