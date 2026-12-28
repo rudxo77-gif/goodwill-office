@@ -2056,7 +2056,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v81';
+const APP_VER='v82';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -2145,7 +2145,7 @@ function staffDetailModal(id){
   const info=sinfoOf(a)||{};
   const gFields=[
     ['사번',info.empNo||info['사번']],['세부업무',info.dutyDetail||info['세부업무']],['직위',info.pos||info['직위']],
-    ['정규직 구분',info.empType||info['정규직 구분']],['근무시간',info.workTime||info['근무시간']],['일근무시간',info.dailyHours||info['일근무시간']],
+    ['정규직 구분',info.empType||info['정규직 구분']],['출퇴근 시각',whText(info)],['근무시간',whText(info)?'':(info.workTime||info['근무시간'])],['일근무시간',info.dailyHours||info['일근무시간']],
     ['사내 내선',info.ext||info['내선']],['이메일',info.email||info['이메일']],
     ['입사일',info.joinDate||info['입사일']||(a.y?a.y+'년':'')],['근로계약일',info.contractDate||info['근로계약일']],
     ['국가자격증',info.cert||info['국가자격증']],['보조공학기기',info.assistPeriod||info['보조공학기기 기간']],['비고',info.memo||info['비고']]
@@ -2311,19 +2311,36 @@ function staffDetailModal(id){
             <select class="in" id="se_team">${TEAMS.map(t=>`<option value="${esc(t)}"${t===a.t?' selected':''}>${esc(t)}</option>`).join('')}</select>
           </label>
         </div>
-        <div class="row" style="gap:8px;flex-wrap:wrap">${fi('empNo','사번',cur.empNo)}${fi('dutyDetail','세부업무',cur.dutyDetail)}${fi('ext','내선',cur.ext)}${fi('email','이메일',cur.email)}${fi('joinDate','입사일',cur.joinDate)}${fi('workTime','근무시간',cur.workTime)}${fi('memo','비고',cur.memo)}</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">${fi('empNo','사번',cur.empNo)}${fi('dutyDetail','세부업무',cur.dutyDetail)}${fi('ext','내선',cur.ext)}${fi('email','이메일',cur.email)}${fi('joinDate','입사일',cur.joinDate)}${fi('memo','비고',cur.memo)}</div>
+        <h3 style="margin:12px 0 6px">출퇴근 시각 <span class="small" style="font-weight:400">초과근무 계산 기준 · 비워 두면 09:00~18:00</span></h3>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <label class="f">출근 시각<input class="in" type="time" id="se_wIn" value="${esc(cur.wIn||'')}"></label>
+          <label class="f">퇴근 시각<input class="in" type="time" id="se_wOut" value="${esc(cur.wOut||'')}"></label>
+          <label class="small" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding-bottom:10px"><input type="checkbox" id="se_flex" ${cur.flex?'checked':''} style="width:auto"> 유연근무제 적용</label>
+        </div>
+        <div id="se_flexbox" class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px"${cur.flex?'':' hidden'}>
+          <div class="f"><span class="small">적용요일</span><div class="row" style="gap:10px;padding:8px 0">${[...'월화수목금'].map(c=>`<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="se_wd" value="${c}" ${whDays(cur.flexDays).includes(c)?'checked':''} style="width:auto">${c}</label>`).join('')}</div></div>
+          <label class="f">그 요일 출근<input class="in" type="time" id="se_flexIn" value="${esc(cur.flexIn||'')}"></label>
+          <label class="f">그 요일 퇴근<input class="in" type="time" id="se_flexOut" value="${esc(cur.flexOut||'')}"></label>
+        </div>
         <h3 style="margin:12px 0 6px">개인정보</h3>
         <div class="row" style="gap:8px;flex-wrap:wrap">${fi('phone','전화번호',_normPhone(cur.phone||''))}${fi('emergency','비상연락처',cur.emergency||cur.em1)}${fi('birth','생년월일',cur.birth)}${fi('address','주소',cur.address)}</div>
         ${canSens?`<h3 style="margin:12px 0 6px">완전 민감정보</h3>
         <div class="row" style="gap:8px;flex-wrap:wrap">${fi('rrn','주민등록번호',cs.rrn||cur.rrn)}${fi('bank','계좌번호',cs.bank||cur.bank)}${fi('disability','장애유형',cs.disability||cur.disability)}${fi('disGrade','장애등급',cs.disGrade)}${fi('disLevel','경증/중증',cs.disLevel)}${fi('salary','급여',cs.salary||cur.salary)}</div>`:''}
         <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn pri sm" id="sesv">저장</button><button class="btn sm" id="secx">취소</button></div>`;
       m.querySelector('#secx').onclick=()=>render();
+      m.querySelector('#se_flex').onchange=e=>{const b=m.querySelector('#se_flexbox');b.hidden=!e.target.checked;b.style.display=e.target.checked?'':'none'};
+      m.querySelector('#se_flex').onchange({target:m.querySelector('#se_flex')});
       m.querySelector('#sesv').onclick=async()=>{
         const gv2=k=>{const el=m.querySelector('#se_'+k);return el?el.value.trim():''};
+        const fxOn=m.querySelector('#se_flex').checked;
+        const wh={wIn:gv2('wIn'),wOut:gv2('wOut'),flex:fxOn?'Y':'',flexDays:fxOn?[...m.querySelectorAll('.se_wd:checked')].map(x=>x.value).join(','):'',flexIn:fxOn?gv2('flexIn'):'',flexOut:fxOn?gv2('flexOut'):''};
+        const whE=whErr(wh);if(whE){toast(whE);return}
+        wh.workTime=wh.wIn?wh.wIn+'~'+wh.wOut:(cur.wIn?'':(cur.workTime||''));
         const newTeam=normTeam(gv2('team')||a.t);
         const teamChanged=newTeam&&newTeam!==a.t;
         const prevTeam=a.t;
-        const upd=Object.assign({},cur,{empNo:gv2('empNo'),dutyDetail:gv2('dutyDetail'),ext:gv2('ext'),email:gv2('email'),joinDate:gv2('joinDate'),workTime:gv2('workTime'),memo:gv2('memo'),phone:_normPhone(gv2('phone')),emergency:gv2('emergency'),birth:gv2('birth'),address:gv2('address')});
+        const upd=Object.assign({},cur,{empNo:gv2('empNo'),dutyDetail:gv2('dutyDetail'),ext:gv2('ext'),email:gv2('email'),joinDate:gv2('joinDate'),...wh,memo:gv2('memo'),phone:_normPhone(gv2('phone')),emergency:gv2('emergency'),birth:gv2('birth'),address:gv2('address')});
         if(teamChanged)upd.teamOv=newTeam;
         if(canSens){upd.sensitive=Object.assign({},cs,{rrn:gv2('rrn'),bank:gv2('bank'),disability:gv2('disability'),disGrade:gv2('disGrade'),disLevel:gv2('disLevel'),salary:gv2('salary')})}
         SINFO=Object.assign({},SINFO||{},{[a.n]:upd});saveSInfo();
@@ -2435,20 +2452,26 @@ function _xlGet(row,hdrs,names){
 function staffInfoSampleDownload(){
   if(!window.XLSX){toast('엑셀 도구를 불러오는 중입니다. 잠시 후 다시 눌러주세요');return}
   const canSens=canSee('sinfo_sens');
-  const hdr=['연번','구분','소속','직급','이름','성별','수급자여부','보호자 부재','장애유형','장애등급','경증/중증','장애등록일','생년월일','주민등록번호','세부업무','보조공학기기 기간','특수교육졸업자','최종학력','혈액형','사번','본인연락처','기타연락처1(관계)','기타연락처2(관계)','기타연락처3(관계)','새주소','이메일','내선','근무시간','일근무시간','입사연도','입사일','근로계약일','국가자격증','정규직 구분','직위','계좌번호','급여','비고'];
-  const rows=[hdr];
+  /* v82: 굿윌스토어 직원 명단(2026-12-24 열 추가) 양식과 같은 순서. AE~AJ가 출퇴근 시각·유연근무. 빈칸은 올릴 때 기존 값을 지우지 않음 */
+  const hdr=['연번','구분','소속','직급','4대보험','이름','나이','성별','수급자여부','보호자 부재','장애유형','장애등급','장애유형','경증/중증','생년월일','주민등록번호','만60세','세부업무','보조공학기기 기간','특수교육졸업자','최종학력','혈액형','사번','본인연락처','기타연락처1(관계)','기타연락처2(관계)','기타연락처3(관계)','새주소','이메일','생일',
+    '출근 시각','퇴근 시각','유연근무제 적용여부','유연근무제 적용요일','유연근무제 적용 출근시각','유연근무제 적용 퇴근시각',
+    '일근무시간','입사연도','입사일','근로계약일','근무기간','마지막 근무일','퇴사년도','국가자격증','비고','근무기간(개월)','직위','정규직 구분','근무시간','근무시간(하루)','장애등록일','근속 10년','근속 20년','내선','계좌번호','급여'];
+  const top=hdr.map(()=>'');top[5]='굿윌스토어 직원 명단';top[33]='작성 예) 화,수 또는 월~금';
+  const rows=[top,hdr];
   ACCTS.filter(a=>!a.off&&!isDeviceAcct(a)).forEach((a,idx)=>{
     const info=sinfoOf(a)||{},s=(info.sensitive&&typeof info.sensitive==='object')?info.sensitive:{};
     rows.push([
-      idx+1,CAT[a.cat]||a.cat,a.t,a.rk,a.n,
+      idx+1,CAT[a.cat]||a.cat,a.t,a.rk,'',a.n,'',
       info.gender||'',canSens?(s.recipient||''):'',canSens?(s.noGuardian||''):'',
-      canSens?(s.disability||info.disability||''):'',canSens?(s.disGrade||''):'',canSens?(s.disLevel||''):'',canSens?(s.disRegDate||''):'',
-      info.birth||'',canSens?(s.rrn||info.rrn||''):'',
+      canSens?(s.disability||info.disability||''):'',canSens?(s.disGrade||''):'','',canSens?(s.disLevel||''):'',
+      info.birth||'',canSens?(s.rrn||info.rrn||''):'','',
       info.dutyDetail||a.duty||'',info.assistPeriod||'',info.specEdu||'',info.edu||'',info.blood||'',
       info.empNo||'',info.phone||'',info.em1||info.emergency||'',info.em2||'',info.em3||'',
-      info.address||'',info.email||'',info.ext||'',info.workTime||'',info.dailyHours||'',
-      a.y||'',info.joinDate||'',info.contractDate||'',info.cert||'',info.empType||'',info.pos||'',
-      canSens?(s.bank||info.bank||''):'',canSens?(s.salary||info.salary||''):'',info.memo||''
+      info.address||'',info.email||'','',
+      info.wIn||'',info.wOut||'',!!info.flex,info.flex?(info.flexDays||''):'',info.flex?(info.flexIn||''):'',info.flex?(info.flexOut||''):'',
+      info.dailyHours||'',a.y||'',info.joinDate||'',info.contractDate||'','','','',info.cert||'',info.memo||'','',info.pos||'',info.empType||'',
+      info.workTime||'','',canSens?(s.disRegDate||''):'','','',info.ext||'',
+      canSens?(s.bank||info.bank||''):'',canSens?(s.salary||info.salary||''):''
     ]);
   });
   const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);
@@ -2482,15 +2505,38 @@ function staffInfoUploadFile(file){
     const hi=_xlHeaderRow(rows,'이름');
     if(hi<0){toast('시트에서 "이름" 머리글을 찾을 수 없습니다');return}
     const hdrs=rows[hi].map(h=>String(h||'').replace(/\s+/g,' ').trim());
-    const out={};let cnt=0;
+    const out={};let cnt=0,whN=0,fxN=0;const whBad=[],noAcct=[];
+    /* 출퇴근 시각: 날짜 변환을 거치지 않은 원래 값으로 읽어야 시각이 어긋나지 않음 */
+    const wc={};[['wIn','출근시각'],['wOut','퇴근시각'],['flex','유연근무제적용여부'],['flexDays','유연근무제적용요일'],['flexIn','유연근무제적용출근시각'],['flexOut','유연근무제적용퇴근시각']].forEach(([k,h])=>{wc[k]=hdrs.findIndex(x=>x.replace(/\s/g,'')===h)});
+    const raw=wc.wIn>=0?XLSX.utils.sheet_to_json(XLSX.read(new Uint8Array(r.result),{type:'array'}).Sheets[sname],{header:1,raw:true,defval:''}):null;
     for(let i=hi+1;i<rows.length;i++){
       const row=rows[i]||[],nm=_xlGet(row,hdrs,['이름']);
       if(!nm||nm.startsWith('[예시]'))continue;
       const g=(...ns)=>_xlGet(row,hdrs,ns);
       const item={},sens={};
+      const flat=x=>String(x||'').replace(/\s/g,''),ac=ACCTS.find(a=>a.n===nm)||ACCTS.find(a=>flat(a.n)===flat(nm));
+      const key=ac?(SINFO&&SINFO[ac.id]?ac.id:ac.n):nm;if(!ac)noAcct.push(nm);
       const put=(obj,k,v)=>{if(v)obj[k]=v};
       put(item,'empNo',g('사번'));put(item,'dutyDetail',g('세부업무'));put(item,'pos',g('직위'));
-      put(item,'empType',g('정규직 구분'));put(item,'workTime',g('근무시간'));put(item,'dailyHours',g('일근무시간','근무시간(하루)'));
+      put(item,'empType',g('정규직 구분'));put(item,'workTime',g('근무시간'));
+      {const dh=g('일근무시간','근무시간(하루)');put(item,'dailyHours',/^\d+(\.\d+)?$/.test(dh)?String(Math.round(+dh*100)/100):dh)}
+      if(raw){
+        const c=k=>wc[k]>=0?(raw[i]||[])[wc[k]]:'',blank=v=>v===''||v==null||!String(v).trim();
+        if(blank(c('wIn'))&&blank(c('wOut')))whBad.push(nm+': 출퇴근 시각 빈칸');
+        else{
+          const w={wIn:whTime(c('wIn')),wOut:whTime(c('wOut')),flex:'',flexDays:'',flexIn:'',flexOut:''};
+          const e0=whErr(w)||(w.wIn?'':'출퇴근 시각을 읽지 못함');
+          if(e0)whBad.push(nm+': '+e0);
+          else{
+            const fxAny=!blank(c('flexDays'))||!blank(c('flexIn'))||!blank(c('flexOut'));
+            if(whBool(c('flex'))){
+              const f=Object.assign({},w,{flex:'Y',flexDays:whDays(c('flexDays')),flexIn:whTime(c('flexIn')),flexOut:whTime(c('flexOut'))}),e1=whErr(f);
+              if(e1)whBad.push(nm+': '+e1+' (유연근무는 빼고 저장)');else{Object.assign(w,f);fxN++}
+            }else if(fxAny)whBad.push(nm+': 유연근무 여부가 꺼져 있어 적힌 요일·시각은 적용하지 않음');
+            Object.assign(item,w,{workTime:w.wIn+'~'+w.wOut});whN++;
+          }
+        }
+      }
       put(item,'ext',g('내선','사내 내선'));put(item,'email',g('이메일'));
       put(item,'joinDate',g('입사일'));put(item,'contractDate',g('근로계약일'));
       put(item,'cert',g('국가자격증'));put(item,'assistPeriod',g('보조공학기기 기간'));put(item,'memo',g('비고'));
@@ -2505,10 +2551,11 @@ function staffInfoUploadFile(file){
       put(sens,'disRegDate',g('장애등록일'));put(sens,'recipient',g('수급자여부'));put(sens,'noGuardian',g('보호자 부재'));
       put(sens,'salary',g('급여','급여·수당'));
       if(Object.keys(sens).length)item.sensitive=sens;
-      if(Object.keys(item).length){out[nm]=Object.assign({},(SINFO&&SINFO[nm])||{},item);if(sens&&Object.keys(sens).length)out[nm].sensitive=Object.assign({},((SINFO&&SINFO[nm]&&SINFO[nm].sensitive)||{}),sens);cnt++}
+      if(Object.keys(item).length){out[key]=Object.assign({},(SINFO&&SINFO[key])||{},item);if(sens&&Object.keys(sens).length)out[key].sensitive=Object.assign({},((SINFO&&SINFO[key]&&SINFO[key].sensitive)||{}),sens);cnt++}
     }
     if(!cnt){toast('불러올 직원 상세정보가 없습니다');return}
-    if(!confirm(`${sname} 시트에서 ${cnt}명의 직원 상세·민감정보를 불러와 서버에 반영합니다. 계속할까요?`))return;
+    const lst=(t,a,n)=>a.length?`\n\n[${t} ${a.length}명]\n${a.slice(0,n).join('\n')}${a.length>n?`\n… 외 ${a.length-n}명`:''}`:'';
+    if(!confirm(`${sname} 시트에서 ${cnt}명의 직원 상세·민감정보를 불러와 서버에 반영합니다.`+(raw?`\n출퇴근 시각 ${whN}명 (유연근무 ${fxN}명)`:'\n이 파일에는 출근 시각 열이 없어 출퇴근 시각은 바뀌지 않습니다.')+lst('출퇴근 시각 확인 필요',whBad,8)+lst('계정에 없는 이름',noAcct,8)+'\n\n계속할까요?'))return;
     SINFO=Object.assign({},SINFO||{},out);saveSInfo();
     toast(cnt+'명의 직원 상세정보를 엑셀에서 반영했습니다');route();
   };
@@ -6868,14 +6915,55 @@ function otChain(rec){
   return out;
 }
 /* ---- 기준 ---- */
-const OT_AM='09:00',OT_PM='18:00';
+const OT_AM='09:00',OT_PM='18:00'; /* 출퇴근 시각이 등록되지 않은 직원의 기본값 */
+/* ---- v82 직원별 출퇴근 시각 · 유연근무 (직원 상세정보 wIn·wOut·flex·flexDays·flexIn·flexOut) ---- */
+const WDORD='월화수목금토일';
+function whTime(v){
+  let m=-1;
+  if(typeof v==='number'){if(v>=0&&v<1)m=Math.round(v*1440);else if(v>=1&&v<24)m=Math.round(v*60)}
+  else{
+    const x=String(v==null?'':v).replace(/\s/g,'').match(/^(오전|오후|AM|PM)?(\d{1,2})(?::|시)?(\d{2})?분?(?::\d{2})?(AM|PM)?$/i);
+    if(x){let h=+x[2];const p=(x[1]||x[4]||'').toUpperCase(),mm=+(x[3]||0);
+      if((p==='오후'||p==='PM')&&h<12)h+=12;if((p==='오전'||p==='AM')&&h===12)h=0;if(mm<60)m=h*60+mm}
+  }
+  return m>=0&&m<1440?String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'):'';
+}
+function whDays(v){
+  let s=String(v==null?'':v).replace(/평일/g,'월화수목금').replace(/매일/g,WDORD).replace(/요일/g,'');
+  s=s.replace(/([월화수목금토일])\s*[:~\-–]\s*([월화수목금토일])/g,(_,a,b)=>{let r='',k=WDORD.indexOf(a);const e=WDORD.indexOf(b);for(;;k=(k+1)%7){r+=WDORD[k];if(k===e)break}return r});
+  return [...WDORD].filter(c=>s.includes(c)).join(',');
+}
+const whBool=v=>v===true||v===1||/^(true|y|yes|o|1|예|네|적용|신청|유)$/i.test(String(v==null?'':v).trim());
+/* 저장할 값 확인: 문제가 있으면 안내 문구 */
+function whErr(i){
+  if(!i.wIn&&!i.wOut&&!i.flex)return '';
+  if(!i.wIn||!i.wOut)return '출근 시각과 퇴근 시각을 모두 적어 주세요';
+  if(i.wOut<=i.wIn)return '퇴근 시각이 출근 시각보다 늦어야 합니다';
+  if(!i.flex)return '';
+  if(!whDays(i.flexDays))return '유연근무제 적용요일이 없습니다';
+  if(!i.flexIn||!i.flexOut)return '유연근무제 출퇴근 시각이 없습니다';
+  if(i.flexOut<=i.flexIn)return '유연근무제 퇴근 시각이 출근 시각보다 늦어야 합니다';
+  return '';
+}
+/* 그 직원의 그 날짜 기준 출근(a)·퇴근(b) 시각 */
+function whOf(n,d){
+  const ac=acctOf(n),i=ac?sinfoOf(ac):null;
+  let a=OT_AM,b=OT_PM,fx=false;
+  if(i&&i.wIn&&i.wOut){a=i.wIn;b=i.wOut;
+    if(i.flex&&d&&i.flexIn&&i.flexOut&&whDays(i.flexDays).split(',').includes(KD[dow(d)])){a=i.flexIn;b=i.flexOut;fx=true}}
+  return {a,b,fx};
+}
+/* 하루 근무 분: 4시간 이상이면 휴게 1시간 제외 (직원 명단의 일근무시간 식과 같음) */
+function whMin(n,d){const w=whOf(n,d),m=tmin(w.b)-tmin(w.a);return Math.max(0,m>=240?m-60:m)}
+const whText=i=>i&&i.wIn&&i.wOut?i.wIn+'~'+i.wOut+(i.flex&&i.flexIn&&i.flexOut?' · 유연근무 '+whDays(i.flexDays)+' '+i.flexIn+'~'+i.flexOut:''):'';
 const isHol=d=>dow(d)===0||dow(d)===6||HOLI.some(h=>h[0]===d);
 function otKind(d,t1,t2){if(isHol(d))return '휴일';if(t1>='22:00'||t2>'22:00')return '야간';return '시간외'}
-function otCheck(d,t1,t2){
+function otCheck(d,t1,t2,n){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return '날짜를 입력하세요';
   if(!/^\d{2}:\d{2}$/.test(t1||'')||!/^\d{2}:\d{2}$/.test(t2||''))return '시작·종료 시각을 입력하세요';
   if(t2<=t1)return '종료 시각이 시작 시각보다 늦어야 합니다';
-  if(!isHol(d)&&!(t1<OT_AM||t2>OT_PM))return '평일 근무시간(09:00~18:00) 안입니다. 초과근무는 09:00 이전이거나 18:00 이후여야 합니다';
+  const w=whOf(n||(ME&&ME.n),d);
+  if(!isHol(d)&&!(t1<w.a||t2>w.b))return `${w.fx?'유연근무일 ':''}근무시간(${w.a}~${w.b}) 안입니다. 초과근무는 ${w.a} 이전이거나 ${w.b} 이후여야 합니다`;
   return '';
 }
 const otB=(team,ym)=>OTM.find(b=>b.team===team&&b.ym===ym);
@@ -6895,7 +6983,7 @@ function otSeedRBT(){
        {id:'s3',d:addD(TODAY_S,-8),t1:'10:00',t2:'15:30',drv:px,pax:[],purp:'기증수거',dest:'성남',sample:1}];
   store.set('rbtrips',RBT);
 }
-const rbQual=t=>t.t1<OT_AM||t.t2>OT_PM;
+const rbQual=(t,n)=>{const w=whOf(n||t.drv,t.d);return t.t1<w.a||t.t2>w.b};
 function otSync(){
   otSeedRBT();let n=0;
   RBT.forEach(t=>{
@@ -6966,7 +7054,7 @@ function otPages(team,date,B){
         E.filter(e=>e.n===r.n).forEach(e=>{
           if(isSatSplit(e)){
             L.push(top?Object.assign({},e,{t1:'10:00',t2:'13:00',work:e.work||'토요당직 (오전)'}):Object.assign({},e,{t1:'14:00',t2:'19:00',work:e.work||'토요당직 (오후)'}));
-          }else if(top?e.t1<OT_AM:e.t1>=OT_AM){
+          }else if(top?e.t1<whOf(e.n,e.d).a:e.t1>=whOf(e.n,e.d).a){
             L.push(e);
           }
         });
@@ -7520,10 +7608,10 @@ function otTab(){
   const canAp=B&&canApprove('ot',B),last=B&&(B.aps||[]).length&&B.aps[B.aps.length-1].id===ME.id&&B.st!=='반려';
   return `<div class="row" style="margin-bottom:10px"><label class="f">월<input class="in" type="month" id="otym" value="${ym}"></label>
    ${teamOpts.length>1?`<label class="f">팀<select class="in" id="ottm">${teamOpts.map(t=>`<option${t===team?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:`<span class="small">${esc(team)}</span>`}
-   <span class="small" style="flex:1 1 240px">초과근무는 평일 09:00 이전이나 18:00 이후, 또는 휴일에 합니다. 개인이 직접 적고, 한 달이 끝나면 인사담당 → 팀장 → 국장 → 원장 순서로 결재합니다.</span></div>
+   <span class="small" style="flex:1 1 240px">초과근무는 평일에 본인 출근 시각 이전이나 퇴근 시각 이후, 또는 휴일에 합니다. 개인이 직접 적고, 한 달이 끝나면 인사담당 → 팀장 → 국장 → 원장 순서로 결재합니다.</span></div>
   <section class="card"><h2>내 초과근무 작성 <span class="small">${ym.replace('-','년 ')}월</span></h2>
    <form id="otf" class="row" style="align-items:flex-end"><label class="f">날짜<input class="in" type="date" id="otd" value="${ym===TODAY_S.slice(0,7)?TODAY_S:ym+'-01'}"></label>
-   <label class="f">시작<input class="in" type="time" id="ot1" value="18:00"></label><label class="f">종료<input class="in" type="time" id="ot2" value="20:00"></label>
+   <label class="f">시작<input class="in" type="time" id="ot1" value="${whOf(ME.n,TODAY_S).b}"></label><label class="f">종료<input class="in" type="time" id="ot2" value="20:00"></label>
    ${pick?`<label class="f">명령서 팀<select class="in" id="ottt">${TEAMS.map(t=>`<option${t===team?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''}
    <label class="f" style="flex:1 1 220px">해야 할 일 (구체적으로)<input class="in" id="otw" maxlength="60" placeholder="예) 기증 물품 정리, 당직"></label>
    <label class="f">처리시한<input class="in" type="date" id="otdu"></label>
@@ -7548,7 +7636,7 @@ function otTab(){
    ${mng||ok?`<div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>인원</th><th></th></tr></thead><tbody>${days.map(d=>`<tr><td>${md(d)}(${KD[dow(d)]})</td><td>${new Set(OTE.filter(e=>e.team===team&&e.d===d).map(e=>e.n)).size}명</td><td class="row" style="gap:6px"><button class="btn sm otpv" data-d="${d}" style="flex:0 0 auto;width:auto">미리보기</button><button class="btn sm otpr" data-d="${d}" style="flex:0 0 auto;width:auto"${ok?'':' disabled'}>인쇄</button><button class="btn sm otpd" data-d="${d}" style="flex:0 0 auto;width:auto"${ok?'':' disabled'}>PDF</button></td></tr>`).join('')||'<tr><td colspan="3" class="small">출력할 날짜가 없습니다.</td></tr>'}</tbody></table></div>
    <div class="row" style="margin-top:8px"><button class="btn pri otpr" data-d="*" style="flex:0 0 auto"${ok&&days.length?'':' disabled'}>이 달 전체 인쇄</button><button class="btn otpd" data-d="*" style="flex:0 0 auto"${ok&&days.length?'':' disabled'}>이 달 전체 PDF</button></div>`:'<p class="small" style="margin:0">월 결재가 끝난 뒤 팀 담당자가 출력합니다.</p>'}</section>
   <section class="card" style="margin-top:14px"><h2>차량운행일지 연동</h2>
-   <p class="small" style="margin-top:0">운행일지의 시각이 ${OT_AM} 이전이거나 ${OT_PM} 이후이면 운전자의 초과근무 명령서가 자동으로 만들어집니다. 만들어진 줄은 “운행일지” 표시가 붙고 고치거나 지울 수 있습니다. 운행 기록 자체는 오른쪽 수정 버튼으로 이 화면에서 고칠 수 있고, 고친 내용은 연결된 초과근무에 바로 반영됩니다.</p>
+   <p class="small" style="margin-top:0">운행일지의 시각이 운전자의 출근 시각 이전이거나 퇴근 시각 이후이면 운전자의 초과근무 명령서가 자동으로 만들어집니다. 만들어진 줄은 “운행일지” 표시가 붙고 고치거나 지울 수 있습니다. 운행 기록 자체는 오른쪽 수정 버튼으로 이 화면에서 고칠 수 있고, 고친 내용은 연결된 초과근무에 바로 반영됩니다.</p>
    <div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>운행 시각</th><th>운전</th><th>동승</th><th>내용</th><th>초과근무</th><th></th></tr></thead><tbody>${(RBT||[]).map(t=>{const q=rbQual(t),done=OTE.some(e=>e.src===t.id&&e.n===t.drv),px=(t.pax||[]).filter(n=>STAFF.some(s=>s.n===n)&&!OTE.some(e=>e.src===t.id&&e.n===n));
      return `<tr><td>${md(t.d)}</td><td>${t.t1}~${t.t2}</td><td>${esc(t.drv)}</td><td>${esc((t.pax||[]).join(', ')||'-')}</td><td>${esc(t.purp||'')} ${esc(t.dest||'')}</td><td>${q?(done?'<span class="pill ok">연결됨</span>':'<span class="pill warn">대기</span>'):'<span class="small">해당 없음</span>'}${q&&px.length&&mng?` <button class="btn sm otpx" data-id="${t.id}" style="flex:0 0 auto;width:auto">동승 ${px.length}명 추가</button>`:''}</td><td>${canRb(t)?`<button class="btn sm rbed" data-id="${t.id}" style="flex:0 0 auto;width:auto">수정</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="small">연동된 운행일지가 없습니다.</td></tr>'}</tbody></table></div>
    <p class="small" style="margin-bottom:0">지금은 예시 운행 자료${RBT&&RBT.some(t=>t.sample)?'(샘플)':''}로 동작을 보여줍니다. 서버를 연결하면 로드북의 운행일지(시각이 적힌 기록)를 그대로 읽어옵니다.</p></section>`;
@@ -7626,7 +7714,7 @@ function otBind(){
   document.querySelectorAll('.rbed').forEach(b=>b.onclick=()=>rbEdit(b.dataset.id));
   document.querySelectorAll('.otpx').forEach(b=>b.onclick=()=>{
     const t=RBT.find(x=>x.id===b.dataset.id);if(!t)return;let n=0;
-    (t.pax||[]).forEach(nm=>{const a=acctOf(nm);if(!a||a.off||OTE.some(e=>e.src===t.id&&e.n===nm)||otLocked(otT(a),t.d.slice(0,7)))return;OTE.push(otMk(a,t));n++});
+    (t.pax||[]).forEach(nm=>{const a=acctOf(nm);if(!a||a.off||!rbQual(t,nm)||OTE.some(e=>e.src===t.id&&e.n===nm)||otLocked(otT(a),t.d.slice(0,7)))return;OTE.push(otMk(a,t));n++});
     otPut();toast(n+'명을 추가했습니다');rr();
   });
 }
@@ -7658,8 +7746,8 @@ function rbEdit(id){
     let drop=0,upd=0;
     for(let i=OTE.length-1;i>=0;i--){const e=OTE[i];if(e.src!==t.id)continue;
       const mine=e.n===t.drv||pax.includes(e.n);
-      if(otLocked(e.team,e.d.slice(0,7))&&e.d.slice(0,7)===d.slice(0,7)&&mine&&rbQual(t)){continue}
-      if(!rbQual(t)||!mine){if(!otLocked(e.team,e.d.slice(0,7))){OTE.splice(i,1);drop++}continue}
+      if(otLocked(e.team,e.d.slice(0,7))&&e.d.slice(0,7)===d.slice(0,7)&&mine&&rbQual(t,e.n)){continue}
+      if(!rbQual(t,e.n)||!mine){if(!otLocked(e.team,e.d.slice(0,7))){OTE.splice(i,1);drop++}continue}
       if(!otLocked(e.team,e.d.slice(0,7))){Object.assign(e,{d,t1,t2,cls:otKind(d,t1,t2),work:(t.purp||'운행')+(t.dest?' ('+t.dest+')':'')});upd++}}
     const add=otSync();otPut();m.close();
     toast('운행일지를 고쳤습니다'+(upd||drop||add?` · 초과근무 수정 ${upd}건, 삭제 ${drop}건, 추가 ${add}건`:''));route();
@@ -7790,9 +7878,9 @@ function calcWeeklyWorkHours(name,dateStr,extraMin){
   for(let i=0;i<5;i++){
     const d=addD(mon,i);
     if(HOLI.some(h=>h[0]===d)){holiDays++;continue}
-    let dayMin=480;
+    const stdMin=whMin(name,d);let dayMin=stdMin;
     const lv=leave.filter(l=>l&&l.n===name&&l.d===d&&!l.x&&l.st!=='반려');
-    lv.forEach(l=>{const ds=+l.days||1;leaveDays+=ds;dayMin-=Math.round(ds*480)});
+    lv.forEach(l=>{const ds=+l.days||1;leaveDays+=ds;dayMin-=Math.round(ds*stdMin)});
     const hasUse=(Array.isArray(uses)&&uses.some(u=>u&&u.n===name&&u.d===d&&!u.x&&u.st!=='반려'));
     const hasPlan=rot&&rot.sat&&rot.sat.plan&&Object.keys(rot.sat.plan).some(k=>k.endsWith('|'+name)&&rot.sat.plan[k]===d&&(!rot.sat.mode||rot.sat.mode[k]!=='ot'));
     if(hasUse||hasPlan){compDays++;dayMin=0}
@@ -7875,7 +7963,8 @@ function secOtSync(skey,d,who,enable,silent,t1,t2,work){
   if(otLocked(team,ym)){if(!silent)toast(ym.slice(5)+'월 초과근무 명령서가 결재 진행 중이거나 완료되어 변경할 수 없습니다');return null}
   let ex=OTE.find(e=>e.src===src&&e.n===who);
   if(enable){
-    const s1=t1||'18:00',s2=t2||'19:00',wk=work||'보안당직 (건물·매장 마감)';
+    const s1=t1||(isHol(d)?'18:00':whOf(who,d).b),s2=t2||'19:00',wk=work||'보안당직 (건물·매장 마감)';
+    if(s2<=s1){if(!silent)toast(who+'님의 퇴근 시각이 '+s1+'이라 보안당직(19:00까지)은 초과근무에 해당하지 않습니다');return null}
     if(ex){ex.t1=s1;ex.t2=s2;ex.work=wk;ex.cls=otKind(d,s1,s2);}
     else{
       ex={id:'o'+hex8().slice(0,7),n:who,team,d,t1:s1,t2:s2,cls:otKind(d,s1,s2),work:wk,due:'',c1:'',c2:'',src,auto:3,at:NOW()};
@@ -7891,9 +7980,9 @@ function secOtSync(skey,d,who,enable,silent,t1,t2,work){
 }
 function openSecOtEditModal(skey,d,who){
   const src='sec|'+skey,ex=OTE.find(e=>e.src===src&&e.n===who);
-  const t1Def=ex?ex.t1:'18:00',t2Def=ex?ex.t2:'19:00',wDef=ex?ex.work:'보안당직 (건물·매장 마감)';
+  const wh=whOf(who,d),t1Def=ex?ex.t1:wh.b,t2Def=ex?ex.t2:'19:00',wDef=ex?ex.work:'보안당직 (건물·매장 마감)';
   const m=modal(`<h2>보안당직 초과근무 시각 설정</h2>
-    <p class="small" style="margin-top:0"><b>${esc(who)} · ${dl(d)}</b> — 개인별 초과근무 시작·종료 시각이 다르면 여기서 바로 수정해 저장하세요.</p>
+    <p class="small" style="margin-top:0"><b>${esc(who)} · ${dl(d)}</b> — 이 날 근무시간은 <b>${wh.a}~${wh.b}</b>${wh.fx?' (유연근무)':''}입니다. 초과근무는 퇴근 시각부터 계산합니다. 실제 시각이 다르면 여기서 바로 고쳐 저장하세요.</p>
     <div class="row" style="gap:8px">
       <label class="f">시작 시각<input class="in" type="time" id="se_t1" value="${esc(t1Def)}"></label>
       <label class="f">종료 시각<input class="in" type="time" id="se_t2" value="${esc(t2Def)}"></label>
@@ -7916,7 +8005,7 @@ function openSecOtEditModal(skey,d,who){
   m.querySelector('#se_goot').onclick=()=>{m.close();otYM=d.slice(0,7);lTab='ot';route()};
   m.querySelector('#se_ok').onclick=()=>{
     const s1=m.querySelector('#se_t1').value,s2=m.querySelector('#se_t2').value,wk=m.querySelector('#se_w').value.trim();
-    const er=otCheck(d,s1,s2);if(er){toast(er);return}
+    const er=otCheck(d,s1,s2,who);if(er){toast(er);return}
     if(secOtSync(skey,d,who,true,false,s1,s2,wk)){toast(dl(d)+' 보안당직 초과근무('+s1+'~'+s2+')를 저장했습니다');m.close();route();}
   };
 }
@@ -10113,7 +10202,7 @@ for(let i=LTABS_ALL.length-1;i>=0;i--)if(['ot','trip','worklog','rbx'].includes(
 LTABS_ALL.splice(1,0,['rbw','근무상황부'],['rbo','출장명령서'],['rbt','초과근무 명령서']);
 const RBDESC={work:'근무상황부(출장·교육·외출·연가 등)를 적고 결재받습니다. 결재선: 팀장 → 사무국장 → 원장 (원장 본인 것은 원장 서명만)',
   ord:'출장명령서를 적고 결재받습니다. 결재선: 협조(인사) → 팀장 → 사무국장 → 원장 (원장 본인 것은 원장 서명만). 결재가 끝나면 PDF가 드라이브에 저장됩니다.',
-  ot:'초과근무를 적습니다. 날짜·팀마다 명령서가 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재합니다. 월 단위는 한꺼번에 인쇄만 합니다.',
+  ot:'초과근무를 적습니다. 직원마다 등록된 출근·퇴근 시각(유연근무 요일 포함)을 기준으로 계산합니다. 날짜·팀마다 명령서가 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재합니다. 월 단위는 한꺼번에 인쇄만 합니다.',
   ap:'근무상황부·출장명령서·초과근무명령서·차량 월간 보고서 결재입니다. 고른 건에 손가락으로 한 번 서명하면 처리됩니다.',
   trip:'차량운행일지입니다. 운전하는 직원은 로드북 주소를 휴대폰 홈 화면에 따로 설치해 써도 됩니다.'};
 async function rbSso(){if(!SRV)return {ok:false,error:'서버 연결 후 사용할 수 있습니다'};return await srv('rb_sso',{})}
