@@ -2091,7 +2091,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v87';
+const APP_VER='v88';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -10601,6 +10601,20 @@ function rbPend(){
 addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.gwRoadbook)return;
   if(ME&&e.data.gwRoadbook.name&&e.data.gwRoadbook.name!==ME.n)return;
   const p=+e.data.gwRoadbook.pending||0;if(RBX.pend!==p){RBX.pend=p;try{renderNav(CUR)}catch(_){}rbFit()}});
+/* 로드북이 '내 서명'을 물어보면 로그인한 본인 것일 때만 알려 줌 */
+addEventListener('message',e=>{
+  try{
+    if(e.origin!==location.origin||!e.data||!e.data.gwSigReq)return;
+    const req=e.data.gwSigReq;
+    if(typeof ME==='undefined'||!ME||!ME.n||req.name!==ME.n)return;
+    if(!e.source||e.source===window)return;
+    const f=document.getElementById('rbf');
+    let ok=!!(f&&f.contentWindow===e.source);
+    if(!ok){try{ok=e.source.opener===window}catch(_){ok=false}}
+    if(!ok)return;
+    e.source.postMessage({gwSig:{id:req.id,name:ME.n,png:sigOf(ME.id)||''}},location.origin);
+  }catch(_){}
+});
 setTimeout(()=>{if(ME&&SRV)rbxLoad(true).then(()=>{try{renderNav(CUR)}catch(_){}})},2500);
 /* 결재함: 맨 위에 로드북 서류 결재 화면 */
 function rbApprView(){
