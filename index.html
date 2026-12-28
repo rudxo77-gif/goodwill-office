@@ -2091,7 +2091,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v89';
+const APP_VER='v90';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -6839,13 +6839,13 @@ function mgTplTab(){
 let MGSRVLOG=null;
 async function mgLoadLog(){const j=await srv('msg_log',{limit:200});MGSRVLOG=(j&&j.ok)?j.list:[];const e=$('#mglog');if(e)e.innerHTML=mgSrvLogHtml()}
 function mgSrvLogHtml(){const L=MGSRVLOG;if(!L)return '<p class="small">불러오는 중…</p>';if(!L.length)return '<p class="small">서버에 남은 발송 기록이 없습니다.</p>';
-  return `<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>받는 번호</th><th>상태</th><th>코드</th><th>결과 설명</th><th>담당</th></tr></thead><tbody>${L.map(x=>{const st=String(x.status||''),sc=st==='실패'?' style="color:var(--bad)"':st.includes('완료')?' style="color:var(--ok,#2e7d32)"':'';return `<tr><td>${esc(String(x.at).slice(0,16).replace('T',' '))}</td><td>${esc(x.channel==='카톡'?'알림톡':x.channel)}</td><td>${esc(x.phone_masked)}</td><td${sc}>${esc(st)}</td><td>${esc(x.result_code||'')}</td><td>${esc(x.result_name||'')}</td><td>${esc(x.by_name)}</td></tr>`}).join('')}</tbody></table></div>`}
+  return `<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>받는 번호</th><th>상태</th><th>접수 코드</th><th>결과 설명</th><th>담당</th></tr></thead><tbody>${L.map(x=>{const st0=String(x.status||''),st=st0==='접수'?'접수 (결과 대기)':st0,rn=String(x.result_name||''),hint=/^906\b/.test(rn)?' — 업체 계정 충전금이 부족합니다. 업체 관리자 페이지에서 충전해 주세요':'',kt=(()=>{const d=new Date(x.at);return isNaN(d)?String(x.at).slice(0,16).replace('T',' '):new Date(d.getTime()+9*3600e3).toISOString().slice(0,16).replace('T',' ')})(),sc=st==='실패'?' style="color:var(--bad)"':st.includes('완료')?' style="color:var(--ok,#2e7d32)"':'';return `<tr><td>${esc(kt)}</td><td>${esc(x.channel==='카톡'?'알림톡':x.channel)}</td><td>${esc(x.phone_masked)}</td><td${sc}>${esc(st)}</td><td>${esc(x.result_code||'')}</td><td>${esc(rn+hint)}</td><td>${esc(x.by_name)}</td></tr>`}).join('')}</tbody></table></div>`}
 function mgLogTab(){
   const L=[...MKT.log].reverse();
   const srvPart=`<section class="card"><h2>발송 기록 (서버)</h2><p class="small" style="margin-top:0">실제로 보낸 건만 남고, 번호는 가려서 보관합니다. 60일 동안 볼 수 있습니다. <button class="btn sm" id="mgrep">전송 결과 새로 확인</button></p><div id="mglog">${mgSrvLogHtml()}</div></section>`;
   setTimeout(()=>{const b=$('#mgrep');if(b)b.onclick=async()=>{b.disabled=true;const j=await srv('msg_report');toast(j&&j.ok?(j.checked?`확인 ${j.checked}건 · 완료 ${j.done||0}건 · 실패 ${j.failed||0}건`:'새로 확인할 발송이 없습니다'):(j&&j.error)||'확인하지 못했습니다');b.disabled=false;mgLoadLog()}},0);
   return srvPart+`<section class="card" style="margin-top:14px"><h2>이 기기 발송 메모</h2><p class="small" style="margin-top:0">이 기기에서 보내기를 누른 내용의 간단한 메모입니다(번호는 저장하지 않음). 정확한 기록은 위 서버 기록을 보세요.</p>
-  ${L.length?`<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>문구</th><th>받는 사람</th><th>결과</th><th>종류</th><th>담당</th></tr></thead><tbody>${L.map(x=>{const res=x.sent==null?'-':(`${x.sent}건 성공`+(x.failed?` · <span style="color:var(--bad)">${x.failed}건 실패</span>`:'')+(x.err?`<div class="small">${esc(x.err)}</div>`:''));return `<tr><td>${esc(x.at)}</td><td>${x.c==='카톡'?'카카오 알림톡':'문자'}</td><td>${esc(x.tn)}</td><td>${x.cnt}명</td><td>${res}</td><td>${esc(x.kind)}</td><td>${esc(x.by)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="small">아직 기록이 없습니다.</p>'}</section>`;
+  ${L.length?`<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>문구</th><th>받는 사람</th><th>결과</th><th>종류</th><th>담당</th></tr></thead><tbody>${L.map(x=>{const res=x.sent==null?'-':(`${x.sent}건 접수`+(x.failed?` · <span style="color:var(--bad)">${x.failed}건 실패</span>`:'')+(x.err?`<div class="small">${esc(x.err)}</div>`:''));return `<tr><td>${esc(x.at)}</td><td>${x.c==='카톡'?'카카오 알림톡':'문자'}</td><td>${esc(x.tn)}</td><td>${x.cnt}명</td><td>${res}</td><td>${esc(x.kind)}</td><td>${esc(x.by)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="small">아직 기록이 없습니다.</p>'}</section>`;
 }
 function mktBind(){
   document.querySelectorAll('#mtb .tab').forEach(b=>b.onclick=()=>{mgTab=b.dataset.t;route()});
@@ -6935,7 +6935,7 @@ function mktBind(){
         MKT.log.push({at:kst().slice(0,16).replace('T',' '),c,tn:t0?t0.name:'(직접 작성)',cnt:P.ok.length,sent:sentN,failed:failN,err:String(r.err||'').slice(0,120),kind:c==='문자'?'문자':'알림톡',by:ME.n,real:sentN>0?1:0});
         if(MKT.log.length>300)MKT.log=MKT.log.slice(-300);
         mktPut();
-        pg.innerHTML=`보냈습니다 ${r.sent}건${r.failed?` · <span style="color:var(--warn)">실패 ${r.failed}건 ${esc(r.err||'')}</span>`:''}`;
+        pg.innerHTML=`업체에 접수했습니다 ${r.sent}건 <span class="muted">(실제 도착 여부는 1~2분 뒤 [전송 결과 새로 확인]으로 확인)</span>${r.failed?` · <span style="color:var(--warn)">실패 ${r.failed}건 ${esc(r.err||'')}</span>`:''}`;
         toast(`${r.sent}건 발송 접수${r.failed?`, ${r.failed}건 실패`:''}`);
         if(!r.failed)setTimeout(()=>{m.close();route()},900)
       };
