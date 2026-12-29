@@ -2091,7 +2091,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v90';
+const APP_VER='v91';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -4840,6 +4840,17 @@ if(!VOL||!Array.isArray(VOL.people)){VOL=volSeed();store.set('vol',VOL)}
 if(!Array.isArray(VOL.apps))VOL.apps=[];if(!Array.isArray(VOL.logs))VOL.logs=[];if(!Array.isArray(VOL.tpls))VOL.tpls=volSeed().tpls;if(!Array.isArray(VOL.places))VOL.places=volSeed().places;if(!Array.isArray(VOL.sent))VOL.sent=[];
 if(CLEAN){try{const smp=x=>/^0105550/.test((x&&x.phone)||'');const ids=new Set(VOL.people.filter(smp).map(x=>x.pid));VOL.people=VOL.people.filter(x=>!smp(x));VOL.apps=VOL.apps.filter(a=>!smp(a)&&!ids.has(a.pid));VOL.logs=VOL.logs.filter(l=>!ids.has(l.pid));VOL.sent=[];store.set('vol',VOL)}catch(e){}}
 const volPut=()=>store.set('vol',VOL);
+/* v91 지점 연락처가 비어 있으면 '문의:' 줄에 안내 글자가 그대로 나가므로, 보내기 전에 받아서 채움 */
+const CONTACT0='(지점 연락처를 설정에서 입력)';
+const contactOk=()=>{const c=String(VOL.contact||'').trim();return !!c&&c!==CONTACT0};
+const noContact=b=>String(b||'').includes(CONTACT0);
+const CONTACT_WARN='지점 연락처가 아직 없습니다. 이대로 보내면 ‘문의:’ 줄에 안내 글자가 그대로 나갑니다.';
+function contactAsk(done){
+  const m=modal(`<h2>지점 연락처를 먼저 적어 주세요</h2><p class="small">${CONTACT_WARN} 여기에 저장하면 모든 안내 문구에 들어갑니다.</p><label class="f">지점 연락처<input class="in" id="cq" inputmode="tel" autocomplete="off" placeholder="예: 02-000-0000"></label><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" type="button" id="cqx">닫기</button><button class="btn pri" type="button" id="cqs">저장</button></div>`);
+  const i=m.querySelector('#cq');i.focus();m.querySelector('#cqx').onclick=()=>m.close();
+  const go=()=>{const v=i.value.trim();if(v.replace(/\D/g,'').length<8){toast('전화번호를 확인해 주세요');return}VOL.contact=v;volPut();m.close();toast('연락처를 저장했습니다');if(done)done()};
+  m.querySelector('#cqs').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};
+}
 const tplName=id=>(VOL.tpls.find(t=>t.id===id)||{name:'-'}).name;
 const personOf=pid=>VOL.people.find(p=>p.pid===pid)||{name:'(삭제됨)',phone:'',birth:'',org:'',site:'',siteId:'',email:''};
 /*@@H_END*/
@@ -4903,7 +4914,7 @@ function sendModal(a){
   m.firstChild.style.maxWidth='560px';
   msgStatus().then(st=>{const e=m.querySelector('#sst');if(e)e.innerHTML=st.ready&&st.ready.sms?'<b>실제로 발송됩니다.</b> 요금이 나갑니다.':'업체가 아직 연결되지 않아 <b>실제로 발송되지 않고 기록만 남습니다.</b>'});
   const _sc=m.querySelector('#scode');_sc.value=tplCode(sug);
-  const swarn=()=>{const t0=VOL.tpls.find(t=>t.id===m.querySelector('#stp').value),w=m.querySelector('#swarn');if(w)w.textContent=(_sc.value.trim()&&t0&&m.querySelector('#sbody').value!==fillTpl(t0.body,a))?'⚠ '+AT_WARN:''};
+  const swarn=()=>{const t0=VOL.tpls.find(t=>t.id===m.querySelector('#stp').value),w=m.querySelector('#swarn'),b=m.querySelector('#sbody').value;if(w)w.textContent=noContact(b)?'⚠ '+CONTACT_WARN:(_sc.value.trim()&&t0&&b!==fillTpl(t0.body,a))?'⚠ '+AT_WARN:''};
   const fill=()=>{m.querySelector('#sbody').value=fillTpl(VOL.tpls.find(t=>t.id===m.querySelector('#stp').value).body,a);swarn()};
   m.querySelector('#sbody').addEventListener('input',swarn);_sc.addEventListener('input',swarn);
   fill();m.querySelector('#stp').onchange=fill;m.querySelector('#sc').onclick=()=>m.close();
@@ -4912,9 +4923,9 @@ function sendModal(a){
     const tid=m.querySelector('#stp').value,body=m.querySelector('#sbody').value,code=_sc.value.trim(),st=await msgStatus(true);
     if(st.ready&&st.ready.sms){
       if(!body.trim()){toast('보낼 내용을 입력하세요');return}
+      if(noContact(body)){contactAsk(()=>{const tb=m.querySelector('#sbody');tb.value=tb.value.split(CONTACT0).join(VOL.contact);swarn()});return}
       if(!confirm(`${a.name}님께 ${code?'알림톡':'문자'}를 실제로 보낼까요?`))return;
       const btn=m.querySelector('#sok');btn.disabled=true;
-      if(code)tplCodeSet(tid,code);
       const r=await msgSendItems([{p:String(a.phone||'').replace(/\D/g,''),body}],{channel:code?'카톡':'문자',tplCode:code,subject:'굿윌스토어 봉사 안내'});
       btn.disabled=false;
       if(r.sent){sendOne(a,tid,body,code?'카톡':'문자');volChanged();m.close();toast(a.name+'님께 안내를 보냈습니다');route()}
@@ -5031,9 +5042,9 @@ function vSet0(){
   const t=VOL.tpls.find(x=>x.id===vSel)||VOL.tpls[0];
   return `<div class="grid g2"><section class="card"><h2>활동 장소 목록</h2><p class="small" style="margin-top:0">태블릿에서 봉사자가 고르는 목록입니다. 목록에 없는 곳은 태블릿에서 추가할 수 있고, 여기서 확인합니다.</p><div>${VOL.places.map((p,i)=>`<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><span style="flex:1;${p.off?'text-decoration:line-through;color:var(--dim)':''}">${esc(p.n)}</span>${p.added?'<span class="pill warn">태블릿 추가 · 확인 필요</span>':''}<button class="btn sm" data-a="pl" data-i="${i}">${p.off?'다시 사용':'사용 중지'}</button>${p.added?`<button class="btn sm" data-a="plok" data-i="${i}">확인</button>`:''}</div>`).join('')}</div><div class="row" style="margin-top:8px"><input class="in" id="pln" placeholder="새 장소" style="flex:1"><button class="btn" data-a="pladd">추가</button></div></section>
   <section class="card"><h2>안내 템플릿</h2><p class="small" style="margin-top:0">사용할 수 있는 칸: {이름} {날짜} {시간} {지점} {연락처}. 카카오 알림톡은 업체에 승인받은 문구만 보낼 수 있어, 실제 연결 때는 여기 문구를 승인 문구와 맞춰야 합니다.</p><label class="f">템플릿 선택<select class="in" id="tsel">${VOL.tpls.map(x=>`<option value="${x.id}"${x.id===t.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label><label class="f" style="margin-top:8px">이름<input class="in" id="tnm" value="${esc(t.name)}"></label><label class="f" style="margin-top:8px">내용<textarea class="in" id="tbd" rows="8">${esc(t.body)}</textarea></label><div class="row" style="margin-top:8px"><button class="btn pri" data-a="tsave">저장</button><button class="btn" data-a="tnew">새 템플릿</button></div></section></div>
-  <div class="grid g2" style="margin-top:14px"><section class="card"><h2>안내 문구에 들어갈 연락처</h2><label class="f">지점 연락처<input class="in" id="vct" value="${esc(VOL.contact)}"></label><div class="row" style="margin-top:8px"><button class="btn" data-a="ctsave">저장</button></div></section>
+  <div class="grid g2" style="margin-top:14px"><section class="card"><h2>안내 문구에 들어갈 연락처</h2><label class="f">지점 연락처<input class="in" id="vct" value="${contactOk()?esc(VOL.contact):''}" placeholder="예: 02-000-0000"></label>${contactOk()?'':'<p class="small" id="vctno" style="color:var(--warn);margin:6px 0 0">아직 입력하지 않았습니다. 안내 문구의 ‘문의:’ 줄에 들어가는 번호입니다.</p>'}<div class="row" style="margin-top:8px"><button class="btn" data-a="ctsave">저장</button></div></section>
   <section class="card"><h2>캘린더 요일별 업무</h2><div class="row">${[1,2,3,4,5,6].map(d=>`<label class="f" style="flex:1 1 90px">${WD[d]}<input class="in dl" data-d="${d}" value="${esc(VOL.dayLabel[d]||'')}" placeholder="없음"></label>`).join('')}</div><div class="row" style="margin-top:8px"><button class="btn" data-a="dlsave">저장</button></div></section></div>
-  <section class="card" style="margin-top:14px"><h2>카카오 알림톡 연결</h2><p class="small" style="margin:0"><span class="pill warn">연결 전</span> 업체의 API가 준비되면 서버(Apps Script)에서 발송하고, 발송 결과를 발송기록에 남깁니다. 브라우저 화면에서는 보안상 직접 보낼 수 없습니다.</p></section>`;
+  <section class="card" style="margin-top:14px"><h2>문자·알림톡 발송</h2><p class="small" style="margin:0">문자와 알림톡은 서버를 거쳐 보냅니다. 연결 상태와 도착 결과는 <b>문자 및 카톡 발송</b> 화면에서 확인하고, 알림톡 템플릿 코드는 그 화면의 <b>문구 보관함</b>에서 문구마다 넣습니다.</p></section>`;
 }
 function vAudit(){
   const A=[...VOL.audit].reverse(),by={};A.forEach(x=>by[x.byn]=(by[x.byn]||0)+1);
@@ -5153,7 +5164,7 @@ function volBind0(){
     else if(a==='pladd'){const n=$('#pln').value.trim();if(!n)return;if(VOL.places.some(p=>p.n===n)){toast('이미 있는 장소입니다');return}VOL.places.push({n,off:0});volPut();route()}
     else if(a==='tsave'){const t=VOL.tpls.find(x=>x.id===vSel);if(t){t.name=$('#tnm').value.trim()||t.name;t.body=$('#tbd').value;volPut();toast('저장했습니다');route()}}
     else if(a==='tnew'){const id='t'+(VOL.tpls.length+1)+hex8().slice(0,2);VOL.tpls.push({id,name:'새 템플릿',body:'[굿윌스토어 밀알송파점]\n안녕하세요, {이름}님.'});vSel=id;volPut();route()}
-    else if(a==='ctsave'){VOL.contact=$('#vct').value.trim()||VOL.contact;volPut();toast('저장했습니다')}
+    else if(a==='ctsave'){const v=$('#vct').value.trim();if(!v){toast('연락처를 입력하세요');return}VOL.contact=v;volPut();toast('저장했습니다');route()}
     else if(a==='dlsave'){document.querySelectorAll('.dl').forEach(i=>{const v=i.value.trim();if(v)VOL.dayLabel[i.dataset.d]=v;else delete VOL.dayLabel[i.dataset.d]});volChanged();toast('저장했습니다')}
   };
   w.onchange=e=>{const t=e.target;
@@ -6732,14 +6743,59 @@ const MKT_KEY='mkt',MKT=_asObj(store.get(MKT_KEY,{log:[],optout:''}),{log:[],opt
 const mktPut=()=>store.set(MKT_KEY,MKT);
 /* ===== 실제 발송 (서버 office-api msg_*) ===== */
 const mkc=()=>(MKT.codes&&typeof MKT.codes==='object')?MKT.codes:(MKT.codes={});
-/* v89 알림톡 템플릿 코드: 문구마다 하나 (예전 저장 위치 'vol:'+id 도 읽음) */
-const tplCode=id=>String((id&&(mkc()[id]||mkc()['vol:'+id]))||'').trim();
-const tplCodeSet=(id,code)=>{if(!id)return;const c=String(code||'').replace(/[^A-Za-z0-9_\-]/g,'').slice(0,60);if(c){mkc()[id]=c;mkc()['vol:'+id]=c}else{delete mkc()[id];delete mkc()['vol:'+id]}mktPut()};
+/* v91 알림톡 템플릿 코드: 문구(VOL.tpls)에 kc 로 함께 저장 → 서버에 올라가 모든 직원이 같은 코드를 씀.
+   v89·v90 은 이 PC(mkt.codes)에만 저장했으므로, 문구에 코드가 아직 없을 때만 예전 값을 읽음 */
+const tplCode=id=>{const t=VOL.tpls.find(x=>x&&x.id===id);if(t&&typeof t.kc==='string')return t.kc;return String((id&&(mkc()[id]||mkc()['vol:'+id]))||'').trim()};
+const tplCodeClean=c=>String(c||'').replace(/[^A-Za-z0-9_\-]/g,'').slice(0,60);
+const tplCodeSet=(id,code)=>{const t=VOL.tpls.find(x=>x&&x.id===id);if(!t)return;t.kc=tplCodeClean(code);if(mkc()[id]||mkc()['vol:'+id]){delete mkc()[id];delete mkc()['vol:'+id];mktPut()}volPut()};
 /* 앱 문구 → 카카오 템플릿 등록용 ({이름} → #{이름}) */
 const tplKakao=body=>String(body||'').replace(/\{(이름|날짜|시간|지점|연락처)\}/g,'#{$1}');
 const AT_WARN='알림톡은 승인된 템플릿과 글자가 같아야 합니다. 내용을 고쳤다면 문자로 대신 나갈 수 있습니다.';
-function tplCopyKakao(body){const txt=tplKakao(body);const show=()=>{const m=modal(`<h2>알림톡 등록용 문구</h2><p class="small">아래 글을 모두 선택해 복사한 뒤 업체 관리자 페이지의 템플릿 등록 칸에 붙여 넣으세요.</p><textarea class="in" rows="10" readonly style="width:100%">${esc(txt)}</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" type="button" id="tkx">닫기</button></div>`);m.querySelector('#tkx').onclick=()=>m.close();const ta=m.querySelector('textarea');ta.focus();ta.select()};
-  try{navigator.clipboard.writeText(txt).then(()=>toast('복사했습니다. 업체 관리자 페이지의 템플릿 등록 칸에 붙여 넣으세요'),show)}catch(e){show()}}let MSGST=null;
+/* ----- 알림톡 등록 도우미: 업체 관리자 페이지에 넣을 값을 칸마다 복사 ----- */
+const KK_AD='알림톡으로는 광고를 보낼 수 없습니다. 광고 문구는 문자로 보내 주세요.';
+const kkAd=b=>/\(광고\)|수신거부/.test(String(b||''));
+const chWarn=(b,c)=>c==='카톡'?(kkAd(b)?[KK_AD]:[]):adWarn(b);
+const KK_EX={이름:'홍길동',날짜:'01/05(화)',시간:'10:00~15:00',지점:'송파',연락처:'02-000-0000'};
+const KK_CODE={t1:'songpa_vol_01',t2:'songpa_vol_02',t3:'songpa_vol_03',t4:'songpa_vol_04'};
+const KK_HEAD='[굿윌스토어 밀알송파점]\n안녕하세요, {이름}님. 자원봉사를 신청해 주셔서 감사합니다.\n\n';
+const KK_REC={
+  t2:KK_HEAD+'신청하신 {날짜}에 {지점}점에서 봉사하실 수 있습니다.\n희망하시는 시간대(예: 10-15시, 10-18시)를 아래 연락처로 알려 주세요.\n문의: {연락처}',
+  t3:KK_HEAD+'신청하신 {날짜} 봉사는 토요일·공휴일 일정으로 진행합니다.\n봉사 시간은 {시간}이며, {지점}점으로 방문해 주세요.\n문의: {연락처}',
+  t4:KK_HEAD+'죄송합니다. 신청하신 {날짜}는 봉사 인원이 마감되어 참여하실 수 없습니다.\n다른 날짜를 원하시면 아래 연락처로 알려 주세요.\n문의: {연락처}'};
+/* 카카오 심사 기준에 걸리기 쉬운 표현 */
+function kkLint(body){
+  const b=String(body||''),w=[];
+  if(/답장/.test(b))w.push('‘답장’으로 알려 달라는 말이 있습니다. 알림톡에 답장하면 사무실 전화가 아니라 카카오톡 채널 채팅방으로 갑니다.');
+  if(/(운영|영업)\s*시간|휴무/.test(b))w.push('운영시간 안내로 보이면 반려될 수 있습니다. 신청한 봉사 일정 안내로 적는 것이 안전합니다.');
+  if(!/(신청|예약|접수|기증|등록)\s?(하신|하셔서|해\s?주셔서|해\s?주신)/.test(b))w.push('받는 분이 신청해서 받는 안내라는 말이 없습니다. ‘신청하신 …’을 넣어 주세요.');
+  if([...tplKakao(b)].length>1000)w.push('1,000자를 넘습니다.');
+  return w;
+}
+function kkNote(t){
+  const vol=tplUse(t,'자원봉사 안내'),vars=[...new Set((String(t.body).match(/\{(이름|날짜|시간|지점|연락처)\}/g)||[]).map(x=>x.slice(1,-1)))];
+  return `받는 사람: ${vol?'굿윌스토어 밀알송파점에 자원봉사를 신청한 분':'(누가 받는지 적어 주세요)'}\n보내는 때: ${vol?'신청 내용을 확인한 뒤 신청 1건에 1번':'(언제 보내는지 적어 주세요)'}`+(vars.length?`\n변수 예시: ${vars.map(v=>`#{${v}} = ${v==='연락처'&&contactOk()?VOL.contact:KK_EX[v]}`).join(', ')}`:'');
+}
+function tplKakaoHelp(id){
+  const t=VOL.tpls.find(x=>x&&x.id===id);if(!t)return;
+  const code=tplCode(id),ad=kkAd(t.body),w=ad||code?[]:kkLint(t.body),rec=w.length&&KK_REC[id]&&KK_REC[id]!==t.body?KK_REC[id]:'';
+  const F=[['템플릿명',String(t.name||'').slice(0,50),1],['템플릿 코드 (직접 정하는 칸이 있을 때)',code||KK_CODE[id]||'songpa_'+id,1],['템플릿 내용',tplKakao(t.body).trim(),9],['심사 참고 설명 (변수 예시)',kkNote(t),4]];
+  const flds=`<p class="small">업체 관리자 페이지의 템플릿 등록 화면에 아래 값을 하나씩 복사해 넣으세요.</p>
+    ${F.map((f,i)=>`<div style="margin-top:10px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px"><b style="flex:1 1 auto">${f[0]}</b><button class="btn sm" type="button" data-kc="${i}" style="flex:0 0 auto;min-width:64px;justify-content:center">복사</button></div>${f[2]>1?`<textarea class="in" rows="${f[2]}" readonly data-kt="${i}">${esc(f[1])}</textarea>`:`<input class="in" readonly data-kt="${i}" value="${esc(f[1])}">`}</div>`).join('')}
+    <div style="margin-top:12px"><b>화면에서 고를 값</b><p class="small" style="margin:4px 0">메시지 유형 <b>기본형</b> · 강조 유형 <b>선택 안 함</b> · 버튼 <b>없음</b> · 카테고리 <b>예약·신청에 가까운 항목</b></p><p class="small" style="margin:4px 0">버튼이나 강조 문구를 넣으면 아미고에서 보낼 때 맞지 않아 문자로 나갑니다. 카테고리를 ‘기타’로 하면 심사 순서가 뒤로 밀릴 수 있습니다.</p></div>
+    <p class="small">승인되면 ‘알림톡 템플릿 코드’ 칸에 코드를 넣고 <b>저장</b>하세요. 한 번 저장하면 모든 직원에게 적용됩니다.</p>`;
+  const m=modal(`<h2>알림톡 등록 도우미</h2><p class="small" style="margin-top:0">${esc(t.name)}</p>${ad?`<p id="kkad" style="color:var(--warn)">⚠ ${KK_AD}</p>`:w.length?`<div id="kkw" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>등록하기 전에 고치는 것이 좋습니다</b><ul class="small" style="margin:6px 0;padding-left:18px">${w.map(x=>`<li>${x}</li>`).join('')}</ul>${rec?`<b class="small">추천 문구</b><pre class="small" style="white-space:pre-wrap;margin:4px 0 10px;padding:10px;border-radius:8px;background:rgba(0,0,0,.04);font:inherit">${esc(rec)}</pre><button class="btn pri" type="button" id="krec">추천 문구로 바꾸고 저장</button>`:'<p class="small" style="margin:0">이 창을 닫고 내용을 고쳐 저장한 뒤 다시 열어 주세요.</p>'}</div><details style="margin-top:12px"><summary class="small">지금 문구 그대로 등록하기</summary>${flds}</details>`:flds}<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" type="button" id="kx" style="flex:0 0 auto;min-width:88px;justify-content:center">닫기</button></div>`);
+  Object.assign(m.firstChild.style,{maxWidth:'640px',maxHeight:'92vh',overflow:'auto'});
+  m.querySelector('#kx').onclick=()=>m.close();
+  const kr=m.querySelector('#krec');if(kr)kr.onclick=()=>{const c=VOL.tpls.find(x=>x&&x.id===id);if(!c)return;c.body=rec;volPut();m.close();route();toast('추천 문구로 바꿔 저장했습니다');tplKakaoHelp(id)};
+  m.querySelectorAll('[data-kc]').forEach(b=>b.onclick=()=>{
+    const e=m.querySelector(`[data-kt="${b.dataset.kc}"]`),ok=()=>{b.textContent='복사됨';toast('복사했습니다');setTimeout(()=>{b.textContent='복사'},1500)},no=()=>{e.focus();e.select();toast('Ctrl+C를 눌러 복사하세요')};
+    try{navigator.clipboard.writeText(e.value).then(ok,no)}catch(x){no()}
+  });
+}
+/* 알림톡 실패 이유를 쉬운 말로 (업체 '전송결과' 표) */
+const kkWhy=(ch,rn)=>{if(ch!=='카톡')return '';const c=+((String(rn||'').match(/^(?:알림톡 (?:실패\()?)?(\d{1,3})(?!\d)/)||[])[1]||0);
+  return c===30?' — 승인된 템플릿과 글자가 다릅니다':c===36?' — 템플릿 코드가 다르거나 아직 승인 전입니다':c>=22&&c<=25?' — 발신프로필(키) 문제입니다. 업체에 문의해 주세요':c>=26&&c<=28?' — 카카오톡 채널이 차단되거나 닫혀 있습니다. 채널 관리자센터를 확인해 주세요':''};
+let MSGST=null;
 async function msgStatus(force){if(MSGST&&!force&&Date.now()-MSGST.at<60000)return MSGST;const j=await srv('msg_status');MSGST={at:Date.now(),ok:!!(j&&j.ok),ready:(j&&j.ready)||{sms:false,kakao:false},cap:(j&&j.cap)||300};return MSGST}
 /* items:[{p:전화,body:내용}] — 같은 내용끼리 묶어 서버에 보냄. 반환 {sent,failed,err,notReady} */
 async function msgSendItems(items,opt,prog){
@@ -6796,13 +6852,13 @@ function mgCompose(){
   if(!mgTid||!VOL.tpls.some(t=>t.id===mgTid)||!L.some(t=>t.id===mgTid)){mgTid=(L[0]||{}).id||'';const t=VOL.tpls.find(x=>x.id===mgTid);mgBody=t?t.body:''}
   const P=parseNums(mgNums),b=smsBytes(mgFill(mgBody,P.ok[0]||null));
   const kind=mgCh==='문자'?(b<=90?'문자(SMS)':b<=2000?'장문(LMS)':'너무 깁니다'):(mgBody.length<=1000?'알림톡 길이 안':'알림톡 1,000자 초과');
-  const w=adWarn(mgBody);
+  const w=chWarn(mgBody,mgCh);
   return `<div class="grid g2">
   <section class="card"><h2>1. 보낼 문구</h2>
     <div class="row"><label class="f">보내는 방법<select class="in" id="mch">${['문자','카톡'].map(c=>`<option value="${c}"${c===mgCh?' selected':''}>${c==='카톡'?'카카오 알림톡':'문자'}</option>`).join('')}</select></label>
     <label class="f" style="flex:1 1 200px">문구 이름<select class="in" id="mtid">${L.map(t=>`<option value="${t.id}"${t.id===mgTid?' selected':''}>${esc(t.name)}</option>`).join('')||'<option value="">(이 방법에 맞는 문구 없음)</option>'}</select></label></div>
     <label class="f" style="margin-top:8px">내용 (이번 발송에서만 고칠 수 있고, 보관함 문구는 그대로입니다)<textarea class="in" id="mbd" rows="9">${esc(mgBody)}</textarea></label>
-    <div class="row" style="margin-top:6px"><span class="small" id="mcnt">${b}바이트 · ${kind}</span><button class="btn sm" data-a="mad">광고 문구 넣기</button></div>
+    <div class="row" style="margin-top:6px"><span class="small" id="mcnt">${b}바이트 · ${kind}</span>${mgCh==='카톡'?'':'<button class="btn sm" data-a="mad">광고 문구 넣기</button>'}</div>
     <div id="mwarn">${w.map(x=>`<p class="small" style="color:var(--warn);margin:4px 0">⚠ ${x}</p>`).join('')}</div>
     <label class="f" style="margin-top:8px">무료 수신거부 번호<input class="in" id="mopt" value="${esc(MKT.optout)}" placeholder="업체에서 받은 080 번호를 입력"></label>
     <p class="small">사용할 수 있는 칸: {이름} {연락처}. 받는 사람 이름이 없으면 “고객”으로 들어갑니다. 카카오 알림톡은 업체 승인 문구만 보낼 수 있습니다.</p>${mgCh==='카톡'&&mgTid&&!tplCode(mgTid)?'<p class="small" id="mnocode" style="color:var(--warn)">이 문구에는 알림톡 템플릿 코드가 없습니다. 문구 보관함에서 코드를 넣어 두면 보낼 때 자동으로 들어갑니다.</p>':''}</section>
@@ -6819,6 +6875,7 @@ function mgRes(P){
   return `<b>${P.ok.length}명</b> 확인${P.dup?` · 중복 ${P.dup}건 제외`:''}${P.bad.length?` · <span style="color:var(--warn)">번호 형식 오류 ${P.bad.length}줄 (${P.bad.slice(0,8).join(', ')}${P.bad.length>8?'…':''}번째 줄)</span>`:''}`;
 }
 function mgTplTab(){
+  if(!mgEdit&&!VOL.tpls.some(x=>x.id===mgSel))mgSel=(VOL.tpls[0]||{}).id||'';
   const t=mgEdit||VOL.tpls.find(x=>x.id===mgSel)||VOL.tpls[0]||{id:'',name:'',body:'',use:[],ch:'공통'};
   const cur=VOL.tpls.some(x=>x.id===t.id);
   return `<div class="grid g2"><section class="card"><h2>저장된 문구 (${VOL.tpls.length})</h2>
@@ -6827,19 +6884,19 @@ function mgTplTab(){
   <section class="card"><h2>${cur?'문구 수정':'새 문구'}</h2>
     <label class="f">이름 (보낼 때 이 이름으로 고릅니다)<input class="in" id="tn" value="${esc(t.name)}"></label>
     <div class="row" style="margin-top:8px"><label class="f">보내는 방법<select class="in" id="tch">${CHS.map(c=>`<option${c===(t.ch||'공통')?' selected':''}>${c}</option>`).join('')}</select></label>
-    <div class="f"><span>쓰는 곳</span><div class="row">${USES.map(u=>`<label><input type="checkbox" class="tuse" value="${u}"${(t.use||[]).includes(u)?' checked':''}> ${u}</label>`).join('')}</div></div></div>
+    <div class="f"><span>쓰는 곳</span><div class="row">${USES.map(u=>`<label><input type="checkbox" class="tuse" value="${u}"${(t.use||['자원봉사 안내']).includes(u)?' checked':''}> ${u}</label>`).join('')}</div></div></div>
     <label class="f" style="margin-top:8px">내용<textarea class="in" id="tb" rows="9">${esc(t.body)}</textarea></label>
     <div class="row" style="margin-top:6px">${['{이름}','{날짜}','{시간}','{지점}','{연락처}'].map(k=>`<button class="btn sm" data-a="tins" data-k="${k}">${k}</button>`).join('')}<span class="small" id="tcnt">${smsBytes(t.body)}바이트</span></div>
     <p class="small">{날짜} {시간} {지점}은 자원봉사 안내에서만 채워집니다. 마케팅에서는 {이름} {연락처}만 쓰세요.</p>
     <fieldset class="ctfs" style="margin-top:10px"><legend>카카오 알림톡</legend><label class="f">알림톡 템플릿 코드<input class="in" id="tcode" value="${esc(cur?tplCode(t.id):'')}" placeholder="업체에서 승인받은 코드 (예: vol_001)" autocomplete="off"></label>${(t.ch||'공통')==='문자'?'<p class="small" style="margin:4px 0 0">문자 전용 문구는 비워 두세요.</p>':''}
-    <div class="row" style="margin-top:8px;align-items:center;gap:8px"><button class="btn sm" type="button" data-a="tkakao">알림톡 등록용 문구 복사</button></div>
-    <p class="small" style="margin:6px 0 0">업체 관리자 페이지에서 템플릿을 등록할 때 이 버튼으로 복사해 붙여 넣으면 {이름} 같은 칸이 카카오 형식(#{이름})으로 바뀝니다. 승인되면 받은 코드를 위 칸에 적고 <b>저장</b>하세요.</p></fieldset>
+    <div class="row" style="margin-top:8px;align-items:center;gap:8px"><button class="btn sm" type="button" data-a="tkakao">알림톡 등록 도우미</button></div>
+    <p class="small" style="margin:6px 0 0">업체 관리자 페이지에 템플릿을 등록할 때 넣을 값을 칸마다 복사할 수 있습니다. 승인되면 코드를 위 칸에 적고 <b>저장</b>하세요. 코드는 모든 직원에게 함께 적용됩니다.</p></fieldset>
     <div class="row" style="margin-top:8px;justify-content:flex-end">${cur?'<button class="btn" data-a="tdup">복제</button><button class="btn" data-a="tdel" style="color:var(--warn)">삭제</button>':''}<button class="btn pri" data-a="tsave2">저장</button></div></section></div>`;
 }
 let MGSRVLOG=null;
 async function mgLoadLog(){const j=await srv('msg_log',{limit:200});MGSRVLOG=(j&&j.ok)?j.list:[];const e=$('#mglog');if(e)e.innerHTML=mgSrvLogHtml()}
 function mgSrvLogHtml(){const L=MGSRVLOG;if(!L)return '<p class="small">불러오는 중…</p>';if(!L.length)return '<p class="small">서버에 남은 발송 기록이 없습니다.</p>';
-  return `<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>받는 번호</th><th>상태</th><th>접수 코드</th><th>결과 설명</th><th>담당</th></tr></thead><tbody>${L.map(x=>{const st0=String(x.status||''),st=st0==='접수'?'접수 (결과 대기)':st0,rn=String(x.result_name||''),hint=/^906\b/.test(rn)?' — 업체 계정 충전금이 부족합니다. 업체 관리자 페이지에서 충전해 주세요':'',kt=(()=>{const d=new Date(x.at);return isNaN(d)?String(x.at).slice(0,16).replace('T',' '):new Date(d.getTime()+9*3600e3).toISOString().slice(0,16).replace('T',' ')})(),sc=st==='실패'?' style="color:var(--bad)"':st.includes('완료')?' style="color:var(--ok,#2e7d32)"':'';return `<tr><td>${esc(kt)}</td><td>${esc(x.channel==='카톡'?'알림톡':x.channel)}</td><td>${esc(x.phone_masked)}</td><td${sc}>${esc(st)}</td><td>${esc(x.result_code||'')}</td><td>${esc(rn+hint)}</td><td>${esc(x.by_name)}</td></tr>`}).join('')}</tbody></table></div>`}
+  return `<div class="tbl"><table><thead><tr><th>시각</th><th>방법</th><th>받는 번호</th><th>상태</th><th>접수 코드</th><th>결과 설명</th><th>담당</th></tr></thead><tbody>${L.map(x=>{const st0=String(x.status||''),st=st0==='접수'?'접수 (결과 대기)':st0,rn=String(x.result_name||''),hint=/(?:^|[ (])906(?!\d)/.test(rn)?' — 업체 계정 충전금이 부족합니다. 업체 관리자 페이지에서 충전해 주세요':kkWhy(x.channel,rn),kt=(()=>{const d=new Date(x.at);return isNaN(d)?String(x.at).slice(0,16).replace('T',' '):new Date(d.getTime()+9*3600e3).toISOString().slice(0,16).replace('T',' ')})(),sc=st==='실패'?' style="color:var(--bad)"':st.includes('완료')?' style="color:var(--ok,#2e7d32)"':'';return `<tr><td>${esc(kt)}</td><td>${esc(x.channel==='카톡'?'알림톡':x.channel)}</td><td>${esc(x.phone_masked)}</td><td${sc}>${esc(st)}</td><td>${esc(x.result_code||'')}</td><td>${esc(rn+hint)}</td><td>${esc(x.by_name)}</td></tr>`}).join('')}</tbody></table></div>`}
 function mgLogTab(){
   const L=[...MKT.log].reverse();
   const srvPart=`<section class="card"><h2>발송 기록 (서버)</h2><p class="small" style="margin-top:0">실제로 보낸 건만 남고, 번호는 가려서 보관합니다. 60일 동안 볼 수 있습니다. <button class="btn sm" id="mgrep">전송 결과 새로 확인</button></p><div id="mglog">${mgSrvLogHtml()}</div></section>`;
@@ -6857,7 +6914,7 @@ function mktBind(){
     const kind=mgCh==='문자'?(b<=90?'문자(SMS)':b<=2000?'장문(LMS)':'너무 깁니다'):(mgBody.length<=1000?'알림톡 길이 안':'알림톡 1,000자 초과');
     const set=(s,h)=>{const e=$(s);if(e)e.innerHTML=h};
     set('#mcnt',b+'바이트 · '+kind);set('#mres',mgRes(P));set('#mprev',esc(mgFill(mgBody,r)));
-    set('#mwarn',adWarn(mgBody).map(x=>`<p class="small" style="color:var(--warn);margin:4px 0">⚠ ${x}</p>`).join(''));
+    set('#mwarn',chWarn(mgBody,mgCh).map(x=>`<p class="small" style="color:var(--warn);margin:4px 0">⚠ ${x}</p>`).join(''));
   };
   w.oninput=e=>{
     const t=e.target;
@@ -6917,16 +6974,18 @@ function mktBind(){
     }
     else if(a==='msend'){
       const P=need();if(!P)return;const c=b.dataset.c,bytes=smsBytes(mgFill(mgBody,P.ok[0]));
-      const issues=adWarn(mgBody);
+      const b1=mgFill(mgBody,P.ok[0]);
+      if(noContact(b1)||(!contactOk()&&/\{연락처\}/.test(mgBody))){contactAsk(()=>route());return}
+      const left=[...new Set(b1.match(/\{(?:날짜|시간)\}/g)||[])];if(left.length){toast(left.join(' ')+' 칸은 여기서 채워지지 않습니다. 실제 내용으로 바꿔 주세요');return}
+      const issues=chWarn(mgBody,c);
       const t0=VOL.tpls.find(x=>x.id===mgTid);const code0=tplCode(mgTid);const edited=!!t0&&mgBody!==t0.body;
-      const m=modal(`<h2>${c==='카톡'?'카카오 알림톡':'문자'} 보내기</h2><p class="small"><b>${P.ok.length}명</b>에게 <b>실제로 발송</b>합니다. 요금이 나가며 되돌릴 수 없습니다.${c==='카톡'?'<br>알림톡이 실패하면 장문 문자로 대신 보냅니다.':''}</p>${issues.length?`<div class="small" style="color:var(--warn)">${issues.map(x=>'⚠ '+x).join('<br>')}</div>`:''}${c==='카톡'?`<label class="f" style="margin-top:8px">알림톡 템플릿 코드 (업체 관리 화면에서 승인된 코드)<input class="in" id="mcode" value="${esc(code0)}" placeholder="예: vol_001"></label>`:''}${c==='카톡'&&edited?`<p class="small" style="color:var(--warn);margin:4px 0 0">⚠ ${AT_WARN}</p>`:''}<label class="small ckl" style="margin-top:8px"><input type="checkbox" id="mad2" ${/^\s*\(광고\)/.test(mgBody)?'checked':''}> 광고성 메시지입니다 (밤 9시~아침 8시 발송 금지)</label><div class="small" id="mpg" style="margin-top:8px"></div><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="mc">닫기</button><button class="btn pri" id="mok">${P.ok.length}명에게 보내기</button></div>`);
+      const m=modal(`<h2>${c==='카톡'?'카카오 알림톡':'문자'} 보내기</h2><p class="small"><b>${P.ok.length}명</b>에게 <b>실제로 발송</b>합니다. 요금이 나가며 되돌릴 수 없습니다.${c==='카톡'?'<br>알림톡이 실패하면 장문 문자로 대신 보냅니다.':''}</p>${issues.length?`<div class="small" style="color:var(--warn)">${issues.map(x=>'⚠ '+x).join('<br>')}</div>`:''}${c==='카톡'?`<label class="f" style="margin-top:8px">알림톡 템플릿 코드 (문구 보관함에 저장하면 자동으로 들어갑니다)<input class="in" id="mcode" value="${esc(code0)}" placeholder="예: vol_001"></label>`:''}${c==='카톡'&&edited?`<p class="small" style="color:var(--warn);margin:4px 0 0">⚠ ${AT_WARN}</p>`:''}<label class="small ckl" style="margin-top:8px"><input type="checkbox" id="mad2" ${/^\s*\(광고\)/.test(mgBody)?'checked':''}> 광고성 메시지입니다 (밤 9시~아침 8시 발송 금지)</label><div class="small" id="mpg" style="margin-top:8px"></div><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="mc">닫기</button><button class="btn pri" id="mok">${P.ok.length}명에게 보내기</button></div>`);
       m.querySelector('#mc').onclick=()=>m.close();
       m.querySelector('#mok').onclick=async()=>{
         const code=c==='카톡'?((m.querySelector('#mcode')||{}).value||'').trim():'';
         if(c==='카톡'&&!code){toast('알림톡 템플릿 코드를 입력하세요');return}
         if(!confirm(`${P.ok.length}명에게 ${c==='카톡'?'알림톡':'문자'}를 실제로 보낼까요?`))return;
         const btn=m.querySelector('#mok');btn.disabled=true;const pg=m.querySelector('#mpg');
-        if(c==='카톡'&&mgTid)tplCodeSet(mgTid,code);
         const items=P.ok.map(r=>({p:r.ph,body:mgFill(mgBody,r)}));
         const r=await msgSendItems(items,{channel:c,tplCode:code,ad:!!m.querySelector('#mad2').checked,subject:(t0&&t0.name)||'굿윌스토어 안내'},(d,n)=>{pg.textContent=`보내는 중 ${d}/${n}`});
         btn.disabled=false;
@@ -6943,7 +7002,7 @@ function mktBind(){
     else if(a==='tpick'){mgSel=b.dataset.id;mgEdit=null;route()}
     else if(a==='tnew2'){mgEdit={id:'',name:'',body:'',use:['마케팅'],ch:'공통'};route()}
     else if(a==='tins'){const ta=$('#tb');const s=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,s)+b.dataset.k+ta.value.slice(ta.selectionEnd??s);ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}))}
-    else if(a==='tkakao'){const tb=$('#tb');tplCopyKakao(tb?tb.value:'')}
+    else if(a==='tkakao'){const cur=mgEdit?null:VOL.tpls.find(x=>x.id===mgSel);if(!cur||$('#tb').value!==cur.body||$('#tn').value.trim()!==cur.name){toast('먼저 [저장]을 누른 뒤 열어 주세요');return}tplKakaoHelp(cur.id)}
     else if(a==='tsave2'){
       const name=$('#tn').value.trim(),body=$('#tb').value,ch=$('#tch').value,use=[...document.querySelectorAll('.tuse:checked')].map(x=>x.value);
       if(!name){toast('이름을 입력하세요');return}
@@ -6953,11 +7012,12 @@ function mktBind(){
       if(VOL.tpls.some(x=>x.name===name&&x!==cur)){toast('같은 이름의 문구가 이미 있습니다');return}
       if(cur&&tplUse(cur,'자원봉사 안내')&&!use.includes('자원봉사 안내')&&VOL.tpls.filter(x=>tplUse(x,'자원봉사 안내')).length<2){toast('자원봉사 안내용 문구가 최소 하나는 있어야 합니다');return}
       const tc=($('#tcode')||{value:''}).value;
-      if(cur){Object.assign(cur,{name,body,ch,use});tplCodeSet(cur.id,tc)}
+      if(cur){const oc=tplCode(cur.id);if(oc&&body!==cur.body&&tplCodeClean(tc)===oc&&!confirm('카카오 승인을 받은 알림톡 문구입니다.\n내용을 바꾸면 승인 문구와 달라져 문자로 나갑니다. 알림톡으로 보내려면 다시 심사를 받아야 합니다.\n\n그래도 저장할까요?'))return;
+        Object.assign(cur,{name,body,ch,use});tplCodeSet(cur.id,tc)}
       else{const id='m'+hex8().slice(0,6);VOL.tpls.push({id,name,body,ch,use});mgSel=id;tplCodeSet(id,tc)}
       mgEdit=null;volPut();toast('저장했습니다');route();
     }
-    else if(a==='tdup'){const x=VOL.tpls.find(z=>z.id===mgSel);if(x){const id='m'+hex8().slice(0,6);let n=x.name+' (복사)';while(VOL.tpls.some(z=>z.name===n))n+='+';VOL.tpls.push({...x,id,name:n,use:[...(x.use||[])]});mgSel=id;volPut();toast('복제했습니다');route()}}
+    else if(a==='tdup'){const x=VOL.tpls.find(z=>z.id===mgSel);if(x){const id='m'+hex8().slice(0,6);let n=x.name+' (복사)';while(VOL.tpls.some(z=>z.name===n))n+='+';VOL.tpls.push({...x,id,name:n,kc:'',use:[...(x.use||[])]});mgSel=id;volPut();toast('복제했습니다');route()}}
     else if(a==='tdel'){
       const x=VOL.tpls.find(z=>z.id===mgSel);if(!x)return;
       if(tplUse(x,'자원봉사 안내')&&VOL.tpls.filter(z=>tplUse(z,'자원봉사 안내')).length<2){toast('자원봉사 안내용 문구가 최소 하나는 있어야 합니다');return}
