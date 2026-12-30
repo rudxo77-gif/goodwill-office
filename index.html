@@ -2269,6 +2269,7 @@ html:has(table.gr){scrollbar-gutter:stable}
 .care-times[hidden],
 .care-t[hidden],
 .care-ti[hidden],
+.care-no[hidden],
 .care-none[hidden]{
   display:none !important;
 }
@@ -2300,11 +2301,613 @@ html:has(table.gr){scrollbar-gutter:stable}
 .care-ti input[type="time"]{width:auto;flex:0 1 auto;min-width:0}
 .care-pair{flex-wrap:nowrap}
 .care-ti .care-pair .in{flex:1 1 130px}
+.care-no{flex:1 1 220px;min-width:0;font-size:13.5px;line-height:1.45;color:var(--dim)}
+.care-chk:has(input:disabled){opacity:.5;cursor:not-allowed}
 .care-times{margin-bottom:0}.care-t:last-child{border-bottom:0}
 .mttl{font-size:18px;font-weight:700;margin:0 0 6px;color:var(--ink)}
 @media (max-width:520px){
   .care-wl{display:none}
   .care-wk .btn{min-width:42px}
+}
+/* v95: 장애직원 휴가대장 */
+/* ===== v95 장애직원 휴가대장 스타일 ===== */
+.cl-card {
+  box-sizing: border-box;
+  container-type: inline-size;
+  --cl-h1: 28px;
+  --cl-bg: var(--panel, #FFFFFF);
+  --cl-th: #F1F5F9;
+  --cl-th2: #F8FAFC;
+  --cl-grp: #EDF2F7;
+  --cl-rem: #F4F8FF;
+  --cl-now: #EFF6FF;
+  --cl-now-th: #DBEAFE;
+  --cl-hov: #F1F5F9;
+  --cl-hov-rem: #E6F0FF;
+  --cl-hov-now: #E2EEFF;
+  --cl-sep: #CBD5E1;
+  --cl-line: var(--line, #E2E8F0);
+  --cl-lv-bg: var(--info-soft, #EFF6FF);
+  --cl-lv-fg: var(--info, #2563EB);
+  --cl-lv-bd: #BFDBFE;
+  --cl-hf-bg: #E7F2FF;
+  --cl-hf-fg: #155293;
+  --cl-hf-bd: #B8D7FB;
+  --cl-gk-bg: #EFE9FF;
+  --cl-gk-fg: #52309B;
+  --cl-gk-bd: #D2C2FB;
+  --cl-et-bg: #F3F0EA;
+  --cl-et-fg: #5E503F;
+  --cl-et-bd: #DCD3C5;
+  --cl-cp-bg: var(--warn-soft, #FEF3C7);
+  --cl-cp-fg: var(--warn, #D97706);
+  --cl-cp-bd: #FDE68A;
+  --cl-ab-bg: var(--bad-soft, #FEE2E2);
+  --cl-ab-fg: var(--bad, #DC2626);
+  --cl-ab-bd: #FECACA;
+}
+
+:root[data-theme="dark"] .cl-card {
+  --cl-bg: #111827;
+  --cl-th: #1E293B;
+  --cl-th2: #172033;
+  --cl-grp: #1B2538;
+  --cl-rem: #152238;
+  --cl-now: #14223B;
+  --cl-now-th: #1E3254;
+  --cl-hov: #1D283A;
+  --cl-hov-rem: #1D304D;
+  --cl-hov-now: #1C2F52;
+  --cl-sep: #334155;
+  --cl-line: #1E293B;
+  --cl-lv-bg: rgba(96, 165, 250, .18);
+  --cl-lv-fg: #93C5FD;
+  --cl-lv-bd: rgba(96, 165, 250, .42);
+  --cl-hf-bg: rgba(56, 189, 248, .18);
+  --cl-hf-fg: #7DD3FC;
+  --cl-hf-bd: rgba(56, 189, 248, .42);
+  --cl-gk-bg: rgba(167, 139, 250, .20);
+  --cl-gk-fg: #C4B5FD;
+  --cl-gk-bd: rgba(167, 139, 250, .42);
+  --cl-et-bg: rgba(214, 200, 180, .16);
+  --cl-et-fg: #DDD2C3;
+  --cl-et-bd: rgba(214, 200, 180, .38);
+  --cl-cp-bg: rgba(251, 191, 36, .16);
+  --cl-cp-fg: #FCD34D;
+  --cl-cp-bd: rgba(251, 191, 36, .42);
+  --cl-ab-bg: rgba(248, 113, 113, .18);
+  --cl-ab-fg: #FCA5A5;
+  --cl-ab-bd: rgba(248, 113, 113, .44);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cl-card {
+    --cl-bg: #111827;
+    --cl-th: #1E293B;
+    --cl-th2: #172033;
+    --cl-grp: #1B2538;
+    --cl-rem: #152238;
+    --cl-now: #14223B;
+    --cl-now-th: #1E3254;
+    --cl-hov: #1D283A;
+    --cl-hov-rem: #1D304D;
+    --cl-hov-now: #1C2F52;
+    --cl-sep: #334155;
+    --cl-line: #1E293B;
+    --cl-lv-bg: rgba(96, 165, 250, .18);
+    --cl-lv-fg: #93C5FD;
+    --cl-lv-bd: rgba(96, 165, 250, .42);
+    --cl-hf-bg: rgba(56, 189, 248, .18);
+    --cl-hf-fg: #7DD3FC;
+    --cl-hf-bd: rgba(56, 189, 248, .42);
+    --cl-gk-bg: rgba(167, 139, 250, .20);
+    --cl-gk-fg: #C4B5FD;
+    --cl-gk-bd: rgba(167, 139, 250, .42);
+    --cl-et-bg: rgba(214, 200, 180, .16);
+    --cl-et-fg: #DDD2C3;
+    --cl-et-bd: rgba(214, 200, 180, .38);
+    --cl-cp-bg: rgba(251, 191, 36, .16);
+    --cl-cp-fg: #FCD34D;
+    --cl-cp-bd: rgba(251, 191, 36, .42);
+    --cl-ab-bg: rgba(248, 113, 113, .18);
+    --cl-ab-fg: #FCA5A5;
+    --cl-ab-bd: rgba(248, 113, 113, .44);
+  }
+}
+
+.cl-card *,
+.cl-card *::before,
+.cl-card *::after {
+  box-sizing: border-box;
+}
+
+/* 윗줄: 해 고르기 / 엑셀 */
+.cl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.cl-yr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cl-y {
+  min-width: 66px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-bar .btn {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.cl-bar .btn:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.cl-bar button[data-cy="0"][aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cl-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cl-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cl-chk input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* 둘째 줄: 이름 찾기 + 색 설명 */
+.cl-bar2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+}
+
+.cl-bar2 #clq {
+  width: 220px;
+  max-width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+  background: var(--cl-bg);
+  color: var(--ink);
+  border-color: var(--cl-line);
+}
+
+.cl-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.cl-ki {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.cl-old {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--cl-cp-bd);
+  border-radius: 10px;
+  background: var(--cl-cp-bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.cl-old > span {
+  flex: 1 1 320px;
+}
+
+.cl-old .btn {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.cl-load {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 표 바깥 영역 및 스크롤 */
+.cl-wrap {
+  overflow: auto;
+  max-height: calc(100vh - 120px);
+  border: 1px solid var(--cl-line);
+  border-radius: 12px;
+  background: var(--cl-bg);
+  -webkit-overflow-scrolling: touch;
+}
+
+.cl-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@container (min-width: 1122px) {
+  .cl-wrap {
+    overflow: visible;
+    max-height: none;
+  }
+}
+
+/* 표 구조 */
+.cl-t {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 100%;
+  min-width: 1120px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.cl-c-n { width: 82px; }
+.cl-c-lv { width: 40px; }
+.cl-c-etc { width: 38px; }
+.cl-c-at { width: 34px; }
+.cl-c-ot { width: 44px; }
+
+.cl-t th,
+.cl-t td {
+  padding: 4px 3px;
+  border-right: 1px solid var(--cl-line);
+  border-bottom: 1px solid var(--cl-line);
+  vertical-align: middle;
+}
+
+.cl-t tr > :last-child {
+  border-right: 0;
+}
+
+.cl-t tbody tr:last-child > th,
+.cl-t tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.cl-t thead tr.cl-h1 th:first-child {
+  border-top-left-radius: 11px;
+}
+
+.cl-t thead tr.cl-h1 th:last-child {
+  border-top-right-radius: 11px;
+}
+
+.cl-t tbody tr:last-child > :first-child {
+  border-bottom-left-radius: 11px;
+}
+
+.cl-t tbody tr:last-child > :last-child {
+  border-bottom-right-radius: 11px;
+}
+
+/* 묶음 사이 세로 구분선 */
+.cl-t .cl-n,
+.cl-t .cl-gs {
+  border-right: 2px solid var(--cl-sep);
+}
+
+/* 머리글 두 줄 고정 */
+.cl-t thead th {
+  position: sticky;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dim);
+  background: var(--cl-th);
+  z-index: 3;
+}
+
+.cl-t thead tr.cl-h1 th {
+  top: 0;
+  height: var(--cl-h1);
+  padding: 0 3px;
+  white-space: nowrap;
+  background: var(--cl-th);
+}
+
+.cl-t thead tr.cl-h1 th.cl-n {
+  left: 0;
+  z-index: 5;
+  height: auto;
+  border-bottom: 1px solid var(--cl-sep);
+}
+
+.cl-t thead tr.cl-h2 th {
+  top: var(--cl-h1);
+  height: 36px;
+  padding: 2px 2px;
+  line-height: 1.15;
+  white-space: normal;
+  background: var(--cl-th2);
+  border-bottom: 1px solid var(--cl-sep);
+}
+
+.cl-t thead th.cl-rem {
+  background: var(--cl-rem);
+  color: var(--ink);
+}
+
+.cl-t thead th.cl-now {
+  background: var(--cl-now-th);
+  color: var(--accent);
+}
+
+/* 팀 묶음 줄 */
+.cl-t tr.cl-g th {
+  background: var(--cl-grp);
+  color: var(--ink);
+  text-align: left;
+  padding: 6px 10px;
+  border-right: 0;
+  border-bottom: 1px solid var(--cl-sep);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cl-t tr.cl-g th > span {
+  position: sticky;
+  left: 10px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.cl-t tr.cl-g em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+/* 사람 줄 및 이름 칸 고정 */
+.cl-t tbody tr.cl-r td {
+  background: var(--cl-bg);
+}
+
+.cl-t tbody th.cl-n {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--cl-bg);
+  text-align: left;
+  padding: 3px 4px;
+}
+
+.cl-nm {
+  display: block;
+  width: 100%;
+  padding: 3px 4px;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-nm:hover,
+.cl-nm:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+  outline: none;
+}
+
+/* 숫자·강조 칸 */
+.cl-t td.cl-num {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cl-t td.cl-rem {
+  background: var(--cl-rem);
+}
+
+.cl-t td.cl-rem b {
+  font-weight: 700;
+}
+
+.cl-t td.cl-neg,
+.cl-t td.cl-neg b {
+  color: var(--bad);
+}
+
+.cl-t td.cl-adj {
+  text-decoration: underline dotted var(--dim);
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.cl-t td.cl-dots {
+  color: var(--dim);
+}
+
+.cl-t td.cl-m {
+  padding: 4px 2px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.cl-t td.cl-now {
+  background: var(--cl-now);
+}
+
+/* 줄 마우스 올림 */
+.cl-t tbody tr.cl-r:hover td,
+.cl-t tbody tr.cl-r:hover th.cl-n {
+  background: var(--cl-hov);
+}
+
+.cl-t tbody tr.cl-r:hover td.cl-rem {
+  background: var(--cl-hov-rem);
+}
+
+.cl-t tbody tr.cl-r:hover td.cl-now {
+  background: var(--cl-hov-now);
+}
+
+/* 쓴 날짜 칩 */
+.cl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: flex-start;
+}
+
+.cl-d {
+  display: inline-block;
+  padding: 1px 3px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.cl-lv {
+  background: var(--cl-lv-bg);
+  color: var(--cl-lv-fg);
+  border-color: var(--cl-lv-bd);
+}
+
+.cl-hf {
+  background: var(--cl-hf-bg);
+  color: var(--cl-hf-fg);
+  border-color: var(--cl-hf-bd);
+}
+
+.cl-gk {
+  background: var(--cl-gk-bg);
+  color: var(--cl-gk-fg);
+  border-color: var(--cl-gk-bd);
+}
+
+.cl-et {
+  background: var(--cl-et-bg);
+  color: var(--cl-et-fg);
+  border-color: var(--cl-et-bd);
+}
+
+.cl-cp {
+  background: var(--cl-cp-bg);
+  color: var(--cl-cp-fg);
+  border-color: var(--cl-cp-bd);
+}
+
+.cl-ab {
+  background: var(--cl-ab-bg);
+  color: var(--cl-ab-fg);
+  border-color: var(--cl-ab-bd);
+}
+
+.cl-wt {
+  border-style: dashed;
+  border-color: currentColor;
+}
+
+.cl-none {
+  margin: 12px 0 0;
+  padding: 14px 8px;
+  text-align: center;
+}
+
+.cl-foot {
+  margin: 10px 0 0;
+  line-height: 1.55;
+}
+
+.cl-r[hidden],
+.cl-g[hidden],
+.cl-none[hidden],
+.cl-load[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 520px) {
+  .cl-bar {
+    gap: 8px;
+  }
+  .cl-yr {
+    width: 100%;
+  }
+  .cl-bar .btn {
+    min-width: 40px;
+    justify-content: center;
+  }
+  .cl-act {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cl-bar2 #clq {
+    width: 100%;
+  }
+  .cl-nm {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
 }
 </style>
 <script>
@@ -2620,7 +3223,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v94';
+const APP_VER='v95';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -6848,6 +7451,9 @@ function careApply(S, me, P, q, o) {
   if (isFull && hasSub) {
     return {err: '하루를 모두 쉬는 날에는 지각·조퇴·외출·초과근무를 함께 넣을 수 없습니다'};
   }
+  if ((main === '오전반차' || main === '오후반차') && hasOt) {
+    return {err: '반차인 날에는 초과근무를 넣을 수 없습니다'};
+  }
 
   const stdA = q.std && isTime(q.std.a) ? q.std.a : '09:00';
   const stdB = q.std && isTime(q.std.b) ? q.std.b : '18:00';
@@ -7061,13 +7667,14 @@ function careApply(S, me, P, q, o) {
           cur.ot.at = o.now;
           cur.ot.by = me.n;
           cur.ot.cid = nr.id;
+          cur.ot.auto = 1;
         } else {
           S.ote.push({
             id: 'o' + String(o.id()).slice(0, 7),
             n: P.n, team: otTeam, d,
             t1: wantOt.t1, t2: wantOt.t2, cls: wantOt.cls, work: wantOt.w,
             due: '', c1: '', c2: '', src: 'care|' + P.id + '|' + d,
-            auto: 4, at: o.now, by: me.n, cid: nr.id
+            auto: 1, at: o.now, by: me.n, cid: nr.id
           });
         }
         ch.ote = true;
@@ -7090,7 +7697,7 @@ function careApply(S, me, P, q, o) {
 }
 /* ===== v94 장애직원 근태관리: 자료 (서버 office-care) =====
    결근·지각·조퇴·외출과 사유는 관리하는 사람과 본인에게만 서버가 내려 줍니다. 이 기기에 저장하지 않고 화면을 여는 동안만 가지고 있습니다. */
-const CARE={tab:'att',d:TODAY_S,team:'',q:'',f:'',rows:[],got:{},wait:{},sav:false,err:'',back:''};
+const CARE={tab:'att',d:TODAY_S,team:'',q:'',f:'',y:+TODAY_S.slice(0,4),lq:'',lw:false,ls:null,have:{},sy:0,ret:false,rows:[],got:{},wait:{},sav:false,err:'',back:''};
 const careState=()=>({leave,uses,ote:OTE,otm:OTM,rows:CARE.rows});
 const careMine=()=>careScope(ME,STAFF,sinfoOf,hrIds());
 const careCan=id=>careMine().ids.includes(id);
@@ -7115,9 +7722,10 @@ async function carePull(key,from,to,one){
   const uid=ME.id,j=await careCall({action:'pull',from,to,...(one?{a:one}:{})});
   if(!ME||ME.id!==uid)return;
   const was=careIds();CARE.got[key]=Date.now();
-  if(j&&j.ok){CARE.err='';CARE.rows=CARE.rows.filter(r=>r.d<from||r.d>to||(one&&r.a!==one)).concat(j.rows)}
+  if(j&&j.ok){CARE.err='';CARE.have[key]=1;CARE.rows=CARE.rows.filter(r=>r.d<from||r.d>to||(one&&r.a!==one)).concat(j.rows)}
   else CARE.err=(j&&j.error)||'근태 기록을 불러오지 못했습니다';
-  if(careIds()!==was)careRedraw();
+  const ch=careIds()!==was;if(ch)careRedraw();
+  return ch;
 }
 /* 2분 안에 불러온 것은 그대로 쓰고, 불러오는 중이면 같은 요청을 함께 기다림 */
 function careOnce(key,force,fn){
@@ -7132,13 +7740,21 @@ function careLoad(d,force){
   const f=d.slice(0,7)+'-01';
   return careOnce(d.slice(0,7),force,()=>carePull(d.slice(0,7),addD(f,-7),addD(f,38)));
 }
+/* 맡은 사람 모두의 한 해 기록 (휴가대장). 처음 받았을 때는 기록이 하나도 없어도 '불러오는 중' 글자를 지우려고 다시 그림 */
+function careLoadYear(Y,force){
+  if(!careOn())return Promise.resolve();
+  const k='Y'+Y,first=!CARE.have[k];
+  return careOnce(k,force,()=>carePull(k,Y+'-01-01',Y+'-12-31').then(ch=>{if(first&&!ch)careRedraw()}));
+}
+/* 90초마다 새 기록이 있는지 확인 (보고 있는 탭에 맞춰) */
+const careTick=()=>CARE.tab==='led'?careLoadYear(CARE.y):careLoad(CARE.d,true);
 /* 한 사람의 한 해 기록 (개인 현황·휴가 관리대장의 사유) */
 function careLoadOne(P,Y){
   if(!P||!ME||(P.id!==ME.id&&!careCan(P.id)))return Promise.resolve();
   return careOnce(P.id+'|'+Y,false,()=>carePull(P.id+'|'+Y,Y+'-01-01',Y+'-12-31',P.id));
 }
 /* 로그인한 사람이 바뀌면 앞사람이 받아 둔 기록을 지움 */
-function careReset(){CARE.rows=[];CARE.got={};CARE.wait={};CARE.err='';CARE.sav=false;CARE.back='';CARE.d=TODAY_S;CARE.team=CARE.q=CARE.f='';CARE.tab='att'}
+function careReset(){CARE.rows=[];CARE.got={};CARE.wait={};CARE.err='';CARE.sav=false;CARE.back='';CARE.d=TODAY_S;CARE.team=CARE.q=CARE.f=CARE.lq='';CARE.tab='att';CARE.y=+TODAY_S.slice(0,4);CARE.lw=false;CARE.ls=null;CARE.have={};CARE.sy=0;CARE.ret=false}
 /* 서버가 돌려준 최신 내용으로 이 기기를 맞춤 (아직 올리지 못한 내 변경은 kvApply 가 합쳐서 남김) */
 function careTake(P,j){
   if(Array.isArray(j.rows)&&Array.isArray(j.days))CARE.rows=CARE.rows.filter(r=>!(r.a===P.id&&j.days.includes(r.d))).concat(j.rows);
@@ -7229,16 +7845,19 @@ function careMarks(D){
 function careView(){
   CARE.back='';
   if(!CARE.d)CARE.d=TODAY_S;
-  const tab=CARE.tab==='voc'?'voc':'att';
-  const head=`<div class="page-h"><div><h1>장애직원 근태관리</h1><p>이름을 누르고 휴가·결근·지각·조퇴·초과근무를 체크합니다. 체크하지 않으면 정상 출근입니다.</p></div></div>`
+  const tab=CARE.tab==='voc'||CARE.tab==='led'?CARE.tab:'att';
+  const head=`<div class="page-h"><div><h1>장애직원 근태관리</h1><p>${tab==='led'?'한 해 동안 쓴 휴가와 남은 일수를 한 표로 봅니다. 엑셀로 받을 수도 있습니다.':'이름을 누르고 휴가·결근·지각·조퇴·초과근무를 체크합니다. 체크하지 않으면 정상 출근입니다.'}</p></div></div>`
     +`<div class="tabs" id="ctb" role="tablist">`
     +`<button type="button" class="tab" role="tab" data-t="att" aria-selected="${tab==='att'}">근태관리</button>`
+    +`<button type="button" class="tab" role="tab" data-t="led" aria-selected="${tab==='led'}">휴가대장</button>`
     +`<button type="button" class="tab" role="tab" data-t="voc" aria-selected="${tab==='voc'}">직업재활</button>`
     +`</div>`;
 
   if(tab==='voc'){
     return head+`<section class="card care-empty"><p>직업재활 기능은 준비 중입니다. 어떤 내용을 담을지 정해지면 여기에 만듭니다.</p></section>`;
   }
+
+  if(tab==='led')return head+careLedView();
 
   setTimeout(()=>careLoad(CARE.d),0);
 
@@ -7409,6 +8028,9 @@ function careBind(){
     };
   }
 
+  if(CARE.ret){CARE.ret=false;scrollTo(0,CARE.sy)} /* 개인 현황에서 돌아왔으면 보던 자리로 */
+  if(CARE.tab==='led'){careLedBind();return}
+
   const cre=$('#cre');
   if(cre){
     cre.onclick=()=>{
@@ -7559,7 +8181,7 @@ function careOpen(id,msg){
     body=`<div class="care-lock">결재로 승인된 휴가입니다. 바꾸려면 관리자나 인사 담당에게 말씀해 주세요.</div>`;
   }else{
     body=
-      (D.own?`<p class="care-ownnote">결재로 승인된 휴가입니다. ${lockKind?'휴가는 바꿀 수 없고 지각·조퇴·초과근무만 적을 수 있습니다.':'관리자·인사 담당 권한으로 고칠 수 있습니다.'}</p>`:'')
+      (D.own?`<p class="care-ownnote">결재로 승인된 휴가입니다. ${lockKind?'휴가는 바꿀 수 없고 지각·조퇴·외출만 적을 수 있습니다.':'관리자·인사 담당 권한으로 고칠 수 있습니다.'}</p>`:'')
       +`<div class="care-seg" role="radiogroup" aria-label="휴가와 결근">`
       +opts.map(o=>`<button type="button" class="care-opt" role="radio" data-v="${o.v}" aria-checked="${curMain===o.v}"${(!B.on&&o.v!=='정상')||(lockKind&&o.v!==curMain)?' disabled':''}>${o.l}</button>`).join('')
       +`</div>`
@@ -7599,8 +8221,9 @@ function careOpen(id,msg){
           +`<div class="care-ti" id="c_ot_i"${otOn?'':' hidden'}>`
             +`<div class="care-pair"><input type="time" class="in" id="c_t1" value="${esc((D.ot&&D.ot.t1)||'')}" aria-label="초과근무 시작 시각"><span>~</span><input type="time" class="in" id="c_t2" value="${esc((D.ot&&D.ot.t2)||'')}" aria-label="초과근무 끝 시각"></div>`
             +`<input type="text" class="in care-otw" id="c_w" maxlength="60" value="${esc((D.ot&&(D.ot.work||D.ot.w))||'')}" placeholder="한 일을 적어 주세요 (2자 이상)" aria-label="한 일">`
-            +`<span class="small">근무 기록용입니다. 결재받는 초과근무 명령서는 근무상황의 초과근무 명령서에서 따로 적습니다.</span>`
+            +`<span class="small">근무 기록으로만 남습니다. 초과근무 명령서는 쓰지 않아도 됩니다.</span>`
           +`</div>`
+          +`<span class="care-no" id="c_ot_no" hidden></span>`
         +`</div>`
       +`</div>`
       +(ot2Txt?`<p class="care-ot2">다른 곳에서 적은 초과근무: ${esc(ot2Txt)}</p>`:'')
@@ -7630,7 +8253,7 @@ function careOpen(id,msg){
   m.querySelector('#c_cls').onclick=()=>{if(!CARE.sav)m.close()};
   m.querySelector('#c_mon').onclick=()=>{
     if(CARE.sav)return;
-    lPerson=P.n;CARE.back=P.n; /* 돌아가기를 누르면 근태관리로 */
+    lPerson=P.n;CARE.back=P.n;CARE.sy=scrollY; /* 돌아가기를 누르면 근태관리의 보던 자리로 */
     pYM=d.slice(0,7);
     m.close();
     if(location.hash==='#leave')route();
@@ -7699,8 +8322,21 @@ function careOpen(id,msg){
     }
   };
 
+  /* 반차인 날에는 초과근무를 넣을 수 없음: 체크를 풀고 잠그되, 다른 구분으로 바꾸면 하던 것을 되돌려 줌 */
+  const otWas=otOn?D.ot.t1+'~'+D.ot.t2:'';
+  let otKeep=false;
+  const syncOt=()=>{
+    const half=main==='오전반차'||main==='오후반차',no=m.querySelector('#c_ot_no');
+    if(half&&!otOnEl.disabled){otKeep=otOnEl.checked;otOnEl.checked=false;otOnEl.disabled=true}
+    else if(!half&&otOnEl.disabled){otOnEl.disabled=false;otOnEl.checked=otKeep}
+    m.querySelector('#c_ot_i').hidden=!otOnEl.checked;
+    no.hidden=!half;
+    no.textContent=half?'반차인 날에는 넣을 수 없습니다.'+(otWas?' 저장하면 적혀 있던 초과근무('+otWas+')는 지워집니다.':''):'';
+  };
+
   const syncForm=()=>{
     const isMulti=multiTypes.includes(main);
+    syncOt();
     m.querySelectorAll('.care-opt').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.v===main)));
     d2Wrap.hidden=!isMulti;
     noteWrap.hidden=main==='정상'||(D.own&&main===curMain);
@@ -7758,7 +8394,7 @@ function careOpen(id,msg){
 
     let late='',early='',out=null,ot=null;
     const allowDayTime=!isFullOff&&B.on;
-    const allowOt=!isFullOff;
+    const allowOt=!isFullOff&&main!=='오전반차'&&main!=='오후반차';
 
     if(allowDayTime&&lateOnEl.checked){
       late=lateEl.value||'';
@@ -7870,6 +8506,1241 @@ function careOpen(id,msg){
       }
     }
   };
+}
+
+/* ===== v95 장애직원 휴가대장: 한 해 모으기 (화면과 엑셀이 같은 숫자를 씀) ===== */
+const CL_SFX={연차:'',오전반차:' 오전',오후반차:' 오후',반차:' 반차',공가:' 공가',기타:' 기타',대휴:' 대휴',결근:' 결근'};
+/* 아미고에 휴가를 적기 시작한 해(첫 기록 2026-12-18). 그 전에 쓴 휴가는 기록이 없으므로 그해 남은 연차를 그대로 믿지 않도록 화면과 엑셀에 알림 */
+const CL_Y0=2026;
+const clOldTx=Y=>+Y===CL_Y0?'2026년은 12월 중순부터 아미고에 적은 휴가만 들어 있습니다. 그 전에 쓴 휴가는 빠져 있어 남은 연차가 실제보다 많게 보일 수 있습니다.':'';
+/* 한 사람의 한 해. LG=ledger(), CM=sumComp(LG) 는 한 번만 계산해 여러 사람에게 같이 씀.
+   연차·공가·기타휴가 일수는 전체 현황과 같은 함수로 셈 (승인된 것만, 앞으로 쓰기로 한 날 포함) */
+function careYear(P,Y,LG,CM){
+  const y=String(Y),inY=d=>String(d||'').slice(0,4)===y,days=[],times=[],busy=new Set(),last=a=>Array.isArray(a)&&a.length?a[a.length-1]:null;
+  leave.forEach(r=>{
+    if(!r||r.n!==P.n||r.x||!inY(r.d))return;
+    const h=r.g&&!r.lead&&leave.find(x=>x&&x.n===r.n&&x.g===r.g&&x.lead&&!x.x)||r,st=h.st||'승인';
+    if(st!=='승인'&&st!=='대기')return;
+    const kd=r.kind||'연차',p=last(h.aps);
+    busy.add(r.d);
+    days.push({d:r.d,k:kd==='연차'?(r.half?r.half+'반차':r.days<1?'반차':'연차'):kd,days:r.days==null?1:r.days,wait:st==='대기',care:r.src==='care',by:p?p.n:'',at:(p&&p.at)||h.at||'',w:careNote(r)||careNote(h)});
+  });
+  LG.forEach(r=>{
+    if(r.n!==P.n||r.type!=='사용'||r.cancel||!inY(r.date))return;
+    const u=r.ui!=null?uses[r.ui]:null,p=u?last(u.aps):null;
+    busy.add(r.date);
+    days.push({d:r.date,k:'대휴',days:1,wait:!!r.pend,care:!!u&&u.src==='care',by:p?p.n:'',at:(p&&p.at)||(u&&u.at)||'',w:u?careNote(u)||(u.src==='care'?'':u.note||''):r.src||''});
+  });
+  CARE.rows.forEach(r=>{
+    if(r.a!==P.id||!inY(r.d))return;
+    if(r.k==='결근'){if(!busy.has(r.d))days.push({d:r.d,k:'결근',days:1,wait:false,care:true,by:r.by||'',at:r.at||'',w:r.w||''})}
+    else if(r.k==='지각'||r.k==='조퇴'||r.k==='외출')times.push({d:r.d,k:r.k,t1:r.t1,t2:r.t2,min:Math.max(0,tmin(r.t2)-tmin(r.t1)),by:r.by||'',at:r.at||'',w:''});
+  });
+  OTE.forEach(e=>{if(e&&e.n===P.n&&inY(e.d))times.push({d:e.d,k:'초과근무',t1:e.t1,t2:e.t2,min:otRecMins(e),by:e.by||'',at:e.at||'',w:e.work||'',from:String(e.src||'').startsWith('care|')?'':({1:'운행일지',2:'토요당직',3:'보안당직'})[e.auto]||'본인 입력'})});
+  const up=(a,b)=>a.d<b.d?-1:a.d>b.d?1:0,cnt=k=>times.filter(x=>x.k===k).length;
+  days.sort(up);times.sort(up);
+  const lc=lvCalc(P,+Y),used=lvFix(lvUsedY(P.n,y,'연차')),c=CM[P.n]||{e:0,u:0,pu:0};
+  return {P,tm:normTeam(P.t)||'미지정',tot:lc.total,used,rem:lvFix(lc.total-used),adj:lc.hasAdj?lc.summary:'',comp:c.e-c.u-c.pu,
+    gk:lvFix(lvUsedY(P.n,y,'공가')),et:lvFix(lvUsedY(P.n,y,'기타')),ab:days.filter(x=>x.k==='결근').length,
+    late:cnt('지각'),early:cnt('조퇴'),out:cnt('외출'),ot:times.reduce((s,x)=>s+(x.k==='초과근무'?x.min:0),0),days,times};
+}
+/* 내가 맡은 장애직원 모두를 팀별로: [{t:'물류팀',list:[careYear 결과…]}…] */
+function careYearAll(Y){
+  const ids=new Set(careMine().ids),LG=ledger(),CM=sumComp(LG),by={};
+  STAFF.forEach(P=>{if(ids.has(P.id)){const r=careYear(P,Y,LG,CM);(by[r.tm]=by[r.tm]||[]).push(r)}});
+  return [...TEAMS.filter(t=>by[t]),...Object.keys(by).filter(t=>!TEAMS.includes(t)).sort((a,b)=>a.localeCompare(b,'ko'))]
+    .map(t=>({t,list:by[t].sort((a,b)=>a.P.n.localeCompare(b.P.n,'ko')||String(a.P.id).localeCompare(String(b.P.id)))}));
+}
+/* 그 달(1~12)에 쓴 날을 이어진 날끼리 묶음: 7·8·9일 연차 → {a:'…-07',b:'…-09',n:3} */
+function careRuns(days,m){
+  const mm='-'+String(m).padStart(2,'0')+'-',out=[];
+  days.forEach(x=>{
+    if(x.d.slice(4,8)!==mm)return;
+    const p=out[out.length-1];
+    if(p&&p.k===x.k&&p.wait===x.wait&&x.days===1&&p.L[0].days===1&&diffD(x.d,p.b)===1){p.b=x.d;p.n++;p.L.push(x)}
+    else out.push({k:x.k,wait:x.wait,a:x.d,b:x.d,n:1,L:[x]});
+  });
+  return out;
+}
+/* '5' · '7~9' · '12 오전' · '20 공가' · '28 결근' */
+const careRunTx=r=>+r.a.slice(8)+(r.b!==r.a?'~'+(+r.b.slice(8)):'')+(CL_SFX[r.k]===undefined?' '+r.k:CL_SFX[r.k]);
+
+/* ===== v95 장애직원 휴가대장 화면 ===== */
+let clBusy = false;
+
+function clAttr(s) {
+  return esc(s == null ? '' : String(s)).replace(/\r?\n/g, '&#10;');
+}
+
+function clChipCls(k) {
+  if (k === '연차') return 'cl-lv';
+  if (k === '오전반차' || k === '오후반차' || k === '반차') return 'cl-hf';
+  if (k === '공가') return 'cl-gk';
+  if (k === '기타') return 'cl-et';
+  if (k === '대휴') return 'cl-cp';
+  if (k === '결근') return 'cl-ab';
+  return 'cl-et';
+}
+
+function clRunTip(run) {
+  const dt = run.a === run.b ? dl(run.a) : dl(run.a) + '~' + dl(run.b);
+  const days = lvFix(run.L.reduce((s, x) => s + (x.days == null ? 1 : x.days), 0));
+  const head = dt + ' ' + careLabel(run.k) + ' ' + days + '일';
+
+  const bys = [];
+  const ws = [];
+  run.L.forEach(x => {
+    if (x.by && !bys.includes(x.by)) bys.push(x.by);
+    const w = String(x.w || '').trim();
+    if (w && !ws.includes(w)) ws.push(w);
+  });
+  const byTxt = bys.join(', ');
+  const isCare = run.L.length > 0 && run.L.every(x => x.care);
+
+  let st = '';
+  if (run.wait) st = '결재 중';
+  else if (isCare) st = byTxt ? '근태 담당 입력(' + byTxt + ')' : '근태 담당 입력';
+  else st = byTxt ? '결재 승인(' + byTxt + ')' : '결재 승인';
+
+  const parts = [head, st];
+  if (ws.length) parts.push('사유: ' + ws.join(', '));
+  return parts.join(' · ');
+}
+
+function clAbTip(days) {
+  return (days || [])
+    .filter(x => x.k === '결근')
+    .map(x => {
+      const w = String(x.w || '').trim();
+      return dl(x.d) + (w ? ' ' + w : '');
+    })
+    .join('\n');
+}
+
+function clTimesTip(times, k) {
+  return (times || [])
+    .filter(x => x.k === k)
+    .map(x => {
+      const d = dl(x.d);
+      if (k === '지각') return x.t2 ? d + ' ' + x.t2 + ' 출근' : d;
+      if (k === '조퇴') return x.t1 ? d + ' ' + x.t1 + ' 퇴근' : d;
+      if (k === '외출') return (x.t1 || x.t2) ? d + ' ' + (x.t1 || '') + '~' + (x.t2 || '') : d;
+      if (k === '초과근무') {
+        const tm = (x.t1 || x.t2) ? ' ' + (x.t1 || '') + '~' + (x.t2 || '') : '';
+        const w = String(x.w || '').trim();
+        return d + tm + (w ? ' ' + w : '');
+      }
+      return d;
+    })
+    .join('\n');
+}
+
+function clScope(G) {
+  const teams = (G || []).filter(g => g.list && g.list.length > 0);
+  const tm = teams.length >= 2 && CARE.team && teams.some(g => g.t === CARE.team) ? CARE.team : '';
+  const scoped = tm ? teams.filter(g => g.t === tm) : teams;
+  const scopedCnt = scoped.reduce((s, g) => s + g.list.length, 0);
+  const qNorm = scopedCnt > 12 ? tblNorm(CARE.lq || '') : '';
+  const groups = qNorm
+    ? scoped
+        .map(g => ({ t: g.t, list: g.list.filter(r => tblNorm(r.P.n).includes(qNorm)) }))
+        .filter(g => g.list.length > 0)
+    : scoped;
+  return { teams, tm, scoped, scopedCnt, qNorm, groups };
+}
+
+function careLedView() {
+  const curY = +TODAY_S.slice(0, 4);
+  CARE.y = +CARE.y || curY;
+  const Y = CARE.y;
+  setTimeout(() => careLoadYear(CARE.y), 0);
+
+  const errBar = CARE.err
+    ? `<div class="care-errbar" role="alert"><span>${esc(CARE.err)}</span><button type="button" class="btn sm" id="cre">다시 불러오기</button></div>`
+    : '';
+
+  const G = careYearAll(Y);
+  const totalAll = G.reduce((s, g) => s + g.list.length, 0);
+  if (!totalAll) {
+    return errBar + `<section class="card care-empty"><p>관리할 장애직원이 없습니다. 직원관리의 직원 상세에서 근태 담당자를 확인해 주세요.</p></section>`;
+  }
+
+  const minY = Math.max(CL_Y0, curY - 3), maxY = curY + 1;
+  const topBar = `<div class="cl-bar">`
+    + `<div class="cl-yr">`
+    + `<button type="button" class="btn sm" data-cy="-1" aria-label="이전 해"${Y <= minY ? ' disabled' : ''}>◀</button>`
+    + `<b class="cl-y">${esc(Y + '년')}</b>`
+    + `<button type="button" class="btn sm" data-cy="1" aria-label="다음 해"${Y >= maxY ? ' disabled' : ''}>▶</button>`
+    + `<button type="button" class="btn sm" data-cy="0" aria-pressed="${Y === curY}">올해</button>`
+    + `</div>`
+    + `<div class="cl-act">`
+    + `<label class="cl-chk" title="엑셀의 '사용 내역' 시트에 휴가 사유와 초과근무에서 한 일을 함께 넣습니다"><input type="checkbox" id="cl_why"${CARE.lw ? ' checked' : ''}><span>사유도 넣기</span></label>`
+    + `<button type="button" class="btn pri" id="cl_xl"${clBusy ? ' disabled' : ''}>${clBusy ? '만드는 중…' : '엑셀 받기'}</button>`
+    + `</div>`
+    + `</div>`;
+
+  const teams = G.filter(g => g.list.length > 0);
+  if (teams.length < 2 || !teams.some(g => g.t === CARE.team)) CARE.team = '';
+
+  const teamTabs = teams.length >= 2
+    ? `<div class="tabs" id="ctm" role="tablist">`
+      + `<button type="button" class="tab" role="tab" data-tm="" aria-selected="${!CARE.team}">전체 <span class="care-cnt">${esc(totalAll)}</span></button>`
+      + teams.map(g => `<button type="button" class="tab" role="tab" data-tm="${esc(g.t)}" aria-selected="${CARE.team === g.t}">${esc(g.t)} <span class="care-cnt">${esc(g.list.length)}</span></button>`).join('')
+      + `</div>`
+    : '';
+
+  const scopedG = CARE.team ? teams.filter(g => g.t === CARE.team) : teams;
+  const scopedCnt = scopedG.reduce((s, g) => s + g.list.length, 0);
+  const showSearch = scopedCnt > 12;
+  if (!showSearch) CARE.lq = '';
+  const qNorm = showSearch ? tblNorm(CARE.lq || '') : '';
+
+  const bar2 = `<div class="cl-bar2">`
+    + (showSearch ? `<input type="search" id="clq" class="in" value="${esc(CARE.lq || '')}" placeholder="이름 찾기" aria-label="이름 찾기">` : '')
+    + `<div class="cl-key" aria-label="휴가 표시 안내">`
+    + `<span class="cl-ki"><span class="cl-d cl-lv">5</span> 연차</span>`
+    + `<span class="cl-ki"><span class="cl-d cl-hf">12 오전</span> 반차</span>`
+    + `<span class="cl-ki"><span class="cl-d cl-gk">20 공가</span></span>`
+    + `<span class="cl-ki"><span class="cl-d cl-et">6 기타</span></span>`
+    + `<span class="cl-ki"><span class="cl-d cl-cp">23 대휴</span></span>`
+    + `<span class="cl-ki"><span class="cl-d cl-ab">28 결근</span></span>`
+    + `<span class="cl-ki"><span class="cl-d cl-lv cl-wt">10</span> 결재 중(점선)</span>`
+    + `</div>`
+    + `</div>`;
+
+  /* 그 해 기록을 한 번도 제대로 못 받았으면 결근·지각 칸에 … 를 넣음 (빈칸은 '없음'으로 읽히므로) */
+  const loading = !!(SRV && !CARE.have['Y' + Y]);
+  const loadNote = loading && !CARE.err
+    ? `<p class="cl-load" role="status">결근·지각·조퇴·외출 기록을 불러오는 중입니다…</p>`
+    : '';
+
+  /* 고칠 수 있는 사람(관리자·인사 담당)에게는 맞추는 방법과 바로 가는 단추도 보임 */
+  const old = clOldTx(Y);
+  const canAdj = !!old && ltabs().some(t => t[0] === 'lvadj');
+  const oldNote = old
+    ? `<div class="cl-old" role="note"><span>${esc(old)}${canAdj ? ` 이미 쓴 일수를 ‘연차 산정·변수’의 <b>기타 조정</b>에 빼기로 넣으면 맞춰집니다(예: 5일 썼으면 -5).` : ''}</span>${canAdj ? `<button type="button" class="btn sm" id="cl_adj">연차 산정·변수 열기</button>` : ''}</div>`
+    : '';
+
+  const nowM = Y === curY ? +TODAY_S.slice(5, 7) : 0;
+
+  let mCols = '';
+  let mHeads = '';
+  for (let m = 1; m <= 12; m++) {
+    mCols += `<col class="cl-c-m">`;
+    mHeads += `<th scope="col"${m === nowM ? ' class="cl-now"' : ''}>${m}월</th>`;
+  }
+
+  const colgroup = `<colgroup>`
+    + `<col class="cl-c-n">`
+    + `<col class="cl-c-lv"><col class="cl-c-lv"><col class="cl-c-lv">`
+    + `<col class="cl-c-etc"><col class="cl-c-etc"><col class="cl-c-etc">`
+    + `<col class="cl-c-at"><col class="cl-c-at"><col class="cl-c-at"><col class="cl-c-at"><col class="cl-c-ot">`
+    + mCols
+    + `</colgroup>`;
+
+  const thead = `<thead>`
+    + `<tr class="cl-h1">`
+    + `<th rowspan="2" scope="col" class="cl-n">이름</th>`
+    + `<th colspan="3" scope="colgroup" class="cl-gs">연차</th>`
+    + `<th colspan="3" scope="colgroup" class="cl-gs">그 밖의 휴가</th>`
+    + `<th colspan="5" scope="colgroup" class="cl-gs">근태</th>`
+    + `<th colspan="12" scope="colgroup">쓴 날짜</th>`
+    + `</tr>`
+    + `<tr class="cl-h2">`
+    + `<th scope="col">발생</th>`
+    + `<th scope="col">사용</th>`
+    + `<th scope="col" class="cl-rem cl-gs">남음</th>`
+    + `<th scope="col">대휴<br>남음</th>`
+    + `<th scope="col">공가</th>`
+    + `<th scope="col" class="cl-gs">기타</th>`
+    + `<th scope="col">결근</th>`
+    + `<th scope="col">지각</th>`
+    + `<th scope="col">조퇴</th>`
+    + `<th scope="col">외출</th>`
+    + `<th scope="col" class="cl-gs">초과</th>`
+    + mHeads
+    + `</tr>`
+    + `</thead>`;
+
+  let anyVisible = false;
+  let bodyRows = '';
+
+  scopedG.forEach((g, gi) => {
+    const remSum = lvFix(g.list.reduce((s, r) => s + r.rem, 0));
+    let grpVis = 0;
+    let rowsHtml = '';
+
+    g.list.forEach(r => {
+      const match = !qNorm || tblNorm(r.P.n).includes(qNorm);
+      if (match) grpVis++;
+
+      const abTip = loading ? '' : clAbTip(r.days);
+      const lateTip = loading ? '' : clTimesTip(r.times, '지각');
+      const earlyTip = loading ? '' : clTimesTip(r.times, '조퇴');
+      const outTip = loading ? '' : clTimesTip(r.times, '외출');
+      const otTip = clTimesTip(r.times, '초과근무');
+
+      let mCells = '';
+      for (let m = 1; m <= 12; m++) {
+        const runs = careRuns(r.days || [], m);
+        const chips = runs.length
+          ? `<div class="cl-chips">` + runs.map(run => {
+              const cls = 'cl-d ' + clChipCls(run.k) + (run.wait ? ' cl-wt' : '');
+              return `<span class="${cls}" title="${clAttr(clRunTip(run))}">${esc(careRunTx(run))}</span>`;
+            }).join('') + `</div>`
+          : '';
+        mCells += `<td class="cl-m${m === nowM ? ' cl-now' : ''}">${chips}</td>`;
+      }
+
+      const dots = `<td class="cl-num cl-dots">…</td>`;
+      const attCells = loading
+        ? dots + dots + dots + dots
+        : `<td class="cl-num"${abTip ? ` title="${clAttr(abTip)}"` : ''}>${r.ab ? esc(r.ab) : ''}</td>`
+          + `<td class="cl-num"${lateTip ? ` title="${clAttr(lateTip)}"` : ''}>${r.late ? esc(r.late) : ''}</td>`
+          + `<td class="cl-num"${earlyTip ? ` title="${clAttr(earlyTip)}"` : ''}>${r.early ? esc(r.early) : ''}</td>`
+          + `<td class="cl-num"${outTip ? ` title="${clAttr(outTip)}"` : ''}>${r.out ? esc(r.out) : ''}</td>`;
+
+      rowsHtml += `<tr class="cl-r" data-nm="${esc(r.P.n)}" data-g="${gi}"${match ? '' : ' hidden'}>`
+        + `<th scope="row" class="cl-n"><button type="button" class="cl-nm" data-n="${esc(r.P.n)}" data-id="${esc(r.P.id)}">${esc(r.P.n)}</button></th>`
+        + `<td class="cl-num${r.adj ? ' cl-adj' : ''}"${r.adj ? ` title="${clAttr(r.adj)}"` : ''}>${esc(lvFix(r.tot))}</td>`
+        + `<td class="cl-num">${esc(lvFix(r.used))}</td>`
+        + `<td class="cl-num cl-rem cl-gs${r.rem < 0 ? ' cl-neg' : ''}"><b>${esc(lvFix(r.rem))}</b></td>`
+        + `<td class="cl-num${r.comp < 0 ? ' cl-neg' : ''}">${r.comp ? esc(lvFix(r.comp)) : ''}</td>`
+        + `<td class="cl-num">${r.gk ? esc(lvFix(r.gk)) : ''}</td>`
+        + `<td class="cl-num cl-gs">${r.et ? esc(lvFix(r.et)) : ''}</td>`
+        + attCells
+        + `<td class="cl-num cl-ot cl-gs"${otTip ? ` title="${clAttr(otTip)}"` : ''}>${r.ot ? esc(fmtHM(r.ot)) : ''}</td>`
+        + mCells
+        + `</tr>`;
+    });
+
+    if (grpVis > 0) anyVisible = true;
+    bodyRows += `<tr class="cl-g" data-g="${gi}"${grpVis ? '' : ' hidden'}>`
+      + `<th colspan="24" scope="colgroup"><span>${esc(g.t)} <em>${esc(g.list.length + '명 · 남은 연차 모두 ' + remSum + '일')}</em></span></th>`
+      + `</tr>`
+      + rowsHtml;
+  });
+
+  const tableHtml = `<div class="cl-wrap" tabindex="0" role="region" aria-label="${esc(Y + '년 장애직원 휴가대장')}">`
+    + `<table class="cl-t">${colgroup}${thead}<tbody>${bodyRows}</tbody></table>`
+    + `</div>`;
+
+  const noneNote = `<p class="small cl-none" id="cl_none"${anyVisible ? ' hidden' : ''}>찾는 직원이 없습니다.</p>`;
+  const footNote = `<p class="small cl-foot">남음은 발생에서 사용을 뺀 일수이고, 앞으로 쓰기로 승인된 날도 사용에 들어갑니다. 결재 중인 휴가는 아직 빼지 않았습니다. 대휴는 해와 관계없이 지금 남은 일수입니다. 이름을 누르면 그 직원의 한 해 기록을 볼 수 있습니다.</p>`;
+
+  return errBar + `<section class="card cl-card">${topBar}${teamTabs}${bar2}${oldNote}${loadNote}${tableHtml}${noneNote}${footNote}</section>`;
+}
+
+function careLedBind() {
+  const re = () => { const y = scrollY; route(); scrollTo(0, y); };
+  const curY = +TODAY_S.slice(0, 4), minY = Math.max(CL_Y0, curY - 3), maxY = curY + 1;
+
+  const cre = $('#cre');
+  if (cre) {
+    cre.onclick = () => {
+      CARE.err = '';
+      re();
+      careLoadYear(CARE.y, true);
+    };
+  }
+
+  document.querySelectorAll('.cl-bar button[data-cy]').forEach(b => {
+    b.onclick = () => {
+      const v = +b.dataset.cy;
+      const next = v === 0 ? curY : (+CARE.y || curY) + v;
+      if (next < minY || next > maxY || next === CARE.y) return;
+      CARE.y = next;
+      CARE.ls = null;
+      re();
+    };
+  });
+
+  const ctm = $('#ctm');
+  if (ctm) {
+    ctm.onclick = e => {
+      const b = e.target.closest('button[data-tm]');
+      if (!b) return;
+      const tm = b.dataset.tm || '';
+      if (CARE.team === tm) return;
+      CARE.team = tm;
+      CARE.lq = '';
+      CARE.ls = null;
+      re();
+    };
+  }
+
+  const adj = $('#cl_adj');
+  if (adj) {
+    adj.onclick = () => {
+      lvAdjY = CL_Y0;
+      lvAdjTeam = '';
+      lvAdjQ = '';
+      lvAdjOnly = false;
+      lPerson = '';
+      CARE.back = '';
+      lTab = 'lvadj';
+      location.hash = '#leave';
+    };
+  }
+
+  const why = $('#cl_why');
+  if (why) {
+    why.onchange = () => {
+      CARE.lw = !!why.checked;
+    };
+  }
+
+  const clq = $('#clq');
+  if (clq) {
+    clq.oninput = () => {
+      CARE.lq = clq.value;
+      const q = tblNorm(CARE.lq);
+      const gVis = {};
+      let totalVis = 0;
+      document.querySelectorAll('.cl-t .cl-r').forEach(tr => {
+        const ok = !q || tblNorm(tr.dataset.nm || '').includes(q);
+        tr.hidden = !ok;
+        if (ok) {
+          totalVis++;
+          gVis[tr.dataset.g] = true;
+        }
+      });
+      document.querySelectorAll('.cl-t .cl-g').forEach(tr => {
+        tr.hidden = !gVis[tr.dataset.g];
+      });
+      const none = $('#cl_none');
+      if (none) none.hidden = totalVis > 0;
+    };
+  }
+
+  const tbl = $('.cl-t');
+  if (tbl) {
+    tbl.onclick = e => {
+      const b = e.target.closest('button.cl-nm');
+      if (!b) return;
+      const nm = b.dataset.n || '';
+      if (!nm) return;
+      const Y = +CARE.y || curY;
+      lPerson = nm;
+      CARE.back = nm;
+      CARE.sy = scrollY;
+      pYM = Y === curY ? TODAY_S.slice(0, 7) : Y + '-01';
+      location.hash = '#leave';
+    };
+  }
+
+  const wrap = $('.cl-wrap');
+  if (wrap) {
+    if (Array.isArray(CARE.ls) && CARE.ls.length >= 2) {
+      wrap.scrollLeft = CARE.ls[0] || 0;
+      wrap.scrollTop = CARE.ls[1] || 0;
+    }
+    wrap.onscroll = () => {
+      CARE.ls = [wrap.scrollLeft, wrap.scrollTop];
+    };
+  }
+
+  const xl = $('#cl_xl');
+  if (xl) {
+    xl.onclick = async () => {
+      if (clBusy) return;
+      if (typeof XLSX === 'undefined' || !XLSX || !XLSX.CFB) {
+        toast('엑셀 도구를 불러오는 중입니다. 잠시 후 다시 눌러 주세요');
+        return;
+      }
+      const uid = ME.id;
+      const Y = +CARE.y || curY;
+      clBusy = true;
+      xl.disabled = true;
+      xl.textContent = '만드는 중…';
+      try {
+        await careLoadYear(Y, true);
+        if (!ME || ME.id !== uid) return;
+        if (SRV && CARE.err) {
+          toast('기록을 불러오지 못해 엑셀을 만들지 않았습니다. 다시 눌러 주세요');
+          return;
+        }
+        const sc = clScope(careYearAll(Y));
+        const cnt = sc.groups.reduce((s, g) => s + g.list.length, 0);
+        if (!cnt) {
+          toast('엑셀로 받을 직원이 없습니다');
+          return;
+        }
+        const teamName = sc.tm || '전체';
+        const bytes = careLedXls(sc.groups, {
+          Y,
+          team: teamName,
+          find: sc.qNorm ? String(CARE.lq).trim() : '',
+          why: !!CARE.lw,
+          now: NOW(),
+          by: ME.n
+        });
+        careLedSave(bytes, '장애직원_휴가대장_' + Y + '년_' + teamName + (sc.qNorm ? '_일부' : '') + '_' + TODAY_S + '.xlsx');
+        toast(cnt + '명의 휴가대장을 엑셀로 받았습니다');
+      } catch (e) {
+        toast('엑셀을 만들지 못했습니다');
+      } finally {
+        clBusy = false;
+        const b = $('#cl_xl');
+        if (b) {
+          b.disabled = false;
+          b.textContent = '엑셀 받기';
+        }
+      }
+    };
+  }
+}
+
+/* ===== v95 장애직원 휴가대장 엑셀: 무료판 SheetJS 는 색·테두리·틀 고정을 저장하지 못해 xlsx 안의 XML 을 직접 씀 ===== */
+
+function clxCol(n) {
+  var s = '';
+  while (n > 0) {
+    var m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function clxClean(s) {
+  if (s == null) return '';
+  return String(s)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '');
+}
+
+function clxEsc(s) {
+  return clxClean(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function clxT(s) {
+  var t = clxClean(s);
+  var sp = /^\s|\s$/.test(t) ? ' xml:space="preserve"' : '';
+  return '<t' + sp + '>' + clxEsc(t) + '</t>';
+}
+
+function clxFix(n) {
+  var v = Math.round((Number(n) || 0) * 10) / 10;
+  return v === 0 ? 0 : v;
+}
+
+function clxTimeVal(min) {
+  var m = Number(min) || 0;
+  if (m === 0) return 0;
+  return m / 1440;
+}
+
+function clxStrW(s) {
+  var t = clxClean(s);
+  var w = 0;
+  for (var i = 0; i < t.length; i++) {
+    var c = t.charCodeAt(i);
+    if (c >= 0x1100 && (
+      c <= 0x11FF ||
+      (c >= 0x3000 && c <= 0x9FFF) ||
+      (c >= 0xAC00 && c <= 0xD7AF) ||
+      (c >= 0xF900 && c <= 0xFAFF) ||
+      (c >= 0xFF00 && c <= 0xFFEF)
+    )) {
+      w += 2;
+    } else {
+      w += 1;
+    }
+  }
+  return w;
+}
+
+function clxEstLines(s, colW) {
+  var t = clxClean(s);
+  if (!t) return 1;
+  /* 엑셀처럼 띄어쓰기에서 줄을 바꿔 가며 셈. 한 낱말이 칸보다 길면 잘려서 넘어감 */
+  var total = 0;
+  t.split('\n').forEach(function(p) {
+    var n = 1, w = 0;
+    p.split(' ').forEach(function(s) {
+      var k = clxStrW(s);
+      if (w > 0 && w + 1 + k > colW) { n++; w = 0; }
+      w += (w > 0 ? 1 : 0) + k;
+      while (w > colW) { n++; w -= colW; }
+    });
+    total += n;
+  });
+  return total;
+}
+
+function clxDateInfo(d) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '').trim());
+  if (!m) return null;
+  var y = +m[1], mo = +m[2], da = +m[3];
+  var utc = Date.UTC(y, mo - 1, da);
+  var dt = new Date(utc);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== da) return null;
+  var serial = Math.round((utc - Date.UTC(1899, 11, 30)) / 86400000);
+  if (serial < 61) serial -= 1;
+  return { serial: serial, dow: '일월화수목금토'.charAt(dt.getUTCDay()) };
+}
+
+function clxStyleMgr() {
+  var numFmts = [
+    { id: 164, code: '[h]:mm' },
+    { id: 165, code: 'yyyy-mm-dd' }
+  ];
+  var fonts = ['<font><sz val="10"/><name val="맑은 고딕"/></font>'];
+  var fontMap = { '10|0|': 0 };
+  var fills = [
+    '<fill><patternFill patternType="none"/></fill>',
+    '<fill><patternFill patternType="gray125"/></fill>'
+  ];
+  var fillMap = { '': 0 };
+  var borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'];
+  var borderMap = { '0|': 0 };
+  var xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  var xfMap = { '0|0|0|0|||0': 0 };
+
+  function getFont(sz, b, color) {
+    var s = sz || 10;
+    var bd = b ? 1 : 0;
+    var c = color || '';
+    var k = s + '|' + bd + '|' + c;
+    if (fontMap[k] !== undefined) return fontMap[k];
+    var xml = '<font>'
+      + (bd ? '<b/>' : '')
+      + '<sz val="' + s + '"/>'
+      + (c ? '<color rgb="' + c + '"/>' : '')
+      + '<name val="맑은 고딕"/></font>';
+    var idx = fonts.length;
+    fonts.push(xml);
+    fontMap[k] = idx;
+    return idx;
+  }
+
+  function getFill(rgb) {
+    var c = rgb || '';
+    if (fillMap[c] !== undefined) return fillMap[c];
+    var xml = '<fill><patternFill patternType="solid"><fgColor rgb="' + c + '"/><bgColor indexed="64"/></patternFill></fill>';
+    var idx = fills.length;
+    fills.push(xml);
+    fillMap[c] = idx;
+    return idx;
+  }
+
+  function getBorder(bd, leftColor) {
+    var has = bd ? 1 : 0;
+    var lc = has ? (leftColor || '') : '';
+    var k = has + '|' + lc;
+    if (borderMap[k] !== undefined) return borderMap[k];
+    var defC = 'FFBFC8D6';
+    var lC = lc || defC;
+    var xml = '<border>'
+      + '<left style="thin"><color rgb="' + lC + '"/></left>'
+      + '<right style="thin"><color rgb="' + defC + '"/></right>'
+      + '<top style="thin"><color rgb="' + defC + '"/></top>'
+      + '<bottom style="thin"><color rgb="' + defC + '"/></bottom>'
+      + '<diagonal/></border>';
+    var idx = borders.length;
+    borders.push(xml);
+    borderMap[k] = idx;
+    return idx;
+  }
+
+  function style(o) {
+    o = o || {};
+    var nf = o.nf || 0;
+    var fi = getFont(o.sz, o.b, o.color);
+    var fl = getFill(o.fill);
+    var br = getBorder(o.bd, o.bl);
+    var al = o.al || '';
+    var val = o.val || '';
+    var wrap = o.wrap ? 1 : 0;
+    var k = nf + '|' + fi + '|' + fl + '|' + br + '|' + al + '|' + val + '|' + wrap;
+    if (xfMap[k] !== undefined) return xfMap[k];
+    var hasAl = !!(al || val || wrap);
+    var attrs = 'numFmtId="' + nf + '" fontId="' + fi + '" fillId="' + fl + '" borderId="' + br + '" xfId="0"'
+      + (nf ? ' applyNumberFormat="1"' : '')
+      + (fi ? ' applyFont="1"' : '')
+      + (fl ? ' applyFill="1"' : '')
+      + (br ? ' applyBorder="1"' : '')
+      + (hasAl ? ' applyAlignment="1"' : '');
+    var xml;
+    if (hasAl) {
+      var alAttrs = (al ? ' horizontal="' + al + '"' : '')
+        + (val ? ' vertical="' + val + '"' : '')
+        + (wrap ? ' wrapText="1"' : '');
+      xml = '<xf ' + attrs + '><alignment' + alAttrs + '/></xf>';
+    } else {
+      xml = '<xf ' + attrs + '/>';
+    }
+    var idx = xfs.length;
+    xfs.push(xml);
+    xfMap[k] = idx;
+    return idx;
+  }
+
+  function toXml() {
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + '<numFmts count="' + numFmts.length + '">'
+      + numFmts.map(function(x) {
+        return '<numFmt numFmtId="' + x.id + '" formatCode="' + clxEsc(x.code) + '"/>';
+      }).join('')
+      + '</numFmts>'
+      + '<fonts count="' + fonts.length + '">' + fonts.join('') + '</fonts>'
+      + '<fills count="' + fills.length + '">' + fills.join('') + '</fills>'
+      + '<borders count="' + borders.length + '">' + borders.join('') + '</borders>'
+      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+      + '<cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs>'
+      + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+      + '</styleSheet>';
+  }
+
+  return { style: style, toXml: toXml };
+}
+
+function clxCellEmpty(ref, s) {
+  return '<c r="' + ref + '" s="' + s + '"/>';
+}
+
+function clxCellStr(ref, s, text) {
+  return '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is>' + clxT(text) + '</is></c>';
+}
+
+function clxCellRich(ref, s, segs) {
+  var parts = '';
+  for (var i = 0; i < segs.length; i++) {
+    var g = segs[i];
+    var rpr = '<rPr>';
+    if (g.k === 'ab') rpr += '<b/>';
+    rpr += '<sz val="10"/>';
+    if (g.k === 'ab') rpr += '<color rgb="FFC00000"/>';
+    else if (g.k === 'wait') rpr += '<color rgb="FF7F7F7F"/>';
+    rpr += '<rFont val="맑은 고딕"/></rPr>';
+    parts += '<r>' + rpr + clxT(g.t) + '</r>';
+  }
+  return '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is>' + parts + '</is></c>';
+}
+
+function clxCellNum(ref, s, val) {
+  if (!isFinite(val)) return clxCellEmpty(ref, s);
+  return '<c r="' + ref + '" s="' + s + '"><v>' + val + '</v></c>';
+}
+
+function clxCellFml(ref, s, fml, val) {
+  var v = isFinite(val) ? val : 0;
+  return '<c r="' + ref + '" s="' + s + '"><f>' + clxEsc(fml) + '</f><v>' + v + '</v></c>';
+}
+
+/* 글자 너비 어림 (맑은 고딕 10pt, 숫자 한 자를 1로) */
+function clxW(s) {
+  var w = 0;
+  String(s).split('').forEach(function(c) {
+    w += /[가-힣]/.test(c) ? 2 : /[ ()]/.test(c) ? .6 : c === ',' ? .5 : c === '~' ? 1.3 : 1;
+  });
+  return w;
+}
+
+/* 한 달에 쓴 날짜. '12 대휴' 같은 한 덩이가 중간에 끊기지 않도록 칸 너비에 맞춰 줄을 직접 나눔. n = 줄 수 */
+function clxMonthData(days, m) {
+  var cap = 9.8, mark = '(결재 중)', segs = [], kinds = {}, n = 1, w = 0;
+  var add = function(t, k) {
+    var p = segs[segs.length - 1];
+    if (p && p.k === k) p.t += t;
+    else segs.push({ t: t, k: k });
+  };
+  careRuns(days || [], m).forEach(function(run) {
+    var tx = careRunTx(run), k = run.k === '결근' ? 'ab' : (run.wait ? 'wait' : 'norm');
+    var full = run.wait ? tx + ' ' + mark : tx, two = run.wait && clxW(full) > cap;
+    if (w > 0 && (two || w + 1.1 + clxW(full) > cap)) { add(',\n', 'norm'); n++; w = 0; }
+    else if (w > 0) { add(', ', 'norm'); w += 1.1; }
+    kinds[k] = 1;
+    if (two) { add(tx + '\n' + mark, k); n++; w = clxW(mark); }
+    else { add(full, k); w += clxW(full); }
+  });
+  var ks = Object.keys(kinds), text = segs.map(function(g) { return g.t; }).join('');
+  if (!ks.length) return { text: '', kind: 'empty', segs: null, n: 1 };
+  if (ks.length === 1) return { text: text, kind: ks[0], segs: null, n: n };
+  return { text: text, kind: 'mixed', segs: segs, n: n };
+}
+
+function clxColsXml(widths) {
+  var s = '<cols>';
+  for (var i = 0; i < widths.length; i++) {
+    var idx = i + 1;
+    s += '<col min="' + idx + '" max="' + idx + '" width="' + widths[i] + '" customWidth="1"/>';
+  }
+  return s + '</cols>';
+}
+
+function clxBuildSheet1(people, opt, st) {
+  var xmlHdr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  var noteText = '빈칸은 없다는 뜻입니다. 남음 = 발생 − 사용이고, 앞으로 쓰기로 승인된 날도 사용에 들어 있습니다. 결재 중인 휴가는 빼지 않았습니다. 쓴 날짜에서 숫자만 있으면 연차, 오전·오후는 반차입니다. 초과는 시간:분입니다. 대휴 남음은 해와 관계없이 지금 남은 일수입니다.';
+  var colWidths = [5, 13, 10, 7, 7, 7, 9, 7, 7, 6, 6, 6, 6, 8, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7, 10.7];
+  var grpLeft = { 4: 1, 7: 1, 10: 1, 15: 1 };
+  var Y = opt.Y != null ? opt.Y : '';
+  var team = opt.team || '전체';
+  var subParts = ['굿윌스토어 밀알송파점', team + (opt.find ? " 중 이름에 '" + opt.find + "' 이(가) 들어간 " : ' ') + people.length + '명'];
+  if (opt.now) subParts.push(opt.now + ' 기준');
+  if (opt.by) subParts.push('받은 사람 ' + opt.by);
+  var subText = subParts.join(' · ');
+
+  var sTitle = st.style({ sz: 16, b: 1, al: 'center', val: 'center' });
+  var sSub = st.style({ sz: 9, color: 'FF666666', al: 'right', val: 'center' });
+  var sNote = st.style({ sz: 9, color: 'FF666666', al: 'left', val: 'center', wrap: 1 });
+
+  var sHdr = function(c) {
+    return st.style({ b: 1, fill: 'FFE3EAF6', al: 'center', val: 'center', wrap: 1, bd: 1, bl: grpLeft[c] ? 'FF7F8FA9' : '' });
+  };
+  var sNo = st.style({ al: 'center', val: 'center', bd: 1 });
+  var sTeam = st.style({ al: 'left', val: 'center', bd: 1 });
+  var sName = st.style({ al: 'center', val: 'center', bd: 1 });
+  var sNum = function(c, neg) {
+    return st.style({ b: neg ? 1 : 0, color: neg ? 'FFC00000' : '', al: 'right', val: 'center', bd: 1, bl: grpLeft[c] ? 'FF7F8FA9' : '' });
+  };
+  var sRemOk = st.style({ b: 1, fill: 'FFF3F7FD', al: 'right', val: 'center', bd: 1 });
+  var sRemNeg = st.style({ b: 1, color: 'FFC00000', fill: 'FFF3F7FD', al: 'right', val: 'center', bd: 1 });
+  var sOt = st.style({ nf: 164, al: 'right', val: 'center', bd: 1 });
+
+  var sTotLbl = st.style({ b: 1, fill: 'FFEEF2F8', al: 'center', val: 'center', bd: 1 });
+  var sTotNum = function(c, neg) {
+    return st.style({ b: 1, color: neg ? 'FFC00000' : '', fill: 'FFEEF2F8', al: 'right', val: 'center', bd: 1, bl: grpLeft[c] ? 'FF7F8FA9' : '' });
+  };
+  var sTotOt = st.style({ b: 1, nf: 164, fill: 'FFEEF2F8', al: 'right', val: 'center', bd: 1 });
+  var sTotBlank = function(c) {
+    return st.style({ fill: 'FFEEF2F8', al: 'left', val: 'center', bd: 1, bl: grpLeft[c] ? 'FF7F8FA9' : '' });
+  };
+
+  var rowsXml = [];
+
+  // 1행: 제목
+  rowsXml.push('<row r="1" ht="30" customHeight="1">' + clxCellStr('A1', sTitle, Y + '년 장애직원 휴가대장') + '</row>');
+  // 2행: 기준 정보 (첫해에는 왼쪽에 안내를 함께)
+  var oldText = clOldTx(Y);
+  var sOld = oldText ? st.style({ sz: 9, b: 1, color: 'FFB45309', al: 'left', val: 'center' }) : 0;
+  rowsXml.push('<row r="2" ht="18" customHeight="1">'
+    + (oldText ? clxCellStr('A2', sOld, oldText) + clxCellStr('R2', sSub, subText) : clxCellStr('A2', sSub, subText))
+    + '</row>');
+
+  // 3행: 묶음 머리글
+  var r3Labels = { 1: '번호', 2: '소속', 3: '이름', 4: '연차', 7: '그 밖의 휴가', 10: '근태', 15: '쓴 날짜' };
+  var r3 = '<row r="3" ht="22" customHeight="1">';
+  for (var c3 = 1; c3 <= 26; c3++) {
+    var ref3 = clxCol(c3) + '3';
+    if (r3Labels[c3] !== undefined) r3 += clxCellStr(ref3, sHdr(c3), r3Labels[c3]);
+    else r3 += clxCellEmpty(ref3, sHdr(c3));
+  }
+  rowsXml.push(r3 + '</row>');
+
+  // 4행: 세부 머리글
+  var r4Labels = [
+    '', '', '',
+    '발생', '사용', '남음',
+    '대휴 남음', '공가', '기타',
+    '결근', '지각', '조퇴', '외출', '초과',
+    '1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'
+  ];
+  var r4 = '<row r="4" ht="22" customHeight="1">';
+  for (var c4 = 1; c4 <= 26; c4++) {
+    var ref4 = clxCol(c4) + '4';
+    if (r4Labels[c4 - 1]) r4 += clxCellStr(ref4, sHdr(c4), r4Labels[c4 - 1]);
+    else r4 += clxCellEmpty(ref4, sHdr(c4));
+  }
+  rowsXml.push(r4 + '</row>');
+
+  // 5행~: 직원 줄
+  var sums = { tot: 0, used: 0, rem: 0, comp: 0, gk: 0, et: 0, ab: 0, late: 0, early: 0, out: 0, ot: 0 };
+  for (var i = 0; i < people.length; i++) {
+    var item = people[i];
+    var r = item.r;
+    var rn = 5 + i;
+    var tm = r.tm || (r.P && r.P.t) || item.g.t || '';
+    var nm = (r.P && r.P.n) || '';
+
+    var tot = clxFix(r.tot);
+    var used = clxFix(r.used);
+    var rem = clxFix(tot - used);
+    var comp = clxFix(r.comp);
+    var gk = clxFix(r.gk);
+    var et = clxFix(r.et);
+    var ab = clxFix(r.ab);
+    var late = clxFix(r.late);
+    var early = clxFix(r.early);
+    var out = clxFix(r.out);
+    var otMin = Number(r.ot) || 0;
+
+    sums.tot += tot;
+    sums.used += used;
+    sums.rem += rem;
+    sums.comp += comp;
+    sums.gk += gk;
+    sums.et += et;
+    sums.ab += ab;
+    sums.late += late;
+    sums.early += early;
+    sums.out += out;
+    sums.ot += otMin;
+
+    var maxLines = 1;
+    var mCells = '';
+    for (var m = 1; m <= 12; m++) {
+      var colIdx = 14 + m;
+      var mRef = clxCol(colIdx) + rn;
+      var md = clxMonthData(r.days, m);
+      var bl = m === 1 ? 'FF7F8FA9' : '';
+      var sMon = st.style({
+        al: 'left', val: 'center', wrap: 1, bd: 1, bl: bl,
+        b: md.kind === 'ab' ? 1 : 0,
+        color: md.kind === 'ab' ? 'FFC00000' : (md.kind === 'wait' ? 'FF7F7F7F' : '')
+      });
+      if (md.kind === 'empty') {
+        mCells += clxCellEmpty(mRef, sMon);
+      } else {
+        var lines = md.n;
+        if (lines > maxLines) maxLines = lines;
+        if (md.kind === 'mixed') {
+          mCells += clxCellRich(mRef, sMon, md.segs);
+        } else {
+          mCells += clxCellStr(mRef, sMon, md.text);
+        }
+      }
+    }
+
+    var ht = Math.max(20, 15 * maxLines + 4);
+    var rowStr = '<row r="' + rn + '" ht="' + ht + '" customHeight="1">'
+      + clxCellNum('A' + rn, sNo, i + 1)
+      + clxCellStr('B' + rn, sTeam, tm)
+      + clxCellStr('C' + rn, sName, nm)
+      + clxCellNum('D' + rn, sNum(4), tot)
+      + clxCellNum('E' + rn, sNum(5), used)
+      + clxCellFml('F' + rn, rem < 0 ? sRemNeg : sRemOk, 'D' + rn + '-E' + rn, rem)
+      + (comp !== 0 ? clxCellNum('G' + rn, sNum(7, comp < 0), comp) : clxCellEmpty('G' + rn, sNum(7)))
+      + (gk !== 0 ? clxCellNum('H' + rn, sNum(8), gk) : clxCellEmpty('H' + rn, sNum(8)))
+      + (et !== 0 ? clxCellNum('I' + rn, sNum(9), et) : clxCellEmpty('I' + rn, sNum(9)))
+      + (ab !== 0 ? clxCellNum('J' + rn, sNum(10), ab) : clxCellEmpty('J' + rn, sNum(10)))
+      + (late !== 0 ? clxCellNum('K' + rn, sNum(11), late) : clxCellEmpty('K' + rn, sNum(11)))
+      + (early !== 0 ? clxCellNum('L' + rn, sNum(12), early) : clxCellEmpty('L' + rn, sNum(12)))
+      + (out !== 0 ? clxCellNum('M' + rn, sNum(13), out) : clxCellEmpty('M' + rn, sNum(13)))
+      + (otMin !== 0 ? clxCellNum('N' + rn, sOt, clxTimeVal(otMin)) : clxCellEmpty('N' + rn, sOt))
+      + mCells
+      + '</row>';
+    rowsXml.push(rowStr);
+  }
+
+  // 합계 줄
+  var totRow = 5 + people.length;
+  var lastPersonRow = 4 + people.length;
+  var sumKeys = [
+    { c: 4, k: 'tot' }, { c: 5, k: 'used' }, { c: 6, k: 'rem' },
+    { c: 7, k: 'comp' }, { c: 8, k: 'gk' }, { c: 9, k: 'et' },
+    { c: 10, k: 'ab' }, { c: 11, k: 'late' }, { c: 12, k: 'early' }, { c: 13, k: 'out' }
+  ];
+  var tRowStr = '<row r="' + totRow + '" ht="22" customHeight="1">'
+    + clxCellStr('A' + totRow, sTotLbl, '합계')
+    + clxCellEmpty('B' + totRow, sTotLbl)
+    + clxCellEmpty('C' + totRow, sTotLbl);
+  for (var si = 0; si < sumKeys.length; si++) {
+    var sk = sumKeys[si];
+    var colL = clxCol(sk.c);
+    var refT = colL + totRow;
+    var valT = clxFix(sums[sk.k]);
+    var stT = sTotNum(sk.c, sk.k === 'rem' && valT < 0);
+    if (people.length > 0) {
+      tRowStr += clxCellFml(refT, stT, 'SUM(' + colL + '5:' + colL + lastPersonRow + ')', valT);
+    } else {
+      tRowStr += clxCellNum(refT, stT, 0);
+    }
+  }
+  if (people.length > 0) {
+    tRowStr += clxCellFml('N' + totRow, sTotOt, 'SUM(N5:N' + lastPersonRow + ')', clxTimeVal(sums.ot));
+  } else {
+    tRowStr += clxCellNum('N' + totRow, sTotOt, 0);
+  }
+  for (var cm = 15; cm <= 26; cm++) {
+    tRowStr += clxCellEmpty(clxCol(cm) + totRow, sTotBlank(cm));
+  }
+  rowsXml.push(tRowStr + '</row>');
+
+  // 빈 줄 1행 + 설명 줄
+  var blankRow = totRow + 1;
+  var noteRow = totRow + 2;
+  rowsXml.push('<row r="' + blankRow + '" ht="8" customHeight="1"/>');
+  rowsXml.push('<row r="' + noteRow + '" ht="28" customHeight="1">' + clxCellStr('A' + noteRow, sNote, noteText) + '</row>');
+
+  var filterEnd = people.length > 0 ? lastPersonRow : 4;
+  var merges = [
+    'A1:Z1',
+    'A3:A4', 'B3:B4', 'C3:C4',
+    'D3:F3', 'G3:I3', 'J3:N3', 'O3:Z3',
+    'A' + totRow + ':C' + totRow,
+    'A' + noteRow + ':Z' + noteRow
+  ].concat(oldText ? ['A2:Q2', 'R2:Z2'] : ['A2:Z2']);
+
+  var xml = xmlHdr
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+    + '<dimension ref="A1:Z' + noteRow + '"/>'
+    + '<sheetViews><sheetView showGridLines="0" tabSelected="1" zoomScale="90" workbookViewId="0">'
+    + '<pane xSplit="3" ySplit="4" topLeftCell="D5" activePane="bottomRight" state="frozen"/>'
+    + '<selection pane="bottomRight" activeCell="D5" sqref="D5"/>'
+    + '</sheetView></sheetViews>'
+    + '<sheetFormatPr defaultRowHeight="20"/>'
+    + clxColsXml(colWidths)
+    + '<sheetData>' + rowsXml.join('') + '</sheetData>'
+    + '<autoFilter ref="A4:Z' + filterEnd + '"/>'
+    + '<mergeCells count="' + merges.length + '">'
+    + merges.map(function(m) { return '<mergeCell ref="' + m + '"/>'; }).join('')
+    + '</mergeCells>'
+    + '<printOptions horizontalCentered="1"/>'
+    + '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>'
+    + '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+    + '<headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter>'
+    + '</worksheet>';
+
+  return { xml: xml, filterRef: "'휴가대장'!$A$4:$Z$" + filterEnd };
+}
+
+function clxCollectRecords(people, hasWhy) {
+  var recs = [];
+  var seq = 0;
+  for (var i = 0; i < people.length; i++) {
+    var item = people[i];
+    var r = item.r;
+    var gi = item.gi;
+    var tm = r.tm || (r.P && r.P.t) || item.g.t || '';
+    var nm = (r.P && r.P.n) || '';
+
+    var days = Array.isArray(r.days) ? r.days : [];
+    for (var j = 0; j < days.length; j++) {
+      var x = days[j];
+      if (!x) continue;
+      var k = x.k === '기타' ? '기타휴가' : (x.k || '');
+      var proc;
+      if (x.k === '결근') proc = '근태 담당 입력';
+      else if (x.wait) proc = '결재 중';
+      else if (x.care) proc = '근태 담당 입력';
+      else proc = '결재 승인';
+      recs.push({
+        d: x.d || '',
+        gi: gi,
+        tm: tm,
+        nm: nm,
+        k: k,
+        days: x.days == null ? null : clxFix(x.days),
+        timeStr: '',
+        min: null,
+        proc: proc,
+        by: x.by || '',
+        at: x.at || '',
+        w: hasWhy ? (x.w || '') : '',
+        seq: seq++
+      });
+    }
+
+    var times = Array.isArray(r.times) ? r.times : [];
+    for (var t = 0; t < times.length; t++) {
+      var y = times[t];
+      if (!y) continue;
+      var timeStr = (y.t1 || y.t2) ? ((y.t1 || '') + '~' + (y.t2 || '')) : '';
+      recs.push({
+        d: y.d || '',
+        gi: gi,
+        tm: tm,
+        nm: nm,
+        k: y.k || '',
+        days: null,
+        timeStr: timeStr,
+        min: y.min == null ? null : (Number(y.min) || 0),
+        proc: y.from || '근태 담당 입력',
+        by: y.by || '',
+        at: y.at || '',
+        w: hasWhy ? (y.w || '') : '',
+        seq: seq++
+      });
+    }
+  }
+
+  recs.sort(function(a, b) {
+    if (a.d !== b.d) return a.d < b.d ? -1 : 1;
+    if (a.gi !== b.gi) return a.gi - b.gi;
+    var nc = a.nm.localeCompare(b.nm, 'ko');
+    if (nc !== 0) return nc;
+    return a.seq - b.seq;
+  });
+
+  return recs;
+}
+
+function clxBuildSheet2(people, opt, st) {
+  var hasWhy = !!(opt && opt.why);
+  var colCount = hasWhy ? 12 : 11;
+  var lastCol = clxCol(colCount);
+  var recs = clxCollectRecords(people, hasWhy);
+
+  var headers = ['날짜', '요일', '소속', '이름', '구분', '일수', '시각', '시간', '처리', '처리한 사람', '처리 시각'];
+  if (hasWhy) headers.push('사유·한 일');
+
+  var sHdr = st.style({ b: 1, fill: 'FFE3EAF6', al: 'center', val: 'center', wrap: 1, bd: 1 });
+  var sDate = st.style({ nf: 165, al: 'center', val: 'center', bd: 1 });
+  var sCtr = st.style({ al: 'center', val: 'center', bd: 1 });
+  var sLeft = st.style({ al: 'left', val: 'center', bd: 1 });
+  var sNum = st.style({ al: 'right', val: 'center', bd: 1 });
+  var sTime = st.style({ nf: 164, al: 'right', val: 'center', bd: 1 });
+  var sWhy = st.style({ al: 'left', val: 'center', wrap: 1, bd: 1 });
+  var sEmpty = st.style({ color: 'FF666666', al: 'center', val: 'center', bd: 1 });
+
+  var rowsXml = [];
+
+  // 1행: 머리글
+  var r1 = '<row r="1" ht="22" customHeight="1">';
+  for (var h = 0; h < colCount; h++) {
+    r1 += clxCellStr(clxCol(h + 1) + '1', sHdr, headers[h]);
+  }
+  rowsXml.push(r1 + '</row>');
+
+  var merges = [];
+  if (recs.length === 0) {
+    var r2 = '<row r="2" ht="26" customHeight="1">' + clxCellStr('A2', sEmpty, '기록이 없습니다');
+    for (var ec = 2; ec <= colCount; ec++) {
+      r2 += clxCellEmpty(clxCol(ec) + '2', sEmpty);
+    }
+    rowsXml.push(r2 + '</row>');
+    merges.push('A2:' + lastCol + '2');
+  } else {
+    for (var i = 0; i < recs.length; i++) {
+      var rec = recs[i];
+      var rn = 2 + i;
+      var di = clxDateInfo(rec.d);
+      var ht = 20;
+      if (hasWhy && rec.w) {
+        ht = Math.max(20, 15 * clxEstLines(rec.w, 28) + 4);
+      }
+      var rowStr = '<row r="' + rn + '" ht="' + ht + '" customHeight="1">'
+        + (di ? clxCellNum('A' + rn, sDate, di.serial) : clxCellStr('A' + rn, sCtr, rec.d))
+        + (di ? clxCellStr('B' + rn, sCtr, di.dow) : clxCellEmpty('B' + rn, sCtr))
+        + clxCellStr('C' + rn, sLeft, rec.tm)
+        + clxCellStr('D' + rn, sCtr, rec.nm)
+        + clxCellStr('E' + rn, sCtr, rec.k)
+        + (rec.days != null ? clxCellNum('F' + rn, sNum, rec.days) : clxCellEmpty('F' + rn, sNum))
+        + (rec.timeStr ? clxCellStr('G' + rn, sCtr, rec.timeStr) : clxCellEmpty('G' + rn, sCtr))
+        + (rec.min != null ? clxCellNum('H' + rn, sTime, clxTimeVal(rec.min)) : clxCellEmpty('H' + rn, sTime))
+        + clxCellStr('I' + rn, sCtr, rec.proc)
+        + (rec.by ? clxCellStr('J' + rn, sCtr, rec.by) : clxCellEmpty('J' + rn, sCtr))
+        + (rec.at ? clxCellStr('K' + rn, sCtr, rec.at) : clxCellEmpty('K' + rn, sCtr));
+      if (hasWhy) {
+        rowStr += rec.w ? clxCellStr('L' + rn, sWhy, rec.w) : clxCellEmpty('L' + rn, sWhy);
+      }
+      rowsXml.push(rowStr + '</row>');
+    }
+  }
+
+  var lastDataRow = recs.length > 0 ? (1 + recs.length) : 2;
+  var filterEnd = recs.length > 0 ? (1 + recs.length) : 1;
+  var widths = [12, 6, 13, 10, 11, 7, 13, 8, 14, 11, 17, 28].slice(0, colCount);
+
+  var xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+    + '<dimension ref="A1:' + lastCol + lastDataRow + '"/>'
+    + '<sheetViews><sheetView showGridLines="0" workbookViewId="0">'
+    + '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+    + '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/>'
+    + '</sheetView></sheetViews>'
+    + '<sheetFormatPr defaultRowHeight="20"/>'
+    + clxColsXml(widths)
+    + '<sheetData>' + rowsXml.join('') + '</sheetData>'
+    + '<autoFilter ref="A1:' + lastCol + filterEnd + '"/>'
+    + (merges.length ? '<mergeCells count="' + merges.length + '">' + merges.map(function(m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '')
+    + '<printOptions horizontalCentered="1"/>'
+    + '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>'
+    + '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>'
+    + '<headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter>'
+    + '</worksheet>';
+
+  return { xml: xml, filterRef: "'사용 내역'!$A$1:$" + lastCol + '$' + filterEnd };
+}
+
+function careLedXls(groups, opt) {
+  opt = opt || {};
+  var people = [];
+  if (Array.isArray(groups)) {
+    for (var gi = 0; gi < groups.length; gi++) {
+      var g = groups[gi];
+      if (!g || !Array.isArray(g.list)) continue;
+      for (var pi = 0; pi < g.list.length; pi++) {
+        if (g.list[pi]) people.push({ g: g, gi: gi, r: g.list[pi] });
+      }
+    }
+  }
+
+  var st = clxStyleMgr();
+  var s1 = clxBuildSheet1(people, opt, st);
+  var s2 = clxBuildSheet2(people, opt, st);
+
+  var xmlHdr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  var enc = new TextEncoder();
+  var z = XLSX.CFB.utils.cfb_new({ root: 'R' });
+  var add = function(p, t) { XLSX.CFB.utils.cfb_add(z, p, enc.encode(t)); };
+
+  add('[Content_Types].xml', xmlHdr
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    + '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + '</Types>');
+
+  add('_rels/.rels', xmlHdr
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '</Relationships>');
+
+  add('xl/workbook.xml', xmlHdr
+    + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15600"/></bookViews>'
+    + '<sheets>'
+    + '<sheet name="휴가대장" sheetId="1" r:id="rId1"/>'
+    + '<sheet name="사용 내역" sheetId="2" r:id="rId2"/>'
+    + '</sheets>'
+    + '<definedNames>'
+    + '<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">' + s1.filterRef + '</definedName>'
+    + '<definedName name="_xlnm.Print_Titles" localSheetId="0">\'휴가대장\'!$3:$4</definedName>'
+    + '<definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">' + s2.filterRef + '</definedName>'
+    + '<definedName name="_xlnm.Print_Titles" localSheetId="1">\'사용 내역\'!$1:$1</definedName>'
+    + '</definedNames>'
+    + '</workbook>');
+
+  add('xl/_rels/workbook.xml.rels', xmlHdr
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+    + '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    + '</Relationships>');
+
+  add('xl/styles.xml', st.toXml());
+  add('xl/worksheets/sheet1.xml', s1.xml);
+  add('xl/worksheets/sheet2.xml', s2.xml);
+
+  return new Uint8Array(XLSX.CFB.write(z, { fileType: 'zip', type: 'array' }));
+}
+
+function careLedSave(bytes, name) {
+  var blob = new Blob([bytes], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name || '휴가대장.xlsx';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
 }
 
 /* ======== 메뉴 구조: 홈 · 게시판 · 근무상황 · 문서관리 · 자원봉사 관리 · 직원관리 · 매뉴얼 · 굿윌 로드북 ======== */
@@ -10665,7 +12536,7 @@ function leaveView(){
 function leaveBind(){
   if(lPerson&&perAcct(lPerson)){
     document.querySelectorAll('#lt .tab').forEach(b=>b.onclick=()=>{lPerson='';lTab=b.dataset.t;sel=null;schEdit=false;schDraft=null;route()});
-    $('#pback').onclick=()=>{const b=CARE.back===lPerson;lPerson='';CARE.back='';if(b){location.hash='#care';return}route()};
+    $('#pback').onclick=()=>{const b=CARE.back===lPerson;lPerson='';CARE.back='';if(b){CARE.ret=true;location.hash='#care';return}route()};
     document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{pYM=b.dataset.pm;route()});
     const p1=$('#pr1'),p2=$('#pr2');if(p1)p1.onclick=()=>lvDoPrint(lPerson,'lv');if(p2)p2.onclick=()=>lvDoPrint(lPerson,'cm');
     const pa=$('#p_lvadj');if(pa)pa.onclick=()=>openLvAdjModal(pa.dataset.id,+pa.dataset.y);
@@ -11811,7 +13682,7 @@ async function kvSync(first){
     for(const k in kv)if(KVL.ver[k]!==v0[k]&&(KVL.ver[k]||0)>=kv[k].ver)delete kv[k]; /* 받는 사이에 이 기기가 더 새 것을 저장했으면 받은 옛 것은 버림 */
     if(Object.keys(kv).length){KVL.pend={...(KVL.pend||{}),...kv};if(first)kvApply(true);else{const q=Object.keys(kv).every(k=>KV_MG.includes(k));if(!q)toast('다른 분이 바꾼 내용이 있어 새로 고칩니다');kvApply(false,q)}}
     const f=kvFlag();KV_MG.forEach(k=>{if((f[k]||kvDirty(k))&&!(k in kv))kvPush(k)}); /* 연결이 끊겨 못 올린 것이 있으면 다시 올림 */
-    if(!first&&CUR==='care'&&!document.hidden)careLoad(CARE.d,true);
+    if(!first&&CUR==='care'&&!document.hidden)careTick();
     KVL.at=NOW()}finally{KVL.busy=false}
 }
 if(SRV){
@@ -12768,13 +14639,14 @@ V.appr=[rbApprView,rbApprBind];
 /* 굿윌 로드북 메뉴: 차량운행일지를 이 앱 안에서 */
 function rbView2(){return `<div class="page-h"><div><h1>굿윌 로드북</h1><p>차량운행일지와 차량 관리입니다. 따로 쓰려면 <a href="${RB_URL}" target="_blank" rel="noopener">${RB_URL.replace('https://','')}</a> 를 휴대폰 홈 화면에 추가하고 이름·PIN으로 로그인하세요.</p></div></div>`+rbEmb('trip')}
 V.roadbook=[rbView2,rbEmbBind];
-/* 토요당직·보안당직 초과근무(이 앱 화면에서 켜고 끄는 것)는 로드북 초과근무로도 그대로 반영 */
+/* 토요당직·보안당직 초과근무(이 앱 화면에서 켜고 끄는 것)는 로드북 초과근무로도 그대로 반영. 장애직원 근태관리에서 넣은 것(src 가 care|)은 보내지 않음 */
 let RBM=null;
+const rbMir=e=>!!e&&+e.auto>=2&&!String(e.src||'').startsWith('care|');
 const rbOtRow=e=>{const a=acctOf(e.n)||{};return {id:'ox'+e.id,who:e.n,team:otT(a)||e.team||'',d:e.d,t1:e.t1,t2:e.t2,brk:+e.brk||0,cls:e.cls==='휴일'?'휴일':'평일',work:e.work||'',due:e.due||'',c1:e.c1||'',c2:e.c2||'',src:e.src||'',auto:true,office:1}};
-function rbMirrorBase(list){RBM={};(list||[]).filter(e=>e&&+e.auto>=2).forEach(e=>RBM[e.id]=JSON.stringify(e))}
+function rbMirrorBase(list){RBM={};(list||[]).filter(rbMir).forEach(e=>RBM[e.id]=JSON.stringify(e))}
 async function rbMirror(list){
   if(!SRV||!RBM||!ME)return;
-  const cur={};(list||[]).filter(e=>e&&+e.auto>=2).forEach(e=>cur[e.id]=JSON.stringify(e));
+  const cur={};(list||[]).filter(rbMir).forEach(e=>cur[e.id]=JSON.stringify(e));
   const up=Object.keys(cur).filter(id=>cur[id]!==RBM[id]),del=Object.keys(RBM).filter(id=>!(id in cur));RBM=cur;
   const bad=j=>!j||!j.ok||(j.data&&j.data.error);
   if(up.length){const j=await srv('rb',{fn:'api_save',args:{items:up.map(id=>({kind:'ot',row:rbOtRow(JSON.parse(cur[id]))}))}});if(bad(j)&&!(j&&j.noacct))toast('로드북 초과근무에 반영하지 못했습니다: '+((j&&(j.error||j.data&&j.data.error))||''))}
