@@ -4301,7 +4301,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v99';
+const APP_VER='v100';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -7796,6 +7796,14 @@ function kEndSave(){
 /* 분실물 대장 (태블릿 화면용 · ES2017 · 전역 이름은 lost / LO 로 시작) */
 
 const LO = {
+  camRun: 0,
+  camStream: null,
+  camFacing: 'user',
+  camSnapBlob: null,
+  camSnapUrl: '',
+  camCallbacks: null,
+  camBound: false,
+  meta: null,
   sum: null,
   sumAt: 0,
   sumBusy: false,
@@ -7888,6 +7896,24 @@ function lostEnsureCss() {
     '.lo-cam-wrap{margin-bottom:14px}',
     '.lo-cam-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;font-size:18px;font-weight:700;border-radius:14px;border:2px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;box-sizing:border-box}',
     '.lo-cam-btn.alt{background:var(--panel);color:var(--ink);border-color:var(--line);min-height:48px;font-size:15px;margin-top:8px}',
+    '.lo-chip.lo-chip-add{border-style:dashed;border-color:var(--accent);color:var(--accent);background:var(--panel)}',
+    '.lo-field .lo-chips{margin-top:6px;margin-bottom:6px}',
+    '.lo-inline-add{display:flex;align-items:center;gap:6px;margin-top:8px}',
+    '.lo-inline-add .lo-in{flex:1;min-width:0}',
+    '.lo-sm-btn{min-height:44px;padding:0 14px;flex-shrink:0}',
+    '.lo-cam-full{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;background:#000;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}',
+    '.lo-cam-full[hidden]{display:none}',
+    '.lo-cam-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:rgba(0,0,0,.72);flex-shrink:0}',
+    '.lo-cam-guide{font-size:15px;font-weight:600}',
+    '.lo-cam-top-btns{display:flex;align-items:center;gap:8px}',
+    '.lo-cam-tbtn{min-height:54px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:600;cursor:pointer}',
+    '.lo-cam-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000}',
+    '.lo-cam-stage video,.lo-cam-stage img{width:100%;height:100%;object-fit:contain}',
+    '.lo-cam-msg{position:absolute;padding:10px 16px;border-radius:8px;background:rgba(0,0,0,.7);color:#fff;font-size:15px}',
+    '.lo-cam-acts{display:flex;gap:12px;padding:12px;background:rgba(0,0,0,.82);flex-shrink:0}',
+    '.lo-cam-act{flex:1;min-height:58px;border:1px solid rgba(255,255,255,.3);border-radius:12px;background:#333;color:#fff;font-size:18px;font-weight:700;cursor:pointer}',
+    '.lo-cam-act.pri{background:var(--accent);border-color:var(--accent)}',
+    '.lo-cam-act:disabled,.lo-cam-tbtn:disabled{opacity:.5;cursor:default}',
     '.lo-prev-box{width:100%;aspect-ratio:4/3;max-height:260px;border-radius:12px;overflow:hidden;background:var(--bg);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:zoom-in}',
     '.lo-prev-box img{width:100%;height:100%;object-fit:contain;display:block;background:var(--bg)}',
     '.lo-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:14px;font-weight:600;color:var(--ink)}',
@@ -8221,19 +8247,41 @@ function lostImgFromFile(file) {
   });
 }
 
-function lostDrawCanvas(img, w, h) {
+function lostDrawCanvas(img, w, h, flipX) {
   var c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   var ctx = c.getContext('2d');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
+  if (flipX) {
+    ctx.save();
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.restore();
+  } else {
+    ctx.drawImage(img, 0, 0, w, h);
+  }
   return c;
 }
 
-async function lostResizePhoto(file) {
+function lostFlipCanvas(srcCanvas) {
+  var w = srcCanvas.width || 1;
+  var h = srcCanvas.height || 1;
+  var c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  var ctx = c.getContext('2d');
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(srcCanvas, 0, 0, w, h);
+  return c;
+}
+
+async function lostResizePhoto(file, flipX) {
   var loaded = await lostImgFromFile(file);
+  var doFlip = !!flipX;
   try {
     var img = loaded.img;
     var nw = img.naturalWidth || img.width || 1;
@@ -8248,7 +8296,7 @@ async function lostResizePhoto(file) {
     var ok = false;
 
     for (var round = 0; round <= 6; round++) {
-      var c = lostDrawCanvas(img, w, h);
+      var c = lostDrawCanvas(img, w, h, doFlip);
       for (var i = 0; i < qualities.length; i++) {
         photo = c.toDataURL('image/jpeg', qualities[i]);
         if (lostDataUrlBytes(photo) <= 190 * 1024) {
@@ -8271,7 +8319,7 @@ async function lostResizePhoto(file) {
     var tok = false;
 
     for (var tr = 0; tr <= 4; tr++) {
-      var tc = lostDrawCanvas(img, tw, th);
+      var tc = lostDrawCanvas(img, tw, th, doFlip);
       for (var j = 0; j < tQuals.length; j++) {
         thumb = tc.toDataURL('image/jpeg', tQuals[j]);
         if (lostDataUrlBytes(thumb) <= 28 * 1024) {
@@ -8452,14 +8500,14 @@ async function lostGetOcrWorker(deadline) {
   return lostRaceTimeout(LO.ocrWorkerPromise, deadline - Date.now(), 'timeout');
 }
 
-function lostOcrCanvases(img) {
+function lostOcrCanvases(img, flipX) {
   var nw = img.naturalWidth || img.width || 1;
   var nh = img.naturalHeight || img.height || 1;
   var scale = Math.min(1, 1600 / Math.max(nw, nh));
   var w = Math.max(1, Math.round(nw * scale));
   var h = Math.max(1, Math.round(nh * scale));
 
-  var cGray = lostDrawCanvas(img, w, h);
+  var cGray = lostDrawCanvas(img, w, h, !!flipX);
   var ctxG = cGray.getContext('2d');
   var idG = ctxG.getImageData(0, 0, w, h);
   var dG = idG.data;
@@ -8506,14 +8554,20 @@ function lostOcrCanvases(img) {
   return [cGray, cBin, cInv];
 }
 
+function lostIsValidCardResult(found) {
+  if (!found || !found.luhn || !found.digits) return false;
+  var n = found.digits.length;
+  return n >= 13 && n <= 19;
+}
+
 function lostRunOcr(file, isCancelled) {
-  var deadline = Date.now() + 25000;
+  var deadline = Date.now() + 35000;
   var job = LO.ocrBusy.then(async function () {
     if (isCancelled() || Date.now() >= deadline) return null;
     var loaded = await lostImgFromFile(file);
-    var canvases;
+    var normalCanvases;
     try {
-      canvases = lostOcrCanvases(loaded.img);
+      normalCanvases = lostOcrCanvases(loaded.img, false);
     } finally {
       URL.revokeObjectURL(loaded.url);
     }
@@ -8521,19 +8575,41 @@ function lostRunOcr(file, isCancelled) {
 
     var worker = await lostGetOcrWorker(deadline);
     var fallback = null;
-    for (var i = 0; i < canvases.length; i++) {
-      if (isCancelled() || Date.now() >= deadline) break;
+
+    /* 1단계: 원본 판 먼저 인식 (찾으면 뒤집은 판은 돌리지 않음) */
+    for (var i = 0; i < normalCanvases.length; i++) {
+      if (isCancelled()) return null;
       var rem = deadline - Date.now();
       if (rem <= 0) break;
-      var res = await lostRaceTimeout(worker.recognize(canvases[i]), rem, 'timeout');
+      var res = await lostRaceTimeout(worker.recognize(normalCanvases[i]), rem, 'timeout');
       if (isCancelled()) return null;
       var txt = (res && res.data && res.data.text) || '';
       var found = lostCardFind(txt);
       if (found) {
-        if (found.luhn) return found;
-        if (!fallback) fallback = found;
+        if (lostIsValidCardResult(found)) {
+          return { digits: found.digits, luhn: true, flipped: false };
+        }
+        if (!fallback) {
+          fallback = { digits: found.digits, luhn: false, flipped: false };
+        }
       }
     }
+
+    /* 2단계: 원본에서 Luhn 통과 번호를 못 찾았을 때만 좌우 뒤집은 판 인식 */
+    for (var j = 0; j < normalCanvases.length; j++) {
+      if (isCancelled()) return null;
+      var rem2 = deadline - Date.now();
+      if (rem2 <= 0) break;
+      var flippedCanvas = lostFlipCanvas(normalCanvases[j]);
+      var res2 = await lostRaceTimeout(worker.recognize(flippedCanvas), rem2, 'timeout');
+      if (isCancelled()) return null;
+      var txt2 = (res2 && res2.data && res2.data.text) || '';
+      var found2 = lostCardFind(txt2);
+      if (lostIsValidCardResult(found2)) {
+        return { digits: found2.digits, luhn: true, flipped: true };
+      }
+    }
+
     return fallback;
   });
   LO.ocrBusy = job.catch(function () {});
@@ -8827,7 +8903,415 @@ function lostReset() {
   LO.active = false;
 }
 
+/* ---------- 앞/뒤 카메라 라이브 화면 (v100) ---------- */
+
+var LOST_CAM_FACING_KEY = 'amigo_lost_cam_facing';
+
+function lostCamFacingGet() {
+  try {
+    var v = localStorage.getItem(LOST_CAM_FACING_KEY);
+    if (v === 'environment' || v === 'user') return v;
+  } catch (e) {}
+  return 'user';
+}
+
+function lostCamFacingSet(facing) {
+  try {
+    localStorage.setItem(LOST_CAM_FACING_KEY, facing === 'environment' ? 'environment' : 'user');
+  } catch (e) {}
+}
+
+function lostCamDataUrlToBlob(dataUrl) {
+  var parts = dataUrl.split(',');
+  var mimeMatch = parts[0].match(/:(.*?);/);
+  var mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  var bin = atob(parts[1] || '');
+  var len = bin.length;
+  var arr = new Uint8Array(len);
+  for (var i = 0; i < len; i++) {
+    arr[i] = bin.charCodeAt(i);
+  }
+  return new Blob([arr], { type: mime });
+}
+
+function lostCamCanvasToBlob(canvas, quality) {
+  return new Promise(function (resolve, reject) {
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob(function (blob) {
+        if (blob) {
+          resolve(blob);
+        } else {
+          try {
+            resolve(lostCamDataUrlToBlob(canvas.toDataURL('image/jpeg', quality)));
+          } catch (e) {
+            reject(e);
+          }
+        }
+      }, 'image/jpeg', quality);
+    } else {
+      try {
+        resolve(lostCamDataUrlToBlob(canvas.toDataURL('image/jpeg', quality)));
+      } catch (e) {
+        reject(e);
+      }
+    }
+  });
+}
+
+function lostCamEnsureListeners() {
+  if (LO.camBound) return;
+  LO.camBound = true;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      lostCamStop();
+    }
+  });
+  window.addEventListener('pagehide', function () {
+    lostCamStop();
+  });
+}
+
+function lostCamStopTracks() {
+  if (LO.camStream) {
+    try {
+      var tracks = LO.camStream.getTracks();
+      for (var i = 0; i < tracks.length; i++) {
+        try {
+          tracks[i].stop();
+        } catch (e) {}
+      }
+    } catch (e2) {}
+    LO.camStream = null;
+  }
+  var v = document.getElementById('lo_cam_vid');
+  if (v) {
+    try {
+      v.pause();
+    } catch (e3) {}
+    v.srcObject = null;
+  }
+}
+
+function lostCamClearSnap() {
+  if (LO.camSnapUrl) {
+    try {
+      URL.revokeObjectURL(LO.camSnapUrl);
+    } catch (e) {}
+    LO.camSnapUrl = '';
+  }
+  LO.camSnapBlob = null;
+  var snap = document.getElementById('lo_cam_snap');
+  if (snap) {
+    snap.removeAttribute('src');
+    snap.style.display = 'none';
+  }
+}
+
+function lostCamStop() {
+  LO.camRun = (LO.camRun || 0) + 1;
+  lostCamStopTracks();
+  lostCamClearSnap();
+  LO.camCallbacks = null;
+  var f = document.getElementById('lo_cam_full');
+  if (f) {
+    f.hidden = true;
+  }
+}
+
+function lostCamSetMode(mode) {
+  var f = document.getElementById('lo_cam_full');
+  if (!f) return;
+  var v = f.querySelector('#lo_cam_vid');
+  var snap = f.querySelector('#lo_cam_snap');
+  var liveActs = f.querySelector('#lo_cam_live_acts');
+  var snapActs = f.querySelector('#lo_cam_snap_acts');
+  var flipBtn = f.querySelector('#lo_cam_flip');
+  var guide = f.querySelector('#lo_cam_guide');
+
+  if (mode === 'snap') {
+    v.style.display = 'none';
+    snap.style.display = '';
+    liveActs.style.display = 'none';
+    snapActs.style.display = '';
+    flipBtn.style.display = 'none';
+    guide.textContent = '사진이 잘 나왔는지 확인해 주세요';
+  } else {
+    snap.style.display = 'none';
+    v.style.display = '';
+    snapActs.style.display = 'none';
+    liveActs.style.display = '';
+    flipBtn.style.display = '';
+  }
+}
+
+function lostCamOverlay() {
+  var f = document.getElementById('lo_cam_full');
+  if (f) return f;
+
+  f = document.createElement('div');
+  f.id = 'lo_cam_full';
+  f.className = 'lo-cam-full';
+  f.hidden = true;
+  f.innerHTML =
+    '<div class="lo-cam-top">' +
+      '<span class="lo-cam-guide" id="lo_cam_guide">카메라를 여는 중…</span>' +
+      '<div class="lo-cam-top-btns">' +
+        '<button type="button" class="lo-cam-tbtn" id="lo_cam_flip">앞/뒤 카메라 바꾸기</button>' +
+        '<button type="button" class="lo-cam-tbtn" id="lo_cam_close">닫기</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="lo-cam-stage">' +
+      '<video id="lo_cam_vid" playsinline muted autoplay></video>' +
+      '<img id="lo_cam_snap" alt="찍은 사진 미리보기" style="display:none">' +
+      '<div class="lo-cam-msg" id="lo_cam_msg" style="display:none"></div>' +
+    '</div>' +
+    '<div class="lo-cam-acts" id="lo_cam_live_acts">' +
+      '<button type="button" class="lo-cam-act pri" id="lo_cam_shoot">찍기</button>' +
+    '</div>' +
+    '<div class="lo-cam-acts" id="lo_cam_snap_acts" style="display:none">' +
+      '<button type="button" class="lo-cam-act" id="lo_cam_retake">다시 찍기</button>' +
+      '<button type="button" class="lo-cam-act pri" id="lo_cam_use">이 사진 쓰기</button>' +
+    '</div>';
+
+  document.body.appendChild(f);
+
+  f.querySelector('#lo_cam_close').onclick = function () {
+    var onClose = LO.camCallbacks && LO.camCallbacks.onClose;
+    lostCamStop();
+    if (typeof onClose === 'function') onClose();
+  };
+
+  f.querySelector('#lo_cam_flip').onclick = function () {
+    lostCamSwitchFacing();
+  };
+
+  f.querySelector('#lo_cam_shoot').onclick = function () {
+    lostCamShoot();
+  };
+
+  f.querySelector('#lo_cam_retake').onclick = function () {
+    lostCamRetake();
+  };
+
+  f.querySelector('#lo_cam_use').onclick = function () {
+    var blob = LO.camSnapBlob;
+    var onCapture = LO.camCallbacks && LO.camCallbacks.onCapture;
+    if (!blob) return;
+    LO.camSnapBlob = null;
+    lostCamStop();
+    if (typeof onCapture === 'function') onCapture(blob);
+  };
+
+  return f;
+}
+
+async function lostCamStartStream(facing) {
+  var f = lostCamOverlay();
+  var v = f.querySelector('#lo_cam_vid');
+  var msg = f.querySelector('#lo_cam_msg');
+  var guide = f.querySelector('#lo_cam_guide');
+  var shootBtn = f.querySelector('#lo_cam_shoot');
+  var flipBtn = f.querySelector('#lo_cam_flip');
+
+  lostCamStopTracks();
+  lostCamClearSnap();
+  lostCamSetMode('live');
+
+  var run = (LO.camRun = (LO.camRun || 0) + 1);
+  msg.textContent = '카메라를 여는 중…';
+  msg.style.display = '';
+  guide.textContent = facing === 'environment' ? '뒤 카메라를 여는 중…' : '앞 카메라를 여는 중…';
+  shootBtn.disabled = true;
+  flipBtn.disabled = true;
+
+  var constraints = {
+    video: {
+      facingMode: { ideal: facing },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 }
+    },
+    audio: false
+  };
+
+  var stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+  } catch (err) {
+    if (err && (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError')) {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing } },
+        audio: false
+      });
+    } else {
+      throw err;
+    }
+  }
+
+  if (run !== LO.camRun || document.hidden || f.hidden) {
+    try {
+      var ts = stream.getTracks();
+      for (var i = 0; i < ts.length; i++) {
+        try { ts[i].stop(); } catch (e) {}
+      }
+    } catch (e2) {}
+    return false;
+  }
+
+  LO.camStream = stream;
+  v.srcObject = stream;
+  try {
+    await v.play();
+  } catch (playErr) {
+    if (run !== LO.camRun || document.hidden || f.hidden) {
+      lostCamStopTracks();
+      return false;
+    }
+    throw playErr;
+  }
+
+  if (run !== LO.camRun || document.hidden || f.hidden) {
+    lostCamStopTracks();
+    return false;
+  }
+
+  var actualFacing = facing;
+  try {
+    var vt = stream.getVideoTracks()[0];
+    var stg = vt && typeof vt.getSettings === 'function' ? vt.getSettings() : null;
+    if (stg && (stg.facingMode === 'user' || stg.facingMode === 'environment')) {
+      actualFacing = stg.facingMode;
+    }
+  } catch (e3) {}
+
+  /* 앞 카메라 미리보기만 거울처럼 좌우 반전 (저장 시 캔버스는 원본 그대로 그림) */
+  v.style.transform = actualFacing === 'user' ? 'scaleX(-1)' : '';
+  guide.textContent = actualFacing === 'user'
+    ? '앞 카메라 · 잘 보이게 비춰 주세요'
+    : '뒤 카메라 · 잘 보이게 비춰 주세요';
+  msg.style.display = 'none';
+  shootBtn.disabled = false;
+  flipBtn.disabled = false;
+  return true;
+}
+
+async function lostCamSwitchFacing() {
+  LO.lastAct = Date.now();
+  var next = LO.camFacing === 'environment' ? 'user' : 'environment';
+  LO.camFacing = next;
+  lostCamFacingSet(next);
+  var runBefore = LO.camRun || 0;
+  try {
+    await lostCamStartStream(next);
+  } catch (err) {
+    if ((LO.camRun || 0) > runBefore + 1) return;
+    var fb = LO.camCallbacks && LO.camCallbacks.onFallback;
+    lostCamStop();
+    toast('카메라를 열 수 없어 기기 카메라 앱으로 찍습니다');
+    if (typeof fb === 'function') fb();
+  }
+}
+
+async function lostCamShoot() {
+  LO.lastAct = Date.now();
+  var f = document.getElementById('lo_cam_full');
+  if (!f || f.hidden) return;
+  var v = f.querySelector('#lo_cam_vid');
+  var snap = f.querySelector('#lo_cam_snap');
+  var shootBtn = f.querySelector('#lo_cam_shoot');
+  if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) {
+    toast('카메라가 아직 준비되지 않았습니다');
+    return;
+  }
+
+  var run = LO.camRun || 0;
+  shootBtn.disabled = true;
+  try {
+    var c = document.createElement('canvas');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    var ctx = c.getContext('2d');
+    /* 거울 보정 없이 원본 프레임 그대로 그림 */
+    ctx.drawImage(v, 0, 0, c.width, c.height);
+
+    var blob = await lostCamCanvasToBlob(c, 0.92);
+    if (run !== LO.camRun || f.hidden) return;
+
+    lostCamClearSnap();
+    LO.camSnapBlob = blob;
+    LO.camSnapUrl = URL.createObjectURL(blob);
+    snap.src = LO.camSnapUrl;
+    lostCamSetMode('snap');
+  } catch (err) {
+    if (run !== LO.camRun || f.hidden) return;
+    toast('사진을 찍지 못했습니다. 다시 눌러 주세요');
+  } finally {
+    if (run === LO.camRun) {
+      shootBtn.disabled = false;
+    }
+  }
+}
+
+function lostCamRetake() {
+  LO.lastAct = Date.now();
+  var f = document.getElementById('lo_cam_full');
+  if (!f || f.hidden) return;
+  lostCamClearSnap();
+  var v = f.querySelector('#lo_cam_vid');
+  var vt = LO.camStream && LO.camStream.getVideoTracks ? LO.camStream.getVideoTracks()[0] : null;
+  if (!vt || vt.readyState === 'ended') {
+    lostCamStartStream(LO.camFacing || lostCamFacingGet()).catch(function () {
+      var fb = LO.camCallbacks && LO.camCallbacks.onFallback;
+      lostCamStop();
+      toast('카메라를 열 수 없어 기기 카메라 앱으로 찍습니다');
+      if (typeof fb === 'function') fb();
+    });
+    return;
+  }
+  lostCamSetMode('live');
+  var guide = f.querySelector('#lo_cam_guide');
+  if (guide) {
+    guide.textContent = v && v.style.transform
+      ? '앞 카메라 · 잘 보이게 비춰 주세요'
+      : '뒤 카메라 · 잘 보이게 비춰 주세요';
+  }
+  if (v && v.paused) {
+    v.play().catch(function () {});
+  }
+}
+
+async function lostCamOpen(opts) {
+  opts = opts || {};
+  LO.lastAct = Date.now();
+  lostCamEnsureListeners();
+
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+    toast('카메라를 열 수 없어 기기 카메라 앱으로 찍습니다');
+    if (typeof opts.onFallback === 'function') opts.onFallback();
+    return;
+  }
+
+  var f = lostCamOverlay();
+  lostCamStop();
+  LO.camCallbacks = opts;
+  LO.camFacing = lostCamFacingGet();
+  f.hidden = false;
+
+  var runBefore = LO.camRun || 0;
+  try {
+    await lostCamStartStream(LO.camFacing);
+  } catch (err) {
+    if ((LO.camRun || 0) > runBefore + 1) return;
+    var fb = LO.camCallbacks && LO.camCallbacks.onFallback;
+    lostCamStop();
+    toast('카메라를 열 수 없어 기기 카메라 앱으로 찍습니다');
+    if (typeof fb === 'function') fb();
+  }
+}
+
 /* ---------- 모달 1: 분실물 접수 창 ---------- */
+
+var LOST_CARD_CO = ['신한', '삼성', '현대', 'KB국민', '롯데', '우리', '하나', 'NH농협', 'BC', '카카오뱅크', '토스', '기타'];
+var LOST_DEFAULT_PLACES = ['계산대', '매장 입구', '매장 내부', '탈의실', '화장실', '주차장', '사무실'];
 
 function lostOpenAdd() {
   var mySeq = LO.seq;
@@ -8836,10 +9320,33 @@ function lostOpenAdd() {
   var thumbData = '';
   var origFile = null;
   var userEditedCard = false;
+  var photoRunId = 0;
   var ocrRunId = 0;
+  var pendingFlip = null;
   var saving = false;
+  var camFallbackOnly = false;
+
+  var selectedCardCo = '';
+  var selectedPlace = '';
+  var placeFallbackMode = false;
+  var placesList = (LO.meta && Array.isArray(LO.meta.places) && LO.meta.places.length)
+    ? LO.meta.places.slice()
+    : LOST_DEFAULT_PLACES.slice();
+
   var defStaff = lostStaffGet();
+  var selectedStaff = defStaff || '';
+  var staffFallbackMode = false;
+  var staffList = (LO.meta && Array.isArray(LO.meta.staff))
+    ? LO.meta.staff.slice()
+    : [];
+  var metaLoaded = !!LO.meta;
+
   var nowStr = kDate() + ' ' + kTime().slice(0, 5);
+
+  var cardCoBtnsHtml = '';
+  for (var ci = 0; ci < LOST_CARD_CO.length; ci++) {
+    cardCoBtnsHtml += '<button type="button" class="lo-chip" data-co="' + esc(LOST_CARD_CO[ci]) + '">' + esc(LOST_CARD_CO[ci]) + '</button>';
+  }
 
   var html =
     '<div class="lo-mhd"><h3>분실물 접수</h3></div>' +
@@ -8849,7 +9356,8 @@ function lostOpenAdd() {
     '</div>' +
     '<div class="lo-cam-wrap" id="lo_cam_wrap">' +
       '<div id="lo_prev_area" style="display:none;margin-bottom:8px"><div class="lo-prev-box" id="lo_prev_box"><img id="lo_prev_img" src="" alt="찍은 사진 미리보기"></div></div>' +
-      '<label class="lo-cam-btn" id="lo_cam_lbl"><span id="lo_cam_txt">' + lostCamWords().first + '</span><input type="file" id="lo_file" accept="image/*"' + ((typeof CUR !== 'undefined' && CUR === 'lost') ? '' : ' capture="environment"') + ' hidden></label>' +
+      '<button type="button" class="lo-cam-btn" id="lo_cam_btn"><span id="lo_cam_txt">' + lostCamWords().first + '</span></button>' +
+      '<input type="file" id="lo_file" accept="image/*"' + ((typeof CUR !== 'undefined' && CUR === 'lost') ? '' : ' capture="environment"') + ' hidden>' +
     '</div>' +
     '<div id="lo_sec_card">' +
       '<label class="lo-field">카드 번호' +
@@ -8858,9 +9366,13 @@ function lostOpenAdd() {
         '<span class="lo-hint">저장할 때 가운데 8자리는 가리고 앞 4자리·뒤 4자리만 남깁니다</span>' +
         '<span class="lo-hint" id="lo_card_prev">저장될 모양: -</span>' +
       '</label>' +
-      '<label class="lo-field">카드사·이름 (선택)' +
-        '<input type="text" id="lo_card_lbl" class="lo-in" maxlength="60" placeholder="예: 신한카드 / 홍길동">' +
+      '<label class="lo-field">이름 (선택)' +
+        '<input type="text" id="lo_card_owner" class="lo-in" maxlength="30" autocomplete="off" placeholder="카드에 적힌 이름">' +
       '</label>' +
+      '<div class="lo-field">카드사 (선택)' +
+        '<div class="lo-chips" id="lo_card_co">' + cardCoBtnsHtml + '</div>' +
+        '<input type="text" id="lo_card_co_etc" class="lo-in" maxlength="20" autocomplete="off" placeholder="카드사 이름을 적어 주세요" style="display:none;margin-top:6px">' +
+      '</div>' +
     '</div>' +
     '<div id="lo_sec_item" style="display:none">' +
       '<label class="lo-field"><span>물품 이름 <span class="req">필수</span></span>' +
@@ -8870,12 +9382,24 @@ function lostOpenAdd() {
         '<input type="text" id="lo_memo" class="lo-in" maxlength="200" placeholder="색상·브랜드·특이사항 등">' +
       '</label>' +
     '</div>' +
-    '<label class="lo-field">습득 장소 (선택)' +
-      '<input type="text" id="lo_place" class="lo-in" maxlength="60" placeholder="예: 계산대, 매장 입구">' +
-    '</label>' +
-    '<label class="lo-field">접수 담당자 (선택)' +
-      '<input type="text" id="lo_staff" class="lo-in" maxlength="20" value="' + esc(defStaff) + '" placeholder="담당자 이름">' +
-    '</label>' +
+    '<div class="lo-field">습득 장소 (선택)' +
+      '<div class="lo-chips" id="lo_place_chips"></div>' +
+      '<div class="lo-inline-add" id="lo_place_add_box" style="display:none">' +
+        '<input type="text" id="lo_place_new" class="lo-in" maxlength="20" autocomplete="off" placeholder="새 장소 이름 (최대 20자)">' +
+        '<button type="button" class="lo-btn pri lo-sm-btn" id="lo_place_add_ok">저장</button>' +
+        '<button type="button" class="lo-btn lo-sm-btn" id="lo_place_add_no">취소</button>' +
+      '</div>' +
+      '<input type="text" id="lo_place" class="lo-in" maxlength="60" placeholder="예: 계산대, 매장 입구" style="display:none">' +
+    '</div>' +
+    '<div class="lo-field">접수 담당자 (선택)' +
+      '<select id="lo_staff" class="lo-in"></select>' +
+      '<div class="lo-inline-add" id="lo_staff_add_box" style="display:none">' +
+        '<input type="text" id="lo_staff_new" class="lo-in" maxlength="20" autocomplete="off" placeholder="새 담당자 이름 (최대 20자)">' +
+        '<button type="button" class="lo-btn pri lo-sm-btn" id="lo_staff_add_ok">저장</button>' +
+        '<button type="button" class="lo-btn lo-sm-btn" id="lo_staff_add_no">취소</button>' +
+      '</div>' +
+      '<input type="text" id="lo_staff_fb" class="lo-in" maxlength="20" value="' + esc(defStaff) + '" placeholder="담당자 이름" style="display:none">' +
+    '</div>' +
     '<div class="lo-ro-line">습득일: ' + esc(nowStr) + ' · 저장할 때 자동으로 기록됩니다</div>' +
     '<div class="lo-macts">' +
       '<button type="button" class="lo-btn pri" id="lo_add_save">저장</button>' +
@@ -8885,7 +9409,10 @@ function lostOpenAdd() {
   var m = lostModalTrack(modal(html, 'lo-mbox'));
   m.onclick = null;
   m._loCleanup = function () {
+    photoRunId++;
     ocrRunId++;
+    pendingFlip = null;
+    if (typeof lostCamStop === 'function') lostCamStop();
     photoData = '';
     thumbData = '';
     origFile = null;
@@ -8897,22 +9424,286 @@ function lostOpenAdd() {
   var secCard = q('#lo_sec_card');
   var secItem = q('#lo_sec_item');
   var fileInp = q('#lo_file');
-  var camLbl = q('#lo_cam_lbl');
+  var camBtn = q('#lo_cam_btn');
   var camTxt = q('#lo_cam_txt');
   var prevArea = q('#lo_prev_area');
   var prevBox = q('#lo_prev_box');
   var prevImg = q('#lo_prev_img');
+
   var cardInp = q('#lo_card');
   var cardPrev = q('#lo_card_prev');
   var ocrSt = q('#lo_ocr_st');
-  var cardLbl = q('#lo_card_lbl');
+  var cardOwnerInp = q('#lo_card_owner');
+  var cardCoWrap = q('#lo_card_co');
+  var cardCoEtcInp = q('#lo_card_co_etc');
+
   var itemLbl = q('#lo_item_lbl');
   var memoInp = q('#lo_memo');
-  var placeInp = q('#lo_place');
-  var staffInp = q('#lo_staff');
+
+  var placeChips = q('#lo_place_chips');
+  var placeAddBox = q('#lo_place_add_box');
+  var placeNewInp = q('#lo_place_new');
+  var placeAddOk = q('#lo_place_add_ok');
+  var placeAddNo = q('#lo_place_add_no');
+  var placeFbInp = q('#lo_place');
+
+  var staffSel = q('#lo_staff');
+  var staffAddBox = q('#lo_staff_add_box');
+  var staffNewInp = q('#lo_staff_new');
+  var staffAddOk = q('#lo_staff_add_ok');
+  var staffAddNo = q('#lo_staff_add_no');
+  var staffFbInp = q('#lo_staff_fb');
+
   var saveBtn = q('#lo_add_save');
   var cancelBtn = q('#lo_add_cancel');
 
+  /* ---------- 카드사 버튼 ---------- */
+  function paintCardCo() {
+    var btns = cardCoWrap.querySelectorAll('.lo-chip');
+    for (var i = 0; i < btns.length; i++) {
+      var co = btns[i].getAttribute('data-co');
+      btns[i].classList.toggle('on', co === selectedCardCo);
+    }
+    if (selectedCardCo === '기타') {
+      cardCoEtcInp.style.display = '';
+    } else {
+      cardCoEtcInp.style.display = 'none';
+    }
+  }
+
+  cardCoWrap.onclick = function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.lo-chip') : null;
+    if (!btn || !cardCoWrap.contains(btn)) return;
+    var co = btn.getAttribute('data-co') || '';
+    if (selectedCardCo === co) {
+      selectedCardCo = '';
+    } else {
+      selectedCardCo = co;
+    }
+    paintCardCo();
+    if (selectedCardCo === '기타') {
+      cardCoEtcInp.focus();
+    }
+  };
+
+  /* ---------- 습득 장소 버튼 + 새 장소 등록 ---------- */
+  function paintPlaces() {
+    if (placeFallbackMode) {
+      placeChips.style.display = 'none';
+      placeAddBox.style.display = 'none';
+      placeFbInp.style.display = '';
+      return;
+    }
+    placeFbInp.style.display = 'none';
+    placeChips.style.display = '';
+
+    var pHtml = '';
+    for (var i = 0; i < placesList.length; i++) {
+      var p = placesList[i];
+      pHtml += '<button type="button" class="lo-chip' + (p === selectedPlace ? ' on' : '') + '" data-place="' + esc(p) + '">' + esc(p) + '</button>';
+    }
+    pHtml += '<button type="button" class="lo-chip lo-chip-add" id="lo_place_plus">+ 새 장소</button>';
+    placeChips.innerHTML = pHtml;
+  }
+
+  placeChips.onclick = function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.lo-chip') : null;
+    if (!btn || !placeChips.contains(btn)) return;
+    if (btn.id === 'lo_place_plus') {
+      placeAddBox.style.display = '';
+      placeNewInp.value = '';
+      placeNewInp.focus();
+      return;
+    }
+    var p = btn.getAttribute('data-place') || '';
+    selectedPlace = (selectedPlace === p) ? '' : p;
+    paintPlaces();
+  };
+
+  placeAddNo.onclick = function () {
+    placeAddBox.style.display = 'none';
+    placeNewInp.value = '';
+  };
+
+  async function saveNewPlace() {
+    var name = placeNewInp.value.trim().slice(0, 20);
+    if (!name) {
+      toast('장소 이름을 적어 주세요');
+      placeNewInp.focus();
+      return;
+    }
+    placeAddOk.disabled = true;
+    placeAddOk.textContent = '저장 중…';
+    try {
+      var r = await lostApi('meta_add', { kind: 'place', name: name });
+      if (!m.isConnected || mySeq !== LO.seq) return;
+      if (r && r.ok) {
+        if (Array.isArray(r.places)) {
+          placesList = r.places.slice();
+        } else if (placesList.indexOf(name) === -1) {
+          placesList.push(name);
+        }
+        LO.meta = {
+          places: placesList.slice(),
+          staff: Array.isArray(r.staff) ? r.staff.slice() : staffList.slice()
+        };
+        selectedPlace = name;
+        placeAddBox.style.display = 'none';
+        placeNewInp.value = '';
+        paintPlaces();
+        toast(r.dup ? '이미 있는 장소여서 바로 골랐습니다' : '새 장소를 추가했습니다');
+      } else {
+        toast((r && r.error) || '장소를 추가하지 못했습니다');
+      }
+    } catch (err) {
+      if (!m.isConnected || mySeq !== LO.seq) return;
+      toast('장소를 추가하지 못했습니다');
+    } finally {
+      if (m.isConnected && mySeq === LO.seq) {
+        placeAddOk.disabled = false;
+        placeAddOk.textContent = '저장';
+      }
+    }
+  }
+
+  placeAddOk.onclick = function () { saveNewPlace(); };
+  placeNewInp.onkeydown = function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      saveNewPlace();
+    }
+  };
+
+  /* ---------- 접수 담당자 드롭다운 + 새 담당자 등록 ---------- */
+  function paintStaff() {
+    if (staffFallbackMode) {
+      staffSel.style.display = 'none';
+      staffAddBox.style.display = 'none';
+      staffFbInp.style.display = '';
+      return;
+    }
+    staffFbInp.style.display = 'none';
+    staffSel.style.display = '';
+
+    var opts = '<option value="">선택 안 함</option>';
+    var hasSelected = !selectedStaff;
+    for (var i = 0; i < staffList.length; i++) {
+      var s = staffList[i];
+      var sel = (s === selectedStaff) ? ' selected' : '';
+      if (sel) hasSelected = true;
+      opts += '<option value="' + esc(s) + '"' + sel + '>' + esc(s) + '</option>';
+    }
+    if (selectedStaff && !hasSelected) {
+      opts += '<option value="' + esc(selectedStaff) + '" selected>' + esc(selectedStaff) + '</option>';
+    }
+    opts += '<option value="__NEW__">+ 새 담당자</option>';
+    staffSel.innerHTML = opts;
+  }
+
+  staffSel.onchange = function () {
+    if (staffSel.value === '__NEW__') {
+      staffAddBox.style.display = '';
+      staffNewInp.value = '';
+      staffNewInp.focus();
+    } else {
+      selectedStaff = staffSel.value;
+      staffAddBox.style.display = 'none';
+      staffNewInp.value = '';
+    }
+  };
+
+  staffAddNo.onclick = function () {
+    staffAddBox.style.display = 'none';
+    staffNewInp.value = '';
+    paintStaff();
+  };
+
+  async function saveNewStaff() {
+    var name = staffNewInp.value.trim().slice(0, 20);
+    if (!name) {
+      toast('담당자 이름을 적어 주세요');
+      staffNewInp.focus();
+      return;
+    }
+    staffAddOk.disabled = true;
+    staffAddOk.textContent = '저장 중…';
+    try {
+      var r = await lostApi('meta_add', { kind: 'staff', name: name });
+      if (!m.isConnected || mySeq !== LO.seq) return;
+      if (r && r.ok) {
+        if (Array.isArray(r.staff)) {
+          staffList = r.staff.slice();
+        } else if (staffList.indexOf(name) === -1) {
+          staffList.push(name);
+        }
+        LO.meta = {
+          places: Array.isArray(r.places) ? r.places.slice() : placesList.slice(),
+          staff: staffList.slice()
+        };
+        selectedStaff = name;
+        staffAddBox.style.display = 'none';
+        staffNewInp.value = '';
+        paintStaff();
+        toast(r.dup ? '이미 있는 담당자여서 바로 골랐습니다' : '새 담당자를 추가했습니다');
+      } else {
+        toast((r && r.error) || '담당자를 추가하지 못했습니다');
+      }
+    } catch (err) {
+      if (!m.isConnected || mySeq !== LO.seq) return;
+      toast('담당자를 추가하지 못했습니다');
+    } finally {
+      if (m.isConnected && mySeq === LO.seq) {
+        staffAddOk.disabled = false;
+        staffAddOk.textContent = '저장';
+      }
+    }
+  }
+
+  staffAddOk.onclick = function () { saveNewStaff(); };
+  staffNewInp.onkeydown = function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      saveNewStaff();
+    }
+  };
+
+  /* 서버에서 장소·담당자 목록 불러오기 */
+  paintPlaces();
+  paintStaff();
+  (async function () {
+    try {
+      var r = await lostApi('meta', {});
+      if (!m.isConnected || mySeq !== LO.seq) return;
+      if (r && r.ok) {
+        placesList = (Array.isArray(r.places) && r.places.length)
+          ? r.places.slice()
+          : LOST_DEFAULT_PLACES.slice();
+        staffList = Array.isArray(r.staff) ? r.staff.slice() : [];
+        LO.meta = { places: placesList.slice(), staff: staffList.slice() };
+        placeFallbackMode = false;
+        staffFallbackMode = false;
+        paintPlaces();
+        if (staffSel.value !== '__NEW__') {
+          paintStaff();
+        }
+      } else if (!metaLoaded) {
+        placeFallbackMode = true;
+        staffFallbackMode = true;
+        paintPlaces();
+        paintStaff();
+      }
+    } catch (err) {
+      if (!m.isConnected || mySeq !== LO.seq) return;
+      if (!metaLoaded) {
+        placeFallbackMode = true;
+        staffFallbackMode = true;
+        paintPlaces();
+        paintStaff();
+      }
+    }
+  })();
+
+  /* ---------- OCR 및 카드번호 ---------- */
   function setOcrStatus(cls, text) {
     if (!text) {
       ocrSt.className = 'lo-ocr';
@@ -8937,6 +9728,21 @@ function lostOpenAdd() {
     };
     lostRunOcr(file, cancelled).then(function (found) {
       if (cancelled()) return;
+
+      /* 뒤집은 판에서 카드번호를 찾았으면 저장할 사진과 작은 사진도 좌우 되돌림 */
+      if (found && found.flipped && origFile === file && !saving) {
+        var flipTask = lostResizePhoto(file, true).then(function (fixed) {
+          if (!m.isConnected || mySeq !== LO.seq || origFile !== file || saving) return;
+          photoData = fixed.photo;
+          thumbData = fixed.thumb;
+          prevImg.src = photoData;
+        }).catch(function () {});
+        pendingFlip = flipTask;
+        flipTask.then(function () {
+          if (pendingFlip === flipTask) pendingFlip = null;
+        });
+      }
+
       if (userEditedCard) {
         setOcrStatus('', '');
         return;
@@ -8967,6 +9773,7 @@ function lostOpenAdd() {
     });
   }
 
+  /* ---------- 종류 전환 & 입력 이벤트 ---------- */
   function setKind(k) {
     kind = k;
     btnCard.classList.toggle('on', k === '카드');
@@ -8993,60 +9800,129 @@ function lostOpenAdd() {
     if (photoData) lostLightbox(photoData);
   };
 
-  fileInp.onchange = async function () {
+  /* ---------- 사진 촬영 (라이브 카메라 + 폴백) ---------- */
+  async function handlePhotoFile(file) {
     LO.lastAct = Date.now();
-    var file = fileInp.files && fileInp.files[0];
-    fileInp.value = '';
     if (!file) return;
     origFile = file;
-    camLbl.classList.remove('lo-bad');
+    pendingFlip = null;
+    var thisPhoto = ++photoRunId;
+    ocrRunId++;
+    camBtn.classList.remove('lo-bad');
     camTxt.textContent = '사진 처리 중…';
     try {
-      var resized = await lostResizePhoto(file);
-      if (!m.isConnected || mySeq !== LO.seq) return;
+      var resized = await lostResizePhoto(file, false);
+      if (!m.isConnected || mySeq !== LO.seq || thisPhoto !== photoRunId) return;
       photoData = resized.photo;
       thumbData = resized.thumb;
       prevImg.src = photoData;
       prevArea.style.display = '';
-      camLbl.classList.add('alt');
+      camBtn.classList.add('alt');
       camTxt.textContent = lostCamWords().again;
       if (kind === '카드' && !userEditedCard) {
         startOcr(file);
       }
     } catch (err) {
-      if (!m.isConnected || mySeq !== LO.seq) return;
+      if (!m.isConnected || mySeq !== LO.seq || thisPhoto !== photoRunId) return;
       origFile = null;
       camTxt.textContent = photoData ? lostCamWords().again : lostCamWords().first;
       toast((err && err.message) || '사진을 처리하지 못했습니다');
     }
+  }
+
+  /* PC 화면(CUR==='lost')에서는 라이브 카메라를 열지 않고 사진 파일을 고른다 */
+  var isPcScreen = (typeof CUR !== 'undefined' && CUR === 'lost');
+
+  camBtn.onclick = function () {
+    LO.lastAct = Date.now();
+    if (isPcScreen || camFallbackOnly || typeof lostCamOpen !== 'function') {
+      fileInp.click();
+      return;
+    }
+    lostCamOpen({
+      onCapture: function (blob) {
+        if (!m.isConnected || mySeq !== LO.seq) return;
+        handlePhotoFile(blob);
+      },
+      onFallback: function () {
+        if (!m.isConnected || mySeq !== LO.seq) return;
+        camFallbackOnly = true;
+        fileInp.click();
+      }
+    });
   };
 
+  fileInp.onchange = function () {
+    var file = fileInp.files && fileInp.files[0];
+    fileInp.value = '';
+    if (file) handlePhotoFile(file);
+  };
+
+  /* ---------- 닫기 / 저장 ---------- */
   function isDirty() {
     if (photoData) return true;
     if (dig(cardInp.value)) return true;
-    if (cardLbl.value.trim()) return true;
+    if (cardOwnerInp.value.trim()) return true;
+    if (selectedCardCo) return true;
+    if (cardCoEtcInp.value.trim()) return true;
     if (itemLbl.value.trim()) return true;
     if (memoInp.value.trim()) return true;
-    if (placeInp.value.trim()) return true;
+    if (placeFallbackMode) {
+      if (placeFbInp.value.trim()) return true;
+    } else if (selectedPlace) {
+      return true;
+    }
     return false;
   }
 
   cancelBtn.onclick = function () {
     if (saving) return;
     if (isDirty() && !confirm('적은 내용을 지울까요?')) return;
+    if (typeof lostCamStop === 'function') lostCamStop();
     m.close();
   };
 
   saveBtn.onclick = async function () {
     if (saving) return;
+    if (typeof lostCamStop === 'function') lostCamStop();
+
+    if (pendingFlip) {
+      saving = true;
+      saveBtn.disabled = true;
+      saveBtn.textContent = '사진 정리 중…';
+      try {
+        await pendingFlip;
+      } catch (e) {}
+      saving = false;
+      saveBtn.disabled = false;
+      saveBtn.textContent = '저장';
+      if (!m.isConnected || mySeq !== LO.seq) return;
+    }
+
     if (!photoData || !thumbData) {
-      camLbl.classList.add('lo-bad');
+      camBtn.classList.add('lo-bad');
       toast('사진을 먼저 찍어 주세요');
       return;
     }
+
+    if (!placeFallbackMode && placeAddBox.style.display !== 'none' && placeNewInp.value.trim()) {
+      toast('새 장소 저장 버튼을 먼저 눌러 주세요');
+      placeNewInp.focus();
+      return;
+    }
+
+    if (!staffFallbackMode && staffSel.value === '__NEW__' && staffNewInp.value.trim()) {
+      toast('새 담당자 저장 버튼을 먼저 눌러 주세요');
+      staffNewInp.focus();
+      return;
+    }
+
     var cardMasked = '';
+    var cardCoVal = '';
+    var ownerVal = '';
     var labelVal = '';
     var memoVal = '';
+
     if (kind === '카드') {
       var cardDig = dig(cardInp.value);
       if (cardDig.length < 4) {
@@ -9056,7 +9932,19 @@ function lostOpenAdd() {
         return;
       }
       cardMasked = lostMaskCard(cardDig);
-      labelVal = cardLbl.value.trim().slice(0, 60);
+      ownerVal = cardOwnerInp.value.trim().slice(0, 30);
+      if (selectedCardCo === '기타') {
+        var etcCo = cardCoEtcInp.value.trim().slice(0, 20);
+        cardCoVal = etcCo || '기타';
+      } else {
+        cardCoVal = selectedCardCo.slice(0, 20);
+      }
+      /* 기존 목록/검색 호환용 label도 함께 채움 */
+      if (cardCoVal && ownerVal) {
+        labelVal = (cardCoVal + ' / ' + ownerVal).slice(0, 60);
+      } else {
+        labelVal = (cardCoVal || ownerVal).slice(0, 60);
+      }
     } else {
       labelVal = itemLbl.value.trim().slice(0, 60);
       if (!labelVal) {
@@ -9067,8 +9955,14 @@ function lostOpenAdd() {
       }
       memoVal = memoInp.value.trim().slice(0, 200);
     }
-    var placeVal = placeInp.value.trim().slice(0, 60);
-    var staffVal = staffInp.value.trim().slice(0, 20);
+
+    var placeVal = placeFallbackMode
+      ? placeFbInp.value.trim().slice(0, 60)
+      : selectedPlace.slice(0, 60);
+
+    var staffVal = staffFallbackMode
+      ? staffFbInp.value.trim().slice(0, 20)
+      : (staffSel.value === '__NEW__' ? selectedStaff : staffSel.value).trim().slice(0, 20);
 
     saving = true;
     saveBtn.disabled = true;
@@ -9078,6 +9972,8 @@ function lostOpenAdd() {
       kind: kind,
       label: labelVal,
       card: cardMasked,
+      card_co: cardCoVal,
+      owner: ownerVal,
       place: placeVal,
       memo: memoVal,
       staff: staffVal,
