@@ -325,6 +325,19 @@ body.kiosk-mode .kfoot{margin-top:auto;padding-top:24px;display:flex;align-items
 .pad.bad{border-color:var(--bad);background:var(--bad-soft)}
 .req{font-size:12px;color:var(--bad);font-weight:700;margin-left:4px}
 @media (max-width:640px){.kbtns{grid-template-columns:1fr}.kb{padding:30px 12px}}
+.kbtns-one{display:grid;grid-template-columns:1fr;gap:14px}
+.kend{margin-top:16px;padding:18px 20px;border-radius:16px;border:2px solid var(--accent);background:var(--accent-soft)}
+.kend.empty{border-color:var(--line);background:var(--bg);opacity:.78}
+.kend-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.kend-hd h2{margin:0;font-size:20px;color:var(--ink)}
+.kend-msg{margin:0;font-size:16px;font-weight:600;color:var(--ink)}
+.kend.empty .kend-msg{font-weight:500;color:var(--dim)}
+.kend-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:14px}
+.kend-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-height:72px;padding:14px 18px;border-radius:14px;border:2px solid var(--accent);background:var(--panel);color:var(--ink);font-size:20px;cursor:pointer;text-align:left;width:100%}
+.kend-btn:hover{background:var(--bg)}
+.kend-nm{font-size:22px;font-weight:700;color:var(--ink);line-height:1.25}
+.kend-meta{font-size:15px;font-weight:500;color:var(--dim)}
+.kend-cta{font-size:15px;font-weight:700;color:var(--accent);margin-top:2px}
 </style>
 <style>
 .gr tr.grp td{background:var(--bg);font-size:12px;font-weight:700;color:var(--dim);text-align:left;padding:3px 8px}
@@ -4437,7 +4450,7 @@ function sigDialog(){
   if(del)del.onclick=()=>{if(!confirm('저장된 내 서명을 삭제할까요?'))return;delete SIGS[ME.id];saveSigs();toast('서명을 삭제했습니다');m.close();route()};
   m.querySelector('#sgcls').onclick=()=>m.close();
 }
-const APP_VER='v101';
+const APP_VER='v102';
 /* 지금 올라간 파일의 버전을 모든 화면 오른쪽 아래에 표시 */
 try{const vb=document.createElement('div');vb.id='appver';vb.textContent='AMIGO '+APP_VER;vb.style.cssText='position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:210;font:700 11px/1.6 sans-serif;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none';document.body.appendChild(vb)}catch(e){}
 function renderLogin(){
@@ -7799,8 +7812,11 @@ function kioskView(){
       <div class="plist">${todayFL.map(x=>`<div class="kc done"><span class="nm">${esc(x.school)}</span><span>${esc(x.time)} · 인솔자 ${x.teachers}명 · 참여자 ${x.students}명</span></div>`).join('')||'<span class="small">오늘 등록된 현장실습 참여 기록이 없습니다.</span>'}</div>`;
     }
   }else if(K.step==='home'){
-    const T=todayAll(),o=T.filter(l=>!l.end);
-    body=`<div class="kbtns"><button class="kb pri" data-k="start">봉사 시작</button><button class="kb" data-k="end">봉사 종료</button></div><h2 style="margin:18px 0 4px">오늘 봉사 (${T.length}명) <span class="small">봉사 중 ${o.length} · 완료 ${T.length-o.length}</span></h2><p class="small" style="margin-top:0">끝낼 때는 "봉사 중"인 본인 이름을 눌러 주세요. 오늘 봉사하신 분은 끝난 뒤에도 이 목록에 남고, 내일은 사라집니다.</p><div class="plist" id="kopen">${T.map(l=>{const p=personOf(l.pid);return l.end?`<div class="kc done"><span class="nm">${esc(mk.name(p.name))}</span><span>${l.start.slice(0,5)}~${l.end.slice(0,5)} · ${fmtMin(minsBetween(l.start,l.end))} <b class="okc">완료</b></span></div>`:`<button class="kc" data-k="pick" data-id="${l.id}"><span class="nm">${esc(mk.name(p.name))}</span><span>${l.start.slice(0,5)} 시작 · <b>봉사 중</b></span></button>`}).join('')||'<span class="small">오늘 봉사를 시작한 분이 없습니다.</span>'}</div>`;
+    const T=todayAll(),o=T.filter(l=>!l.end),done=T.filter(l=>!!l.end);
+    const endBox=o.length
+      ?`<div class="kend"><div class="kend-hd"><h2>봉사를 마치려면</h2><span class="small">지금 봉사 중 ${o.length}명</span></div><p class="kend-msg">봉사를 마치셨나요? 아래에서 본인 이름을 눌러 주세요</p><div class="kend-list">${o.map(l=>{const p=personOf(l.pid)||{name:''};return `<button type="button" class="kend-btn" data-k="pick" data-id="${l.id}"><span class="kend-nm">${esc(mk.name(p.name))}</span><span class="kend-meta">${l.start.slice(0,5)} 시작 · 봉사 중</span><span class="kend-cta">지금 누르면 끝납니다</span></button>`}).join('')}</div></div>`
+      :`<div class="kend empty"><div class="kend-hd"><h2>봉사를 마치려면</h2></div><p class="kend-msg">지금 봉사 중인 분이 없습니다. 먼저 [봉사 시작]을 눌러 주세요</p></div>`;
+    body=`<div class="kbtns-one"><button type="button" class="kb pri" data-k="start">봉사 시작</button></div>${endBox}<h2 style="margin:20px 0 6px">오늘 마친 봉사 (${done.length}명)</h2><div class="plist" id="kopen">${done.map(l=>{const p=personOf(l.pid)||{name:''};return `<div class="kc done"><span class="nm">${esc(mk.name(p.name))}</span><span>${l.start.slice(0,5)}~${l.end.slice(0,5)} · ${fmtMin(minsBetween(l.start,l.end))} <b class="okc">완료</b></span></div>`}).join('')||'<span class="small">오늘 마친 봉사가 아직 없습니다.</span>'}</div>`;
   }else if(K.step==='phone'){
     body=`<h2>전화번호를 눌러 주세요</h2><div class="kd" id="kd">${esc(fmtPhone(K.buf||'')||' ')}</div>${keypad()}<div class="row" style="margin-top:14px"><button class="btn" data-k="home">처음으로</button></div>`;
   }else if(K.step==='newp'){
@@ -7876,7 +7892,6 @@ function kioskBind(){
     const b=e.target.closest('[data-k]');if(!b)return;const a=b.dataset.k;
     if(a==='home')kGo('home');
     else if(a==='start')kGo('phone',{buf:'',date:kDate(),startAt:kTime(),rid:hex8()});
-    else if(a==='end'){toast('아래 "지금 봉사 중" 목록에서 본인 이름을 눌러 주세요');const o=$('#kopen');if(o)o.scrollIntoView({block:'center'})}
     else if(a==='pick'){const f=KF[b.dataset.id];if(f&&f.until>Date.now()){toast('잠시 후 다시 시도해 주세요');return}kGo('auth',{lid:b.dataset.id,buf:''})}
     else if(a==='newsave')kNewSave();
     else if(a==='ssave')kStartSave();
@@ -7979,7 +7994,7 @@ function lostEnsureCss() {
     '.lo-tab-badge{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:700;background:#c62828;color:#fff;line-height:1.25;vertical-align:middle}',
     '[data-km="lost"]{word-break:keep-all}',
     '.lo-wrap{width:100%;max-width:100%;box-sizing:border-box}',
-    '.lo-top-btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}',
+    '.lo-top-btns{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px}',
     '.lo-big-btn{min-height:68px;font-size:21px;font-weight:700;border-radius:16px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 14px;box-sizing:border-box;width:100%}',
     '.lo-big-btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}',
     '.lo-subtabs{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}',
@@ -8891,7 +8906,6 @@ function lostView() {
   var topHtml =
     '<div class="lo-top-btns">' +
       '<button type="button" class="lo-big-btn pri" data-lo="add">분실물 접수</button>' +
-      '<button type="button" class="lo-big-btn" data-lo="find">찾아가기</button>' +
     '</div>' +
     '<div class="lo-subtabs">' +
       '<button type="button" class="lo-tab-main' + (curTab === 'open' ? ' on' : '') + '" data-lo="tab" data-lo-tab="open">보관 중 ' + openCnt + '</button>' +
@@ -8970,16 +8984,6 @@ function lostBind(w) {
     var act = el.getAttribute('data-lo');
     if (act === 'add') {
       lostOpenAdd();
-    } else if (act === 'find') {
-      if (LO.tab !== 'open') {
-        LO.tab = 'open';
-        if (typeof route === 'function') route();
-      }
-      toast('찾으시는 물건의 사진을 눌러 주세요. 카드는 검색칸에 뒤 4자리를 적어도 됩니다');
-      setTimeout(function () {
-        var inp = document.getElementById('lo_q');
-        if (inp && inp.scrollIntoView) inp.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      }, 30);
     } else if (act === 'tab') {
       var nt = el.getAttribute('data-lo-tab');
       if (nt === 'open' || nt === 'done') {
@@ -18732,7 +18736,7 @@ function mySatCard(){
     const locked=otLocked(otT(ME),d.slice(0,7));
     const linkedUse=Array.isArray(uses)&&uses.find(u=>u&&u.satKey===pk&&!u.x);
     const wkBtns=wkDays.map(wd=>{
-      const isH=HOLI.some(h=>h[0]===wd),on=pd===wd;
+      const isH=isPubHol(wd),on=pd===wd;
       return `<button type="button" class="btn sm ${on?'pri':''} satwd" data-key="${key}" data-d="${d}" data-wd="${wd}" style="flex:0 0 auto;width:auto;padding:4px 8px">${KD[dow(wd)]}(${wd.slice(8)})${isH?'·휴':''}</button>`;
     }).join('');
     return `<tr>
@@ -19725,7 +19729,7 @@ function setupPw(a,first){
     m.close();if(first){await srvRoster();const meAcc=ACCTS.find(x=>x.id===a.id)||a;ME=meAcc;KVL.uid=meAcc.id;await kvSync(true);setMe(meAcc)}else toast('비밀번호를 바꿨습니다')};
   $('#p1').focus();
 }
-const KV_ALL_KEYS=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','trips','rbtrips','seal','sigs','sinfo','saudit','sheeturls'];
+const KV_ALL_KEYS=['leave','dledger','rot','holov','hollog','holidays','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','trips','rbtrips','seal','sigs','sinfo','saudit','sheeturls'];
 function kvClearLocal(){
   try{if(typeof KVL!=='undefined'){Object.keys(KVL.t||{}).forEach(k=>clearTimeout(KVL.t[k]));KVL.t={};KVL.ver={};KVL.last={};KVL.pend=null;KVL.uid=null}}catch(e){}
   KV_ALL_KEYS.concat('lvadj').forEach(k=>{if(pvKeep(k))return;try{localStorage.removeItem('gw_'+k)}catch(e){}});
@@ -19946,8 +19950,8 @@ function slotsOf(kind,date){
 }
 
 /* ===== block21: 공유 데이터 서버 동기화 (GitHub 배포본) — 연가·대휴·당직·공휴일 등을 서버(Supabase)에 보관 ===== */
-const KVK=['leave','dledger','rot','holov','hollog','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','trips','rbtrips','seal','sigs','sinfo','saudit','sheeturls'];
-const KVNAME={leave:'연가 기록',dledger:'문서대장',rot:'당직 로테이션',holov:'공휴일 근무 편성',hollog:'공휴일 변경 이력',duties:'업무 목록',uses:'대휴 사용',earns:'대휴 발생',grants:'대리 권한',fgrants:'기능 공개 권한',vol:'자원봉사',doc:'작성 중인 문서',docx:'문서 설정',bposts:'게시글',bcmts:'댓글',man:'매뉴얼',sch:'영업팀 일정',otm:'초과근무 월결재',ote:'초과근무 내역',trips:'출장명령서',rbtrips:'로드북 기록',seal:'기관 직인 이미지',sigs:'개인 서명 이미지',sinfo:'직원 상세·민감정보',saudit:'민감정보 열람 기록',sheeturls:'구글 시트 연결 주소'};
+const KVK=['leave','dledger','rot','holov','hollog','holidays','duties','uses','earns','grants','fgrants','vol','doc','docx','bposts','bcmts','man','sch','otm','ote','trips','rbtrips','seal','sigs','sinfo','saudit','sheeturls'];
+const KVNAME={leave:'연가 기록',dledger:'문서대장',rot:'당직 로테이션',holov:'공휴일 근무 편성',hollog:'공휴일 변경 이력',holidays:'공휴일 목록',duties:'업무 목록',uses:'대휴 사용',earns:'대휴 발생',grants:'대리 권한',fgrants:'기능 공개 권한',vol:'자원봉사',doc:'작성 중인 문서',docx:'문서 설정',bposts:'게시글',bcmts:'댓글',man:'매뉴얼',sch:'영업팀 일정',otm:'초과근무 월결재',ote:'초과근무 내역',trips:'출장명령서',rbtrips:'로드북 기록',seal:'기관 직인 이미지',sigs:'개인 서명 이미지',sinfo:'직원 상세·민감정보',saudit:'민감정보 열람 기록',sheeturls:'구글 시트 연결 주소'};
 const KVL={ver:(()=>{try{return JSON.parse(localStorage.getItem('gw_kvmeta')||'{}')}catch(e){return{}}})(),last:{},t:{},pend:null,uid:null,busy:false,at:''};
 const kvSave=()=>{try{localStorage.setItem('gw_kvmeta',JSON.stringify(KVL.ver))}catch(e){}};
 /* v94: 여러 명이 같은 때 휴가·대휴·초과근무를 고쳐도 서로 지우지 않게, 겹치면 줄 단위로 합침.
@@ -21093,6 +21097,8 @@ const ctKindName=c=>c.kind==='공사'?'공사명':c.kind==='용역'?'용역명':
 .ctpg .blank{color:#b00}
 .ctvbar .btn{white-space:nowrap;flex:0 0 auto}
 .ctpg.cc th,.ctpg.cc td{padding:5px 9px;font-size:13.4px;line-height:1.42}
+.ctpg.cc .ct-it th,.ctpg.cc .ct-it td{padding:2.5px 8px}
+.ctpg.cc.tight th,.ctpg.cc.tight td{line-height:1.3}.ctpg.cc.tight .ct-it th,.ctpg.cc.tight .ct-it td{padding:1.5px 8px}
 .ctpg .nl{padding-left:1.4em;text-indent:0}
 .ctpg .nl div{padding-left:1.3em;text-indent:-1.3em;margin:1px 0}
 .ctpgw{transform-origin:0 0}
@@ -21169,14 +21175,47 @@ function ctPgIntegrity(c){return `<div class="ctpg" style="padding:52px 58px 46p
 <p class="ind" style="margin:0 0 8px">위 청렴계약이행서약은 상호신뢰를 바탕으로 한 약속으로써 반드시 지킬 것이며, 낙찰자로 결정될시 본 서약내용을 그대로 계약특수조건으로 계약하여 이행하고, 입찰참가자격제한, 계약해지 등 굿윌의 조치와 관련하여 당사가 굿윌을 상대로 손해배상을 청구하거나 당사를 배제하는 입찰에 관하여 민·형사상 이의를 제기하지 않을 것을 서약합니다.</p>
 <div class="ctr" style="font-size:15px;letter-spacing:.15em;margin:8px 0 6px">${ctDDot(c.cdate)}</div>
 <div style="text-align:right;font-size:15px;font-weight:700">서 약 자 : ${ctBlank(c.vname)} 대표 ${ctBlank(c.vceo)} (인/서명)</div></div>`}
-function ctPgContract(c){const it=c._items,sum=it.reduce((s,x)=>s+ctNum(x.a),0);
+/* v102 표준계약서 바깥 여백: 도장 칸을 넓혀(발주처·계약상대자) 내용이 많으면 A4 한 장을 넘길 수 있다.
+   .ctpg 는 높이가 고정(1123px)이고 넘치면 잘리므로, 화면 밖에서 한 번 그려 재 보고
+   넉넉한 여백부터 차례로 들어가는 단계를 고른다. 발주처·계약상대자 줄간격은 어느 단계에서도 그대로 둔다.
+   (글꼴은 PC에 깔린 명조체를 쓰므로 그 PC에서 잰 값이 곧 인쇄·PDF 값이다) */
+const CT_LV=[{p:'40px 50px 32px'},{p:'24px 50px 20px'},{p:'14px 50px 12px'},{p:'12px 50px 10px',t:1}];
+/* 화면에 그릴 수 없을 때 쓰는 어림값(넉넉하지 않게 잡음) */
+const CT_PAD=(c,it)=>{
+  const em=s=>[...String(s||'')].reduce((a,ch)=>a+(/[\u3131-\uD7A3\u4E00-\u9FFF]/.test(ch)?1:ch===' '?0.3:0.56),0);
+  const lines=(s,w)=>Math.max(1,Math.ceil(em(s)/w));
+  const W=30, n=Math.min(6,it.length||1), rows=n+(it.length>1?1:0);
+  const att=['integrity','pledge','reason'].filter(k=>c.docs&&c.docs[k]).length;
+  const etc=String(c.etc||'').split('\n').reduce((a,l)=>a+lines(l,W),0);
+  let h=854+25*(rows-1)+(att?3+20*att:0)+20.4*Math.max(0,etc-2);
+  h+=32.6*(lines(c.vaddr,W)-1)+32.6*(lines(c.vname,W)-1)+20.4*(lines(c.title,W)-1)+20.4*(lines(c.place,W)-1);
+  return h<=1043?0:h<=1071?1:h<=1089?2:3;
+};
+const CT_FIT=(make,guess)=>{
+  let m=null;
+  try{if(document.body){m=document.createElement('div');m.style.cssText='position:fixed;left:-10000px;top:0;width:794px;visibility:hidden;pointer-events:none;contain:layout';document.body.appendChild(m)}}catch(e){m=null}
+  if(!m)return make(guess);
+  try{
+    for(let l=0;l<CT_LV.length;l++){
+      const h=make(l);m.innerHTML=h;const pg=m.firstElementChild,kids=pg?[...pg.children]:[];
+      if(!pg||!pg.offsetHeight||!kids.length)return make(guess);
+      const top=pg.getBoundingClientRect().top,bot=kids[kids.length-1].getBoundingClientRect().bottom;
+      if(bot-top+parseFloat(getComputedStyle(pg).paddingBottom)<=pg.offsetHeight-2)return h;
+    }
+    return make(CT_LV.length-1);
+  }catch(e){return make(guess)}
+  finally{m.remove()}
+};
+function ctPgContract(c,lv){const it=c._items,sum=it.reduce((s,x)=>s+ctNum(x.a),0);
+ if(lv==null)return CT_FIT(l=>ctPgContract(c,l),CT_PAD(c,it));
+ const ctPad=CT_LV[lv]||CT_LV[0];
  const att=[['integrity','청렴계약이행서약서'],['pledge','수의계약 각서'],['reason','수의계약사유서']].filter(([k])=>c.docs[k]).map(([,n])=>n);
- return `<div class="ctpg cc" style="padding:44px 50px 36px;font-size:13.6px;line-height:1.5"><table style="margin:0;border:1.5px solid #333">
+ return `<div class="ctpg cc${ctPad.t?' tight':''}" style="padding:${ctPad.p};font-size:13.6px;line-height:1.5"><table style="margin:0;border:1.5px solid #333">
 <tr><td colspan="2" rowspan="2" style="font-size:21px;font-weight:800;text-align:center;letter-spacing:.02em">물품제조·구매(용역) 등 표준계약서</td><td style="width:200px;font-size:13.5px">계약번호 제 &nbsp; &nbsp; &nbsp; 호</td></tr>
 <tr><td style="font-size:13.5px">공고번호 제 &nbsp; &nbsp; &nbsp; 호</td></tr></table>
 <table style="margin:0;border:1.5px solid #333;border-top:0"><colgroup><col style="width:42px"><col style="width:190px"><col></colgroup>
-<tr><th rowspan="2" style="line-height:1.4">계<br>약<br>자</th><th>발주처</th><td>${CT_ORG}</td></tr>
-<tr><th>계약상대자</th><td style="line-height:1.5">· 상 &nbsp; 호 : ${ctBlank(c.vname)}<br>· 주 &nbsp; 소 : ${ctBlank(c.vaddr)}<br>· 대표자 : ${ctBlank(c.vceo)}<br>· 사업자등록번호 : ${ctBlank(c.vbiz)}<br>· 전화번호 : ${esc(c.vtel||'')}</td></tr>
+<tr><th rowspan="2" style="line-height:1.4">계<br>약<br>자</th><th>발주처</th><td style="padding:14px 10px;line-height:2.2;height:56px">${CT_ORG}</td></tr>
+<tr><th>계약상대자</th><td style="padding:12px 10px;line-height:2.4">· 상 &nbsp; 호 : ${ctBlank(c.vname)}<br>· 주 &nbsp; 소 : ${ctBlank(c.vaddr)}<br>· 대표자 : ${ctBlank(c.vceo)}<br>· 사업자등록번호 : ${ctBlank(c.vbiz)}<br>· 전화번호 : ${esc(c.vtel||'')}</td></tr>
 <tr><th rowspan="9" style="line-height:1.4">계<br>약<br>내<br>용</th><th>계약명</th><td>${ctBlank(c.title)}</td></tr>
 <tr><th>계약금액</th><td>금 ${ctW(c.amt)}원정(금 ${wonKor(c.amt)}원정) VAT포함</td></tr>
 <tr><th>총제조부기금액</th><td>금 ${ctW(c.amt)}원정(금 ${wonKor(c.amt)}원정) VAT포함</td></tr>
@@ -21186,12 +21225,12 @@ function ctPgContract(c){const it=c._items,sum=it.reduce((s,x)=>s+ctNum(x.a),0);
 <tr><th>계약기간<br>(납품일자)</th><td>${ctDDot(c.start)} ~ ${ctDDot(c.end)}</td></tr>
 <tr><th>납품장소</th><td>${esc(c.place||'')}</td></tr>
 <tr><th>기타사항<br>(A/S기간등)</th><td style="white-space:pre-line">${esc(c.etc||'')}</td></tr>
-<tr><td colspan="3" style="padding:10px 16px;line-height:1.6"><p class="ind" style="margin:0 0 6px">발주처 ${CT_ORG}과 계약상대자 ${ctBlank(c.vname)}은 계약문서에 의하여 위 ${c.kind==='물품'?'물품에 대한 구매계약':c.kind+'에 대한 계약'}을 체결하고 신의에 따라 성실히 계약상의 의무를 이행할 것을 확약하며, 이 계약의 증거로서 계약서를 작성하여 당사자가 기명날인한 후 각각 1통씩 보관한다.</p>
+<tr><td colspan="3" style="padding:6px 14px;line-height:1.45"><p class="ind" style="margin:0 0 6px">발주처 ${CT_ORG}과 계약상대자 ${ctBlank(c.vname)}은 계약문서에 의하여 위 ${c.kind==='물품'?'물품에 대한 구매계약':c.kind+'에 대한 계약'}을 체결하고 신의에 따라 성실히 계약상의 의무를 이행할 것을 확약하며, 이 계약의 증거로서 계약서를 작성하여 당사자가 기명날인한 후 각각 1통씩 보관한다.</p>
 ${att.length?`<div style="padding-left:6px">붙임 ${att.map((n,i)=>(i?'<br><span style="padding-left:3em"></span>':'')+(i+1)+'. '+n+' 1부.').join('')} &nbsp;끝.</div>`:''}
-<div class="ctr" style="font-weight:700;font-size:14.5px;margin:8px 0 6px">${ctDDot(c.cdate)}</div>
+<div class="ctr" style="font-weight:700;font-size:14.5px;margin:4px 0 4px">${ctDDot(c.cdate)}</div>
 <div style="padding-left:150px;line-height:1.85">${(()=>{const o=ctMk(c,'contract.owner',c.oceo);return `발 주 처 &nbsp; ${CT_ORG} &nbsp;대표 ${ctBlank(o.n,'(대표)')} &nbsp; &nbsp; ${o.m}`})()}<br>계약상대자 &nbsp; &nbsp; ${ctBlank(c.vname)} &nbsp;대표 ${ctBlank(c.vceo)} &nbsp; &nbsp; (인)</div></td></tr>
-<tr><td colspan="3" style="padding:10px 14px"><div class="ctr" style="font-weight:800;letter-spacing:.3em;margin:0 0 6px">${c.kind==="물품"?"물품":c.kind}내역서</div>
-<table style="margin:0" class="num"><tr><th>${c.kind==="물품"?"품명":"항목"}</th><th>규격</th><th style="width:60px">단위</th><th style="width:80px">수량</th><th style="width:100px">단가</th><th style="width:120px">금액</th></tr>
+<tr><td colspan="3" style="padding:6px 14px"><div class="ctr" style="font-weight:800;letter-spacing:.3em;margin:0 0 4px">${c.kind==="물품"?"물품":c.kind}내역서</div>
+<table style="margin:0" class="num ct-it"><tr><th>${c.kind==="물품"?"품명":"항목"}</th><th>규격</th><th style="width:60px">단위</th><th style="width:80px">수량</th><th style="width:100px">단가</th><th style="width:120px">금액</th></tr>
 ${(it.length?it:[{n:'',s:'',u:'',q:'',p:'',a:''}]).slice(0,6).map(x=>`<tr><td style="text-align:center">${esc(x.n)}</td><td style="text-align:center">${esc(x.s)}</td><td style="text-align:center">${esc(x.u)}</td><td>${x.q!==''?ctW(x.q):''}</td><td>${x.p!==''?esc(String(x.p).includes('.')?x.p:ctW(x.p)):''}</td><td>${x.a!==''?ctW(x.a):''}</td></tr>`).join('')}
 ${it.length>1?`<tr><th colspan="5">합계</th><td><b>${ctW(sum)}</b></td></tr>`:''}</table></td></tr></table></div>`}
 function ctPgDeposit(c){const days=(c.start&&c.end)?ctDays(c.start,c.end)+1:'';return `<div class="ctpg"><div class="box" style="padding:56px 40px 50px;min-height:990px">
@@ -22945,7 +22984,7 @@ const pcFieldTag=r=>pcIsField(r)?` <span class="pill pcftag">현장접수</span>
 const PC={tab:'open',cnt:{},chk:{},msg:{},wbRows:[],wbBy:{},wbIdx:new Map(),rows:[],loaded:false,loading:false,err:'',days:62,q:'',f:'all',sel:new Set(),newBatch:''};
 const PC_NOTE_KINDS=['','수량 확인','수령 보류','연락 필요','기타'];
 const PC_HOLI_EXTRA=['2026-12-25','2027-01-01','2027-02-06','2027-02-07','2027-09-14','2027-09-15','2027-12-25'];
-const pcIsHoli=d=>dow(d)===0||PC_HOLI_EXTRA.includes(d)||HOLI.some(h=>h[0]===d);
+const pcIsHoli=d=>dow(d)===0||isPubHol(d);
 function pcNextPickup(from){let d=addD(from||TODAY_S,1);for(let i=0;i<10&&pcIsHoli(d);i++)d=addD(d,1);return d}
 const pcMD=d=>d?(+d.slice(5,7))+'.'+(+d.slice(8,10)):'-';
 const pcQty=r=>`BOX:${+r.boxes||0} / BAG:${+r.bags||0}`;
@@ -26142,6 +26181,631 @@ V.idea=[ideaView,ideaBind];
 try{const _fc101=favCatalog;favCatalog=function(){const C=_fc101.apply(this,arguments);
   if(typeof ME!=='undefined'&&ME&&canIdea(ME)&&!C.some(c=>c.k==='idea'))C.push({k:'idea',g:'개선 요청',l:'개선 요청',h:'#idea'});
   return C}}catch(e){}
+
+/* ======== v102 [항목 6] 당직 로테이션 "더 보기" (초안: 안티그래비티 · 검토 수정: 클로드) ======== */
+const ROT_PAGE = 14;
+const ROT_MAX = ROT_PAGE * 26; /* 최대 26묶음 = 364개 */
+let rMore = 0;
+
+(function(){
+  const rotBindPrev = rotBind;
+  const leaveBindPrev = leaveBind;
+
+  rotTab = function(){
+    const kind = rKind, r = rot[kind], meta = RMETA[kind], isSat = kind === 'sat';
+    const nc = nextCad(kind, TODAY_S), cur = effSeg(kind, nc) || r.segs[r.segs.length - 1];
+    if(!rDraft || rDraft.kind !== kind) rDraft = {kind, order:[...cur.order], per:cur.per, from:nc, start:cur.order[0], comp:cur.comp || 1};
+    const pool = meta.pool();
+    const first = nextCad(kind, addD(TODAY_S, -28));
+    const want = Math.min(ROT_MAX, ROT_PAGE + Math.max(0, +rMore || 0));
+    const dates = [];
+    let emptyRun = 0, hitEmptyStop = false;
+
+    if(kind === 'sec'){
+      let d = nextCad('sec', addD(TODAY_S, -4));
+      let guard = 0;
+      while(dates.length < want && guard < 3000){
+        guard++;
+        if(dow(d) >= 1 && dow(d) <= 5){
+          const sl = slotsOf(kind, d);
+          if(d >= nc){
+            if(!sl.length){
+              emptyRun++;
+              if(emptyRun >= 4){ hitEmptyStop = true; break; }
+            }else{
+              emptyRun = 0;
+            }
+          }
+          dates.push(d);
+        }
+        d = addD(d, 1);
+      }
+    }else{
+      for(let i = 0; i < want; i++){
+        const d = addD(first, i * 7);
+        const sl = slotsOf(kind, d);
+        if(d >= nc){
+          if(!sl.length){
+            emptyRun++;
+            if(emptyRun >= 4){ hitEmptyStop = true; break; }
+          }else{
+            emptyRun = 0;
+          }
+        }
+        dates.push(d);
+      }
+    }
+
+    if(!rPick || rPick.kind !== kind) rPick = {kind, date:nc, k:0};
+    const sched = dates.map(d => {
+      const sl = slotsOf(kind, d);
+      const wkHol = isSat && typeof weekHasWeekdayHoli === 'function' ? weekHasWeekdayHoli(d) : [];
+      return `<tr><td><b>${dl(d)}</b>${d < TODAY_S ? '<div class="small">지남</div>' : ''}</td><td>${sl.map(s => {
+        const pk = s.key + '|' + s.cur, mdv = (r.mode && r.mode[pk]) || 'comp', pdv = (r.plan && r.plan[pk]) || '';
+        if(isSat){
+          const holTip = wkHol.length ? ('주중 공휴일(' + wkHol.map(h => md(h[0]) + ' ' + h[1]).join(', ') + ')이 있어 초과근무 불가') : '';
+          return `<span class="slot"><span>${s.k + 1}. ${chainHTML(s)}</span><label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-left:6px${wkHol.length ? ';opacity:.55' : ''}" title="${esc(holTip)}"><input type="checkbox" class="sot" data-key="${s.key}" data-d="${d}" data-who="${esc(s.cur)}" ${mdv === 'ot' ? 'checked' : ''}${wkHol.length && mdv !== 'ot' ? ' disabled' : ''} style="width:auto"> 초과근무(8h)</label>${wkHol.length && mdv !== 'ot' ? `<span class="pill warn" title="${esc(holTip)}">주중공휴일·대휴</span>` : mdv === 'ot' ? '<span class="pill ok">초과근무 연동</span>' : `<label class="small" style="margin-left:6px">대휴일<input class="in pd" type="date" data-key="${s.key}" data-who="${esc(s.cur)}" data-old="${pdv}" value="${pdv}" placeholder="미지정"></label>`}</span>`;
+        }
+        const secEntry = OTE.find(e => e.src === 'sec|' + s.key && e.n === s.cur);
+        const secOn = !!secEntry;
+        return `<span class="slot"><span>${s.k + 1}. ${chainHTML(s)}</span><label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-left:6px"><input type="checkbox" class="secot" data-key="${s.key}" data-d="${d}" data-who="${esc(s.cur)}" ${secOn ? 'checked' : ''} style="width:auto"> 초과근무</label>${secOn ? `<span class="pill ok">${esc(secEntry.t1)}~${esc(secEntry.t2)}</span> <button type="button" class="btn sm seced" data-key="${s.key}" data-d="${d}" data-who="${esc(s.cur)}" style="padding:2px 7px">수정</button>` : ''}</span>`;
+      }).join('') || '<span class="small">순번 없음</span>'}</td>${isSat ? cntCell(kind, d) : ''}<td><button class="btn sm pk" data-d="${d}">교체</button></td></tr>`;
+    }).join('');
+
+    const unit = isSat ? '주' : '일';
+    const atEnd = hitEmptyStop || dates.length >= ROT_MAX;
+    const moreBar = atEnd
+      ? `<div class="row" style="align-items:center;justify-content:space-between;margin:10px 0 12px;gap:8px"><span class="small">여기까지입니다</span><span class="small">(지금 ${dates.length}${unit} 보는 중)</span></div>`
+      : `<div class="row" style="align-items:center;justify-content:space-between;margin:10px 0 12px;gap:8px"><button type="button" class="btn" id="rmore" style="flex:0 0 auto;width:auto">${ROT_PAGE}${unit} 더 보기</button><span class="small">(지금 ${dates.length}${unit} 보는 중)</span></div>`;
+
+    const pickSlots = slotsOf(kind, rPick.date);
+    const hist = r.segs.map(g => {
+      const isCur = g === cur, old = g.from <= cur.from && !isCur, fut = g.from > TODAY_S;
+      const t = `${md(g.from)}부터 · ${g.order.join(' → ')} · ${g.per}명씩${isSat ? ' · 대휴 사용 ' + KD[g.comp || 1] + '요일' : ''}`;
+      return `<li>${old ? '<s>' + esc(t) + '</s> <span class="pill info">이전</span>' : esc(t) + (isCur ? ' <span class="pill ok">적용 중</span>' : fut ? ' <span class="pill warn">예정</span>' : '')}</li>`;
+    }).join('');
+    const logs = [...r.log].reverse().map(l => `<tr><td class="small">${esc(l.at)}</td><td>${esc(l.text)}${l.by ? `<div class="small">바꾼 사람 ${esc(l.by)}</div>` : ''}</td><td>${esc(l.reason || '')}</td></tr>`).join('');
+
+    return `<div class="tabs" id="rk">${Object.keys(RMETA).map(k => `<button class="tab" data-k="${k}" aria-selected="${k === kind}">${RMETA[k].label}</button>`).join('')}</div>
+  <div class="split" style="grid-template-columns:minmax(0,4fr) minmax(0,7fr)">
+   <section class="card form"><h2>${meta.label} 순번 설정</h2>
+    <p class="small">순번은 ${meta.unit}마다 위에서부터 차례로 돌아갑니다. 바꾸면 적용 시작일부터 새 순번이 쓰이고, 이전 순번 기록은 그대로 남습니다.</p>
+    <ol class="olist" id="ol">${rDraft.order.map((n, i) => `<li><span class="n">${i + 1}</span><b>${esc(n)}</b><button class="btn sm om" data-m="up" data-i="${i}" aria-label="위로">↑</button><button class="btn sm om" data-m="dn" data-i="${i}" aria-label="아래로">↓</button><button class="btn sm om" data-m="rm" data-i="${i}" aria-label="빼기">×</button></li>`).join('')}</ol>
+    <div class="row" style="flex-wrap:nowrap"><select class="in" id="ad">${pool.filter(n => !rDraft.order.includes(n)).map(n => `<option>${esc(n)}</option>`).join('')}</select><button class="btn" id="adb" style="flex:0 0 auto">순번에 추가</button></div>
+    <div class="row"><label class="f">${meta.unit}마다 인원<input class="in" id="rp" type="number" min="1" max="${Math.max(1, rDraft.order.length)}" value="${rDraft.per}"></label>
+     <label class="f">적용 시작일<input class="in" id="rf" type="date" value="${rDraft.from}"></label></div>
+    <div class="row"><label class="f">시작 순번<select class="in" id="rs">${rDraft.order.map(n => `<option ${n === rDraft.start ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+     ${isSat ? `<label class="f">대휴 사용 요일 (다음 주)<select class="in" id="rc">${[1, 2, 3, 4, 5].map(i => `<option value="${i}" ${i === rDraft.comp ? 'selected' : ''}>${KD[i]}요일</option>`).join('')}</select></label>` : ''}</div>
+    <button class="btn pri" id="rsv">새 순번으로 저장</button>
+    <h2 style="margin-top:6px">순번 적용 이력</h2><ul class="hist">${hist}</ul></section>
+   <section><section class="card"><h2>${meta.label} 일정</h2><div class="tbl-wrap"><table><thead><tr><th>${isSat ? '날짜' : '주'}</th><th>담당</th>${isSat ? '<th>인원</th>' : ''}<th></th></tr></thead><tbody>${sched}</tbody></table></div>
+    ${moreBar}
+    <p class="small" style="margin:0 0 8px"><b>${isSat ? '토요당직 · 매주 토요일 10:00~19:00' : '보안당직 · 매일 저녁 18:00~19:00'}</b><br>${isSat ? '기증센터 또는 매장 업무를 한 뒤, 보안당직과 같은 건물 마무리를 합니다.' : '전화 응대, 소등·문단속 등 건물 마무리, 매장 마감, 주차 차단기 작동(폐쇄)'}</p>${isSat ? '<p class="small">토요당직을 서면 대휴가 1일 생기고, 사용일이 아래 날짜로 자동 지정됩니다. 날짜는 직접 바꿀 수 있습니다. 당직은 보통 1명이고, 2~3명이 서는 날은 그 날짜의 인원만 늘립니다. 늘어난 인원은 순번상 다음 사람이 맡고 이후 순번은 그만큼 자동으로 앞당겨집니다.</p>' : ''}</section>
+   <section class="card form" style="margin-top:14px"><h2>담당 교체</h2>
+    <p class="small">교체해도 기존 담당자는 지워지지 않고 취소선으로 남습니다.</p>
+    <div class="row"><label class="f">${isSat ? '날짜' : '주'}<select class="in" id="pd2">${dates.map(d => `<option value="${d}" ${d === rPick.date ? 'selected' : ''}>${isSat ? dl(d) : md(d) + ' 주'}</option>`).join('')}</select></label>
+     <label class="f">자리<select class="in" id="pk2">${pickSlots.map(s => `<option value="${s.k}" ${s.k === rPick.k ? 'selected' : ''}>${s.k + 1}번 · ${esc(s.cur)}</option>`).join('')}</select></label>
+     <label class="f">바꿀 사람<select class="in" id="pw">${pool.map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
+     <label class="f">사유<input class="in" id="pr" placeholder="병가, 연가 등"></label>
+     <button class="btn pri" id="prb" style="flex:0 0 auto">교체 기록</button></div></section>
+   <section class="card" style="margin-top:14px"><h2>변경 이력</h2><div class="tbl-wrap"><table><thead><tr><th>일시</th><th>내용</th><th>사유</th></tr></thead><tbody>${logs || '<tr><td colspan="3" class="small">아직 변경 이력이 없습니다.</td></tr>'}</tbody></table></div></section></section></div>`;
+  };
+
+  rotBind = function(){
+    rotBindPrev();
+    const rm = $('#rmore');
+    if(rm){
+      rm.disabled = false;
+      rm.onclick = () => {
+        rMore = Math.min(ROT_MAX - ROT_PAGE, rMore + ROT_PAGE);
+        const y = window.scrollY || 0;
+        route();
+        scrollTo(0, y);
+      };
+    }
+    document.querySelectorAll('#rk .tab').forEach(b => {
+      const prev = b.onclick;
+      b.onclick = e => {
+        rMore = 0;
+        if(typeof prev === 'function') prev.call(b, e);
+      };
+    });
+  };
+
+  leaveBind = function(){
+    leaveBindPrev();
+    document.querySelectorAll('#lt .tab').forEach(b => {
+      const prev = b.onclick;
+      b.onclick = e => {
+        rMore = 0;
+        if(typeof prev === 'function') prev.call(b, e);
+      };
+    });
+    /* 보기 전용(<fieldset disabled>)은 안쪽 버튼이 하나도 눌리지 않는다.
+       대부분의 직원이 보기 전용이라 [더 보기]·종류 탭이 막히므로, fieldset 은 풀고 고치는 칸만 하나씩 막는다. */
+    if(!isAdm()){
+      document.querySelectorAll('fieldset.ro[disabled]').forEach(fs => {
+        fs.querySelectorAll('button,input,select,textarea').forEach(el => {
+          if(!el.matches('.tab,#ex,.hn-btn,#rmore')) el.disabled = true;
+        });
+        fs.disabled = false;
+        fs.dataset.view = '1';
+      });
+      document.querySelectorAll('fieldset.ro #rmore').forEach(b => { b.disabled = false; });
+    }
+  };
+
+  if(typeof V !== 'undefined' && V && Array.isArray(V.leave)){
+    V.leave[1] = leaveBind;
+  }
+})();
+
+/* ======== v102 [항목 7] 공휴일 근무 — 날짜와 구분 수정 (초안: 안티그래비티 · 검토 수정: 클로드) ========
+   저장: store 'holidays' = {on:1, list:[[날짜,구분],...] (근무 편성 있음), x:{날짜:구분} (매장 휴무)}
+   on 이 없거나 0 이면 앱에 들어 있는 기본값을 쓴다. HOLI·HOLI_X 는 const 라 내용물만 갈아끼운다. */
+
+/* 기본값 백업 — holiApply() 를 처음 부르기 전에 복사해야 한다 */
+const HOLI_DEF = HOLI.map(h => h.slice());
+const HOLIX_DEF = Object.assign({}, HOLI_X);
+
+function holiApply(){
+  const H = _asObj(store.get('holidays', null), null);
+  HOLI.length = 0;
+  Object.keys(HOLI_X).forEach(k => { delete HOLI_X[k]; });
+  if(!H || !H.on){
+    HOLI_DEF.forEach(r => HOLI.push(r.slice()));
+    Object.assign(HOLI_X, HOLIX_DEF);
+    return false;
+  }
+  (Array.isArray(H.list) ? H.list : []).filter(r => Array.isArray(r) && r[0])
+    .map(r => [String(r[0]), String(r[1] || '')])
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .forEach(r => HOLI.push(r));
+  Object.assign(HOLI_X, _asObj(H.x, {}));
+  return true;
+}
+
+(function(){
+  /* 1. 서버에서 다시 읽거나 로그아웃할 때도 공휴일 목록을 맞춘다 (KV 키 목록은 원래 줄에 직접 넣었다) */
+  const hydratePrev = hydrateState;
+  hydrateState = function(){
+    hydratePrev();
+    try{ holiApply(); }catch(e){}
+  };
+  const clearPrev = kvClearLocal;
+  kvClearLocal = function(){
+    clearPrev();
+    try{ holiApply(); }catch(e){}
+  };
+
+  /* 2. 주중 공휴일 판정: 매장 휴무(HOLI_X)도 공휴일이므로 함께 본다.
+        (매장 휴무로 바꿨다고 그 주 토요당직이 초과근무로 풀리면 안 된다. 주간 근로시간 계산 calcWeeklyWorkHours 도 isPubHol 을 쓴다) */
+  weekHasWeekdayHoli = function(satDate){
+    return [-5, -4, -3, -2, -1].map(off => addD(satDate, off)).filter(d => isPubHol(d)).map(d => [d, holName(d) || '공휴일']);
+  };
+
+  /* 3. 저장된 목록 반영 */
+  const applied = holiApply();
+
+  /* 4. 전용 CSS (.hol 등 기존 클래스는 건드리지 않음) */
+  if(!document.getElementById('holieditcss')){
+    const st = document.createElement('style');
+    st.id = 'holieditcss';
+    st.textContent = `
+.he-sum{cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.he-sum h2{margin:0;display:inline}
+.he-tbl{width:100%;border-collapse:collapse;margin-top:6px}
+.he-tbl th,.he-tbl td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.he-tbl th{font-size:12.5px;color:var(--dim);text-align:left;background:var(--bg)}
+.he-tbl tr.he-closed td{background:var(--bg)}
+.he-dwrap{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.he-d{width:152px}
+.he-wd{font-size:12.5px;font-weight:700;color:var(--dim);min-width:24px;text-align:center}
+.he-wd.sat{color:var(--accent)}
+.he-wd.sun{color:var(--bad)}
+.he-n{min-width:160px;width:100%}
+.he-xwrap{display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;font-size:13px;color:var(--ink)}
+.he-xwrap input{width:auto}
+.he-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
+`;
+    document.head.appendChild(st);
+  }
+
+  const HOLI_SUGGEST = [
+    '설 연휴','설날','삼일절','어린이날','부처님오신날','현충일','광복절',
+    '추석 연휴','추석','개천절','한글날','성탄절','신정','근로자의 날',
+    '제헌절','대체공휴일','공휴일','임시공휴일'
+  ];
+  let holiEdOpen = false;
+
+  /* '05-05(수)를' / '05-10(월)을' — 요일 글자의 받침에 맞춘 조사 */
+  const wdd = d => `${d}(${KD[dow(d)]})`;
+  const eul = d => ('월목금일'.includes(KD[dow(d)]) ? '을' : '를');
+
+  function holiRoute(){
+    const y = window.scrollY || 0;
+    route();
+    scrollTo(0, y);
+  }
+
+  function holiSnapshot(){
+    return {on: 1, list: HOLI.map(h => [String(h[0]), String(h[1] || '')]), x: Object.assign({}, HOLI_X)};
+  }
+
+  function holiSave(data){
+    data.on = 1;
+    data.list = (data.list || []).slice().sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    store.set('holidays', data);
+    holiApply();
+  }
+
+  function holiLog(text){
+    HLOG = _asArr(HLOG, []);
+    HLOG.unshift({at: NOW(), by: (ME && ME.n) || '', text});
+    HLOG = HLOG.slice(0, 60);
+    store.set('hollog', HLOG);
+  }
+
+  function holiValidDate(s){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return false;
+    const p = s.split('-').map(Number), dt = new Date(p[0], p[1] - 1, p[2]);
+    return dt.getFullYear() === p[0] && dt.getMonth() + 1 === p[1] && dt.getDate() === p[2];
+  }
+
+  /* 결재가 진행 중이거나 끝난 초과근무 명령서 달인지 — 그 달에 초과근무가 있는 모든 팀을 본다 */
+  function holiLockedTeam(d){
+    if(!d) return '';
+    const ym = String(d).slice(0, 7), teams = new Set(TEAMS);
+    (Array.isArray(OTM) ? OTM : []).forEach(b => { if(b && b.ym === ym && b.team) teams.add(b.team); });
+    (Array.isArray(OTE) ? OTE : []).forEach(e => { if(e && String(e.d || '').startsWith(ym) && e.team) teams.add(e.team); });
+    for(const t of teams){ if(otLocked(t, ym)) return t; }
+    return '';
+  }
+
+  function holiCheckLock(d, verb){
+    const team = holiLockedTeam(d);
+    if(!team) return true;
+    toast(`${d} 는 ${team} ${+String(d).slice(5, 7)}월 초과근무 명령서가 결재 중이거나 끝나서 ${verb} 수 없습니다.`);
+    return false;
+  }
+
+  function holiPastOk(d, verb){
+    if(d >= TODAY_S) return true;
+    return confirm(`${d} 는 이미 지난 날짜입니다.\n지난 근무표·휴가 일수·초과근무 판정이 함께 바뀝니다. 그래도 ${verb}?`);
+  }
+
+  /* 토요 공휴일 대휴가 사라질 때: 대휴 잔여가 마이너스가 되는 사람(이미 쓴 사람)을 찾는다 */
+  function holiCheckCompLoss(oldD, whoList){
+    const uniq = [...new Set((whoList || []).filter(Boolean))];
+    if(!uniq.length) return {count: 0, neg: []};
+    const LG = ledger(), C = sumComp(LG), isPast = oldD <= TODAY_S, neg = [];
+    uniq.forEach(nm => {
+      const c = C[nm] || {e: 0, pe: 0, u: 0, pu: 0};
+      const totalAfter = (c.e + c.pe - 1) - (c.u + c.pu);
+      const confAfter = (c.e - (isPast ? 1 : 0)) - c.u;
+      if(totalAfter < 0 || confAfter < 0){
+        const uRows = LG.filter(r => r.n === nm && r.type === '사용' && !r.cancel && !r.pend)
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        const afterOld = uRows.filter(r => r.date >= oldD);
+        const pick = afterOld.length ? afterOld[0] : uRows[0];
+        neg.push({n: nm, useDate: pick ? pick.date : ''});
+      }
+    });
+    return {count: uniq.length, neg};
+  }
+  const lossLines = loss => {
+    let s = `· 그 날 토요 공휴일로 생겼던 대휴 ${loss.count}건이 사라집니다`;
+    if(loss.neg.length) s += `\n· 그중 ${loss.neg.length}명은 이미 그 대휴를 썼습니다 → 잔여 대휴가 마이너스가 됩니다\n   ${loss.neg.map(x => x.useDate ? `${x.n} (${x.useDate} 사용)` : x.n).join(', ')}`;
+    return s;
+  };
+
+  function holiAssignedNames(d){
+    const row = holiAssign().find(h => h.d === d);
+    return row ? [...new Set((row.who || []).filter(Boolean))] : [];
+  }
+
+  function holiMoveHov(oldD, newD){
+    let moved = false;
+    for(let j = 0; j < SLOTS.length; j++){
+      const k = oldD + '|' + j;
+      if(HOV && HOV[k] != null){ HOV[newD + '|' + j] = HOV[k]; delete HOV[k]; moved = true; }
+    }
+    if(moved) store.set('holov', HOV);
+  }
+
+  function holiClearHov(d){
+    let removed = false;
+    for(let j = 0; j < SLOTS.length; j++){
+      const k = d + '|' + j;
+      if(HOV && HOV[k] != null){ delete HOV[k]; removed = true; }
+    }
+    if(removed) store.set('holov', HOV);
+  }
+
+  /* 당직 순번은 rot.sat.skip / rot.sec.skip 에 든 날(공휴일)을 건너뛰고 센다 (slotsOf).
+     공휴일을 넣고 빼고 옮기면 그 목록도 같이 맞춰야 옛 날짜에 당직이 비고 새 공휴일에 당직이 서는 일이 없다. */
+  function holiDutyNote(dates){
+    const ds = [...new Set(dates.filter(Boolean))].sort();
+    const has = k => { const r = rot && rot[k]; return !!(r && Array.isArray(r.segs) && r.segs.some(g => g && Array.isArray(g.order) && g.order.length)); };
+    const kinds = [];
+    if(has('sec') && ds.some(d => dow(d) >= 1 && dow(d) <= 5)) kinds.push('보안당직');
+    if(has('sat') && ds.some(d => dow(d) === 6)) kinds.push('토요당직');
+    if(!ds.length || !kinds.length) return '';
+    const k = kinds.join('·');
+    return `· 공휴일에는 ${k}을 서지 않습니다. ${md(ds[0])} 이후 ${k} 순번이 한 칸씩 당겨지거나 밀립니다`;
+  }
+  function holiSkipSync(rm, add){
+    if(!rot) return;
+    rm = rm.filter(Boolean); add = add.filter(Boolean);
+    let ch = false;
+    ['sat', 'sec'].forEach(k => {
+      const r = rot[k];
+      if(!r) return;
+      const sk = Array.isArray(r.skip) ? r.skip.slice() : [];
+      rm.forEach(d => { if(add.includes(d)) return; let i; while((i = sk.indexOf(d)) >= 0){ sk.splice(i, 1); ch = true; } });
+      add.forEach(d => { if(!sk.includes(d)){ sk.push(d); ch = true; } });
+      r.skip = sk.sort();
+    });
+    if(ch) saveRot();
+  }
+
+  function holiAllRows(){
+    const rows = HOLI.map(h => ({d: h[0], name: h[1] || '', closed: false}));
+    Object.keys(HOLI_X).forEach(d => { if(!rows.some(r => r.d === d)) rows.push({d, name: HOLI_X[d] || '', closed: true}); });
+    return rows.sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  }
+
+  function holiTitle(){
+    const yrs = [...new Set(HOLI.map(h => String(h[0] || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort();
+    if(!yrs.length) return '공휴일 근무 편성';
+    if(yrs.length === 1) return `${yrs[0]}년 공휴일 근무 편성`;
+    return `${yrs[0]}~${yrs[yrs.length - 1]}년 공휴일 근무 편성`;
+  }
+
+  function holiEditCard(){
+    const ed = canHoli(), rows = holiAllRows(), dis = ed ? '' : ' disabled';
+    const body = rows.map(r => {
+      const wd = dow(r.d), wdCls = wd === 6 ? 'sat' : wd === 0 ? 'sun' : '';
+      return `<tr class="${r.closed ? 'he-closed' : ''}" data-hd="${esc(r.d)}" data-hx="${r.closed ? '1' : '0'}">
+        <td><div class="he-dwrap"><input type="date" class="in he-d" value="${esc(r.d)}" data-old="${esc(r.d)}" aria-label="${esc(r.d)} 날짜"${dis}><span class="he-wd ${wdCls}">(${KD[wd]})</span></div></td>
+        <td><input type="text" class="in he-n" list="holinames" value="${esc(r.name)}" data-old="${esc(r.name)}" placeholder="구분(이름)" aria-label="${esc(r.d)} 구분"${dis}></td>
+        <td style="text-align:center"><label class="he-xwrap"><input type="checkbox" class="he-x"${r.closed ? ' checked' : ''}${dis}><span>휴무</span></label></td>
+        <td style="text-align:right;white-space:nowrap">${ed ? `<button type="button" class="btn sm he-del" data-d="${esc(r.d)}">삭제</button>` : ''}</td>
+      </tr>`;
+    }).join('');
+    return `<section class="card" id="hol_edit_card" style="margin-bottom:14px"><details id="hol_edit_dt"${holiEdOpen ? ' open' : ''}>
+      <summary class="he-sum"><h2>${ed ? '공휴일 목록 고치기' : '공휴일 목록'}</h2><span class="small">근무 편성 ${HOLI.length}일 · 매장 휴무 ${Object.keys(HOLI_X).length}일${holiEdOpen ? '' : ' · 눌러서 펼치기'}</span></summary>
+      <p class="small" style="margin:8px 0 0">${ed ? '날짜와 구분을 바꾸면 근무 편성표·근무표·휴가 일수 계산에 바로 반영됩니다. <b>매장 휴무</b>를 체크하면 그 날은 아무도 나오지 않는 날로 보고 편성표에서 빠집니다.' : '공휴일 목록은 「공휴일·당직」 권한이 있는 사람이 고칩니다. <b>매장 휴무</b>는 아무도 나오지 않는 날입니다.'}</p>
+      <datalist id="holinames">${HOLI_SUGGEST.map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>
+      <div class="tbl-wrap"><table class="he-tbl"><thead><tr><th style="width:205px">날짜</th><th>구분(이름)</th><th style="width:96px;text-align:center">매장 휴무</th><th style="width:74px"></th></tr></thead><tbody>${body || '<tr><td colspan="4" class="small">등록된 공휴일이 없습니다.</td></tr>'}</tbody></table></div>
+      ${ed ? `<div class="he-bar"><button type="button" class="btn pri sm" id="hol_add">+ 공휴일 추가</button><button type="button" class="btn sm" id="hol_reset">처음 설정으로 되돌리기</button></div>` : ''}
+    </details></section>`;
+  }
+
+  /* 5. holiTab / holiBind 감싸기 */
+  const holiTabPrev = holiTab;
+  const holiBindPrev = holiBind;
+
+  holiTab = function(){
+    return holiEditCard() + holiTabPrev().replace('2027년 공휴일 근무 편성', holiTitle());
+  };
+
+  holiBind = function(){
+    holiBindPrev();
+    const card = $('#hol_edit_card');
+    if(!card) return;
+    const dt = $('#hol_edit_dt');
+    if(dt) dt.addEventListener('toggle', () => {
+      holiEdOpen = dt.open;
+      const s = card.querySelector('.he-sum .small');
+      if(s) s.textContent = s.textContent.replace(' · 눌러서 펼치기', '') + (dt.open ? '' : ' · 눌러서 펼치기');
+    });
+    if(!canHoli()) return;
+
+    /* 날짜 수정 */
+    card.querySelectorAll('.he-d').forEach(inp => {
+      inp.onchange = () => {
+        const tr = inp.closest('tr'), oldD = inp.dataset.old, closed = tr && tr.dataset.hx === '1';
+        const newD = String(inp.value || '').trim();
+        const back = () => { inp.value = oldD; };
+        if(!canHoli()){ back(); return; }
+        if(newD === oldD) return;
+        if(!holiValidDate(newD)){ toast('날짜를 제대로 골라 주세요'); back(); return; }
+        if(isPubHol(newD)){ toast(`${newD} 는 이미 목록에 있습니다`); back(); return; }
+        if(!holiCheckLock(oldD, '바꿀') || !holiCheckLock(newD, '바꿀')){ back(); return; }
+        if(!holiPastOk(oldD < TODAY_S ? oldD : newD, '바꿀까요')){ back(); return; }
+        const lines = [];
+        let strong = false;
+        const oldSat = dow(oldD) === 6, newSat = dow(newD) === 6;
+        if(!closed && oldSat !== newSat){
+          const whoList = holiAssignedNames(oldD);
+          if(newSat){
+            lines.push(whoList.length
+              ? `· 그 날 배정된 ${whoList.length}명에게 대휴 1일이 새로 생깁니다\n   ${whoList.join(', ')}`
+              : '· 토요일 공휴일이 되어, 근무자를 배정하면 그 사람에게 대휴 1일이 생깁니다 (지금 배정 0명)');
+          }else{
+            const loss = holiCheckCompLoss(oldD, whoList);
+            if(loss.count){ strong = true; lines.push(lossLines(loss)); }
+          }
+        }
+        const duty = holiDutyNote([oldD, newD]);
+        if(duty) lines.push(duty);
+        if(lines.length && !confirm(`${wdd(oldD)}${eul(oldD)} ${wdd(newD)}로 바꿉니다.\n\n${lines.join('\n')}\n\n${strong ? '그래도 바꿀까요?' : '바꿀까요?'}`)){ back(); return; }
+        const data = holiSnapshot();
+        let nm = '공휴일';
+        if(closed){
+          nm = data.x[oldD] || '공휴일';
+          delete data.x[oldD];
+          data.x[newD] = nm;
+        }else{
+          const row = data.list.find(h => h[0] === oldD);
+          if(!row){ back(); return; }
+          nm = row[1] || '공휴일';
+          row[0] = newD;
+        }
+        holiMoveHov(oldD, newD);
+        holiSave(data);
+        holiSkipSync([oldD], [newD]);
+        holiLog(`공휴일 날짜: ${oldD} ${nm} → ${newD}`);
+        toast(`공휴일 날짜를 ${oldD} → ${newD} 로 바꿨습니다`);
+        holiRoute();
+      };
+    });
+
+    /* 구분(이름) 수정 */
+    card.querySelectorAll('.he-n').forEach(inp => {
+      inp.onchange = () => {
+        if(!canHoli()){ inp.value = inp.dataset.old; return; }
+        const tr = inp.closest('tr'), d = tr && tr.dataset.hd, closed = tr && tr.dataset.hx === '1';
+        const oldNm = inp.dataset.old || '';
+        const nv = String(inp.value || '').trim() || '공휴일';
+        if(nv === oldNm){ inp.value = nv; return; }
+        const data = holiSnapshot();
+        if(closed){
+          data.x[d] = nv;
+        }else{
+          const row = data.list.find(h => h[0] === d);
+          if(!row){ inp.value = oldNm; return; }
+          row[1] = nv;
+        }
+        holiSave(data);
+        holiLog(`공휴일 구분: ${d} ${oldNm || '공휴일'} → ${nv}`);
+        toast(`${d} 구분을 "${nv}"(으)로 바꿨습니다`);
+        holiRoute();
+      };
+    });
+
+    /* 매장 휴무 전환 — 공휴일인 것은 그대로라 당직 순번(skip)은 건드리지 않는다 */
+    card.querySelectorAll('.he-x').forEach(chk => {
+      chk.onchange = () => {
+        const tr = chk.closest('tr'), d = tr && tr.dataset.hd, wasClosed = tr && tr.dataset.hx === '1', nowClosed = !!chk.checked;
+        const back = () => { chk.checked = wasClosed; };
+        if(!canHoli()){ back(); return; }
+        if(wasClosed === nowClosed) return;
+        if(!holiCheckLock(d, '바꿀')){ back(); return; }
+        if(!holiPastOk(d, '바꿀까요')){ back(); return; }
+        if(!wasClosed && nowClosed && dow(d) === 6){
+          const loss = holiCheckCompLoss(d, holiAssignedNames(d));
+          if(loss.count && !confirm(`${wdd(d)}${eul(d)} 매장 휴무로 바꿉니다.\n\n${lossLines(loss)}\n\n그래도 바꿀까요?`)){ back(); return; }
+        }
+        const data = holiSnapshot();
+        let nm = '공휴일';
+        if(nowClosed){
+          const idx = data.list.findIndex(h => h[0] === d);
+          if(idx >= 0){ nm = data.list[idx][1] || '공휴일'; data.list.splice(idx, 1); }
+          data.x[d] = nm;
+          holiSave(data);
+          holiLog(`매장 휴무로: ${d} ${nm}`);
+          toast(`${d} ${nm}을(를) 매장 휴무로 바꿨습니다`);
+        }else{
+          nm = data.x[d] || '공휴일';
+          delete data.x[d];
+          data.list.push([d, nm]);
+          holiSave(data);
+          holiLog(`매장 여는 날로: ${d} ${nm}`);
+          toast(`${d} ${nm}을(를) 매장 여는 날(근무 편성)로 바꿨습니다`);
+        }
+        holiRoute();
+      };
+    });
+
+    /* 삭제 */
+    card.querySelectorAll('.he-del').forEach(btn => {
+      btn.onclick = () => {
+        if(!canHoli()) return;
+        const tr = btn.closest('tr'), d = btn.dataset.d, closed = tr && tr.dataset.hx === '1';
+        const nm = holName(d) || '공휴일';
+        if(!holiCheckLock(d, '삭제할')) return;
+        if(!holiPastOk(d, '삭제할까요')) return;
+        const whoList = closed ? [] : holiAssignedNames(d);
+        let hovCnt = 0;
+        for(let j = 0; j < SLOTS.length; j++){ if(HOV && HOV[d + '|' + j]) hovCnt++; }
+        const assignedCnt = Math.max(whoList.length, closed ? 0 : hovCnt);
+        let msg = `${wdd(d)} ${nm}을(를) 공휴일 목록에서 삭제할까요?`;
+        const lines = [];
+        if(assignedCnt > 0) lines.push(`· 이 날 배정된 담당자 ${assignedCnt}명도 함께 지워집니다`);
+        if(!closed && dow(d) === 6 && whoList.length){ const loss = holiCheckCompLoss(d, whoList); if(loss.count) lines.push(lossLines(loss)); }
+        const duty = holiDutyNote([d]);
+        if(duty) lines.push(duty);
+        if(lines.length) msg += '\n\n' + lines.join('\n');
+        if(!confirm(msg)) return;
+        const data = holiSnapshot();
+        data.list = data.list.filter(h => h[0] !== d);
+        delete data.x[d];
+        holiClearHov(d);
+        holiSave(data);
+        holiSkipSync([d], []);
+        holiLog(`공휴일 삭제: ${d} ${nm}`);
+        toast(`${d} ${nm}을(를) 삭제했습니다`);
+        holiRoute();
+      };
+    });
+
+    /* [+ 공휴일 추가] — 날짜를 먼저 고르게 한다 (오늘 날짜로 빈 줄을 넣으면 그 사이 오늘이 공휴일로 계산·저장된다) */
+    const addBtn = $('#hol_add');
+    if(addBtn) addBtn.onclick = () => {
+      if(!canHoli()) return;
+      const m = modal(`<h2>공휴일 추가</h2>
+        <p class="small" style="margin-top:0">날짜와 구분을 고른 뒤 [추가]를 누르세요.</p>
+        <div class="row"><label class="f">날짜<input class="in" type="date" id="hae_d"></label>
+         <label class="f">구분(이름)<input class="in" id="hae_n" list="holinames" placeholder="예) 임시공휴일"></label></div>
+        <label class="small" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="hae_x" style="width:auto"> 매장 휴무 (아무도 나오지 않는 날 · 근무 편성표에 넣지 않음)</label>
+        <div class="row" style="justify-content:flex-end;gap:6px;margin-top:14px"><button type="button" class="btn" id="hae_c" style="flex:0 0 auto">취소</button><button type="button" class="btn pri" id="hae_ok" style="flex:0 0 auto">추가</button></div>`);
+      m.querySelector('#hae_c').onclick = () => m.close();
+      m.querySelector('#hae_ok').onclick = () => {
+        const d = String(m.querySelector('#hae_d').value || '').trim();
+        const nm = String(m.querySelector('#hae_n').value || '').trim() || '공휴일';
+        const cl = m.querySelector('#hae_x').checked;
+        if(!holiValidDate(d)){ toast('날짜를 제대로 골라 주세요'); return; }
+        if(isPubHol(d)){ toast(`${d} 는 이미 목록에 있습니다`); return; }
+        if(!holiCheckLock(d, '추가할')) return;
+        if(!holiPastOk(d, '추가할까요')) return;
+        const duty = holiDutyNote([d]);
+        if(duty && !confirm(`${wdd(d)} ${nm}을(를) 공휴일로 추가합니다.\n\n${duty}\n\n추가할까요?`)) return;
+        const data = holiSnapshot();
+        if(cl) data.x[d] = nm; else data.list.push([d, nm]);
+        holiSave(data);
+        holiSkipSync([], [d]);
+        holiLog(`공휴일 추가: ${d} ${nm}${cl ? ' (매장 휴무)' : ''}`);
+        m.close();
+        toast(`${d} ${nm}을(를) 공휴일로 추가했습니다`);
+        holiRoute();
+      };
+      setTimeout(() => { const x = m.querySelector('#hae_d'); if(x) x.focus(); }, 30);
+    };
+
+    /* [처음 설정으로 되돌리기] — 다른 PC 에도 전해지도록 null 이 아니라 {on:0} 을 저장한다
+       (서버에서 받은 값이 null 이면 kvApply 가 건너뛴다) */
+    const rstBtn = $('#hol_reset');
+    if(rstBtn) rstBtn.onclick = () => {
+      if(!canHoli()) return;
+      const curMap = {}, defMap = {};
+      HOLI.forEach(h => { curMap[h[0]] = 'L:' + h[1]; });
+      Object.keys(HOLI_X).forEach(d => { curMap[d] = 'X:' + HOLI_X[d]; });
+      HOLI_DEF.forEach(h => { defMap[h[0]] = 'L:' + h[1]; });
+      Object.keys(HOLIX_DEF).forEach(d => { defMap[d] = 'X:' + HOLIX_DEF[d]; });
+      for(const dd of new Set([...Object.keys(curMap), ...Object.keys(defMap)])){
+        if(curMap[dd] !== defMap[dd] && !holiCheckLock(dd, '되돌릴')) return;
+      }
+      const rm = Object.keys(curMap).filter(d => !(d in defMap)), add = Object.keys(defMap).filter(d => !(d in curMap));
+      const duty = holiDutyNote([...rm, ...add]);
+      if(!confirm('공휴일 목록을 앱에 들어 있는 기본값으로 되돌립니다. 지금까지 고친 내용이 모두 사라집니다. 배정해 둔 담당자는 날짜가 맞는 것만 남습니다.' + (duty ? '\n\n' + duty : '') + '\n\n되돌릴까요?')) return;
+      store.set('holidays', {on: 0, at: NOW()});
+      holiApply();
+      const valid = new Set(HOLI.map(h => h[0]));
+      let hovChanged = false;
+      Object.keys(HOV || {}).forEach(k => { if(!valid.has(k.split('|')[0])){ delete HOV[k]; hovChanged = true; } });
+      if(hovChanged) store.set('holov', HOV);
+      holiSkipSync(rm, add);
+      holiLog('공휴일 목록 초기화');
+      toast('공휴일 목록을 처음 설정으로 되돌렸습니다');
+      holiRoute();
+    };
+  };
+
+  /* 부팅 때 이미 그려진 화면이 저장된 공휴일을 반영하도록 한 번 다시 그린다 */
+  if(applied && ME && !srvBooting){ try{ route(); }catch(e){} }
+})();
 
 /* ==== v98 새 버전 안내 (sw.js 의 gw-vNN 을 확인) ==== */
 /* ==== v98 새 버전 안내 팝업 ==== */
